@@ -54,6 +54,12 @@ KONGLISH = {
     "인벤토리": "목록", "베네핏": "이점", "리스크": "위험", "임팩트": "영향",
 }
 
+# 음차를 피하려고 끼워 넣은 고유어 가운데 사전 뜻이 낮잡거나 여러 뜻으로 읽히는 말.
+# 정규식 → 쓰려던 뜻에 맞는 말
+MISFIT = {
+    r"꼴(?!찌|뚜기)": "뜻에 따라 패턴·형식·유형·형태",
+}
+
 # ── 3. 번역투 군더더기 ──────────────────────────────────────────────────
 TRANSLATIONESE = [
     (r"을 통하여|를 통하여|을 통해|를 통해", "조사로 (~로, ~에서)"),
@@ -186,6 +192,10 @@ def check(path, pairs, max_len):
     hits = [f"{no:>4}줄  {k} → {v}" for k, v in KONGLISH.items()
             for no, t in lines if k in t][:40]
     total += report("음차한 업무·기술 용어 — 한국어 뜻으로 (분야에서 굳어진 말이면 유지)", hits)
+
+    hits = [f"{no:>4}줄  {m.group(0)} → {v}" for k, v in MISFIT.items()
+            for no, t in lines for m in re.finditer(k, t)][:40]
+    total += report("뜻이 맞지 않는 고유어 — 사전 뜻을 확인하고 쓰려던 뜻에 맞는 한자어·외래어로", hits)
 
     # ③ 용어 혼용
     hits = []
