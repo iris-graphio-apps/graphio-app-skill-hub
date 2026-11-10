@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """검사 규칙 목록 문서(references/rule-catalog.md)를 읽고 확인한다.
 
-수집 스크립트와 판정 스크립트가 함께 쓴다. 2절 규칙 목록 표와 3절 규칙 설명 표만 읽는다.
+수집 스크립트와 검증 분석 스크립트가 함께 쓴다. 2절 규칙 목록 표와 3절 규칙 설명 표만 읽는다.
 두 절에는 표가 하나씩 있고, 머리글은 LIST_HEAD·DESC_HEAD 와 같아야 하며 칸 안에 세로줄이 없다.
 문서 첫머리가 정한 확인 여섯 가지 가운데 하나라도 어긋나면 RuleError 를 낸다.
 
@@ -10,9 +10,9 @@
     rules.get("DOC-04")["등급"]    # 두 표의 칸을 합친 dict
     rules.order("SPC-01")          # 2절 표 차례(0부터). '규칙 번호 차례'는 이 차례다
     rules.skill_rules()            # 스킬이 검증 리포트 4.2절에 적는 규칙
-    rc.COLLECTED, rc.JUDGED        # 수집 스크립트가 내는 규칙, 판정 스크립트가 5·6절과 2절에서 정하는 규칙
-    rc.SKILL_VERSION               # 스킬 판본. 판정 문서 문서 정보 표와 앞 판정 대조가 쓴다
-    rc.version_key("0.3.0")        # 판본을 맞대 볼 수 있는 (0, 3, 0)
+    rc.COLLECTED, rc.JUDGED        # 수집 스크립트가 내는 규칙, 검증 분석 스크립트가 5절과 2절에서 정하는 규칙
+    rc.SKILL_VERSION               # 스킬 판본. 검증 분석 결과 문서 정보 표와 앞 판정 대조가 쓴다
+    rc.version_key("0.3.0")        # 판본을 대조해 볼 수 있는 (0, 3, 0)
 
 스크립트 규칙을 가르는 기준은 이 파일의 COLLECTED·JUDGED 하나다. 두 스크립트는 접두어로 가르지 않는다.
 """
@@ -25,8 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_PATH = os.path.normpath(os.path.join(HERE, "..", "references", "rule-catalog.md"))
 
 # 스킬 판본. 설치된 스킬은 저장소의 registry.json 을 읽지 못하므로 스킬 폴더 안 이 한 곳에 둔다.
-# registry.json 의 version 과 같아야 한다(작업 폴더 precommit_check.py 가 맞대 본다).
-SKILL_VERSION = "0.4.0"
+# registry.json 의 version 과 같아야 한다(작업 폴더 precommit_check.py 가 대조해 본다).
+SKILL_VERSION = "0.5.0"
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
 
 LIST_HEAD = ("규칙", "이름", "등급", "탐지 방식", "외부 코드", "상태", "바뀐 판본")
@@ -35,19 +35,18 @@ GRADES = ("Error", "Warning", "Info")
 STATES = ("사용", "사용하지 않음")
 # 스크립트가 스스로 내는 규칙(규칙 목록 문서 첫머리의 목록). 목록에 없거나 쓰지 않게 되면 멈춘다.
 # 나머지 '사용' 규칙은 스킬이 검증 리포트 4.2절에 적는다(skill_rules).
-# COLLECTED 는 수집 스크립트가 4.2절 스크립트 행으로 내는 규칙, JUDGED 는 판정 스크립트가 5·6절과
-# 2절에서 정하는 규칙이다. 4.2절에 JUDGED 규칙이 있으면 판정 스크립트가 멈춘다.
-COLLECTED = (tuple("DOC-%02d" % n for n in range(1, 16)) + ("CNV-01",)
-             + tuple("SPC-%02d" % n for n in range(1, 4)))
-JUDGED = ("CQS-01", "CQS-02", "CQS-03", "CQS-04", "CQS-06", "CQS-07", "CQS-08", "MAP-01")
+# COLLECTED 는 수집 스크립트가 4.2절 스크립트 행으로 내는 규칙, JUDGED 는 검증 분석 스크립트가 5절과
+# 2절에서 정하는 규칙이다. 4.2절에 JUDGED 규칙이 있으면 검증 분석 스크립트가 멈춘다.
+COLLECTED = (tuple("DOC-%02d" % n for n in (1, 2, 3, 4, 5, 6, 7, 10, 11, 18)) + ("CNV-01", "SPC-01", "SPC-02"))
+JUDGED = ("CQS-01", "CQS-02", "CQS-03", "CQS-04", "CQS-06", "CQS-07", "CQS-08")
 SCRIPT_RULES = COLLECTED + JUDGED
 RULE_RE = re.compile(r"[A-Z]{3}-\d{2}")
 
 
 def version_key(text):
-    """판본 '0.3.0' 을 맞대 볼 수 있는 (0, 3, 0) 으로. 꼴이 아니면 ValueError."""
+    """판본 '0.3.0' 을 대조해 볼 수 있는 (0, 3, 0) 으로. 형식이 아니면 ValueError."""
     if not VERSION_RE.fullmatch(text or ""):
-        raise ValueError("판본 꼴이 아님: %r" % (text,))
+        raise ValueError("판본 형식이 아님: %r" % (text,))
     return tuple(int(n) for n in text.split("."))
 
 
@@ -77,7 +76,7 @@ class Catalog:
     def skill_rules(self):
         """스킬이 검증 리포트 4.2절에 적는 규칙. '사용' 규칙에서 스크립트가 스스로 내는 규칙을 뺀 것이다.
 
-        탐지 방식 칸의 글자로 가리지 않는다. 그 칸은 판정 문서와 검증 리포트에 옮겨지는 말이라 바뀔 수 있기 때문이다.
+        탐지 방식 칸의 글자로 가리지 않는다. 그 칸은 검증 분석 결과와 검증 리포트에 옮겨지는 말이라 바뀔 수 있기 때문이다.
         """
         return [r for r in self.rules if self._rows[r]["상태"] == "사용" and r not in SCRIPT_RULES]
 
@@ -103,7 +102,7 @@ def _table(lines, word, head):
         raise RuleError("'%s' 절에 표가 %d개임. 하나여야 함" % (word, len(tables)))
     rows = tables[0]
     if tuple(split_row(lines[rows[0]])) != head:
-        raise RuleError("'%s' 표 머리글이 정해진 꼴과 다름(%d줄). 머리글: %s"
+        raise RuleError("'%s' 표 머리글이 정해진 형식과 다름(%d줄). 머리글: %s"
                         % (word, rows[0] + 1, " | ".join(head)))
     if len(rows) < 2 or not all(re.fullmatch(r":?-+:?", c) for c in split_row(lines[rows[1]])):
         raise RuleError("'%s' 표 머리글 아래 구분 줄이 없음(%d줄)" % (word, rows[0] + 2))
@@ -134,7 +133,7 @@ def load(path=DEFAULT_PATH):
     for ln, row in listed:
         rule = row["규칙"]
         if not RULE_RE.fullmatch(rule):
-            raise RuleError("규칙 번호가 'ABC-01' 꼴이 아님: '%s'(%d줄)" % (rule, ln))
+            raise RuleError("규칙 번호가 'ABC-01' 형식이 아님: '%s'(%d줄)" % (rule, ln))
         if rule in seen:
             raise RuleError("규칙 번호가 겹침: %s(%d줄)" % (rule, ln))
         seen.add(rule)
@@ -146,7 +145,7 @@ def load(path=DEFAULT_PATH):
                             % (rule, "·".join(STATES), row["상태"], ln))
         # 바뀐 판본은 앞 판정 대조가 '기준 변경' 을 가를 때 쓴다. 스킬 판본보다 뒤이면 가를 수 없다
         if not VERSION_RE.fullmatch(row["바뀐 판본"]):
-            raise RuleError("%s 바뀐 판본 값이 판본 꼴(%s)이 아님: '%s'(%d줄)"
+            raise RuleError("%s 바뀐 판본 값이 판본 형식(%s)이 아님: '%s'(%d줄)"
                             % (rule, SKILL_VERSION, row["바뀐 판본"], ln))
         if version_key(row["바뀐 판본"]) > version_key(SKILL_VERSION):
             raise RuleError("%s 바뀐 판본이 스킬 판본(%s)보다 뒤임: '%s'(%d줄)"

@@ -1,30 +1,29 @@
 #!/usr/bin/env python3
 """앞 글 유지 확인. 설계 수정 차수에서 부분 수정한 N+1차 정의 문서가 연쇄 대상을 빠뜨리지 않았는지 N차 정의 문서와
-블록 단위로 맞댄다. 설계 수정 차수의 ⑨ 걸음 2 앞(관문 3 자리)에서 부른다.
+블록 단위로 대조한다. 설계 수정 차수의 ⑧ 걸음 2 앞(관문 3 자리)에서 부른다.
 
     python3 compare_definitions.py <N차 정의 문서> <N+1차 정의 문서> --design-report <N+1차 설계 리포트> --round <N+1> [--json]
 
-블록은 개념(속성 표 포함), 관계(Link Type 표의 행), 매핑이다. 지적 갈래는 셋이다.
+블록은 개념(속성 표 포함), 관계(Link Type 표의 행)다. 지적 갈래는 셋이다.
 
     ⓐ 기록 줄 없이 바뀐 블록   글자가 바뀌거나 생기거나 없어졌는데 이번 차수 기록에 이름이 없는 블록. 없어진 블록은
                                'N차 n줄'로 따로 적는다. 이번 차수 기록은 N+1차 정의 문서 「## 스킬 수정 기록」 절의
                                '- N+1차 ·' 줄, 설계 리포트 12절 이번 차수 행, 설계 리포트 2절 '※ 외부 수정 n:' 줄이다.
                                2절 외부 수정 줄이 가리키는 블록은 사람이 고친 것이라 기록이 있는 것으로 본다
-    ⓑ 옛 이름이 남은 자리      이름 대응표의 옛 이름이 N+1차 서식 네 절(Object Type·Link Type·Meta Type·Object Mapping)의
-                               본문·매핑 제목·경고문·[SQL] 줄에 남은 자리. 「## 스킬 수정 기록」 절은 찾지 않는다
-    ⓒ 지운 요소를 가리키는 행  N차에서 지운 개념·속성을 가리키는 N+1차 관계 행(양끝 개념, 조인 속성)과 매핑(지운 개념의
-                               매핑, 지운 속성의 매핑 속성 행)
+    ⓑ 옛 이름이 남은 자리      이름 대응표의 옛 이름이 N+1차 서식 두 절(Object Type·Link Type)의
+                               본문·경고문에 남은 자리. 「## 스킬 수정 기록」 절은 찾지 않는다
+    ⓒ 지운 요소를 가리키는 행  N차에서 지운 개념·속성을 가리키는 N+1차 관계 행(양끝 개념, 조인 속성)
 
 이름이 들어 있는지는 표 줄이면 칸 전체가 그 이름인지, 산문이면 이름 앞뒤 글자가 한글·영숫자가 아니거나 뒤에 조사가
 붙었는지로 본다. 기록에서는 괄호 안 글자(관계 양끝·컬럼 이름 등)를 먼저 빼고, 남은 글자에서 작은따옴표로 감싼
-이름(매핑 '개념 ← 데이터 구조'는 양쪽 이름도)은 글자 그대로, 따옴표 밖 글자는 낱말로 찾는다. 기록 줄 꼴은
-references/fix-procedure.md 6장, 2절 외부 수정 줄 꼴은 references/design-report-format.md 2절 외부 수정 소절에 있다.
+이름은 글자 그대로, 따옴표 밖 글자는 낱말로 찾는다. 기록 줄 형식은
+references/fix-procedure.md 6장, 2절 외부 수정 줄 형식은 references/design-report-format.md 2절 외부 수정 소절에 있다.
 
 이름 대응표는 설계 리포트 12절 이번 차수 행 가운데 앞 값과 뒤 값이 모두 이름으로 적힌 행이다(앞 값이 옛 이름, 뒤 값이
 새 이름). 그 가운데 앞 값은 N차 정의 문서의 개념·속성·관계 이름이면서 N+1차에는 없고, 뒤 값은 N+1차에만 있는 행만
 읽는다. 조인 속성이나 대표 표시 속성을 이미 있는 다른 속성으로 바꾼 행은 두 이름이 두 문서에 다 있어 이름 바꿈으로
 읽지 않는다. 이번 차수 행은 문서 정보 표 「앞 차수 설계 리포트」 12절에 없는 No.의 행이고, 그 행이 「해당 없음」이면
-12절 모든 행이다. 이름을 바꾼 블록은 N차 쪽 이름을 대응표대로 바꿔 짝짓고 맞댄다.
+12절 모든 행이다. 이름을 바꾼 블록은 N차 쪽 이름을 대응표대로 바꿔 짝짓고 대조한다.
 
 종료 코드: 0 지적 없음, 1 지적 있음(검사는 끝났고 결과가 다음 단계로 가지 못함, 오류 아님), 2 입력 쪽 멈춤(파일 없음·
 UTF-8 아님·개념 없음), 3 처리하지 못한 예외, 4 출력 쓰기 실패(표준 출력). 출력 파일은 쓰지 않는다.
@@ -47,7 +46,7 @@ EXIT_PASS, EXIT_FOUND, EXIT_INPUT, EXIT_SKILL, EXIT_ENV = 0, 1, 2, 3, 4  # 4는 
 # 멈춤 JSON code. 멈춤 목록 1장 표의 코드 이름이다
 STOP_CODE = {EXIT_FOUND: "CARRY_OVER_FINDINGS", EXIT_INPUT: "CARRY_OVER_INPUT", EXIT_SKILL: "SKILL_UNEXPECTED",
              EXIT_ENV: "OUTPUT_WRITE_FAILED"}
-INPUT_MESSAGE = "맞댈 정의 문서·설계 리포트를 읽지 못함"     # 입력 쪽 멈춤의 사람용 한 줄. 어느 문서인지는 detail 에 둔다
+INPUT_MESSAGE = "대조할 정의 문서·설계 리포트를 읽지 못함"     # 입력 쪽 멈춤의 사람용 한 줄. 어느 문서인지는 detail 에 둔다
 HINT = {EXIT_PASS: "다음 단계로 간다",
         EXIT_FOUND: "지적한 자리를 N+1차 정의 문서에서 고친 뒤 한 번만 다시 확인함. 다시 지적이 나오면 더 고치지 않고 "
                     "지적을 사람에게 보이고 멈춤",
@@ -61,10 +60,10 @@ JOSA = tuple(sorted(("이", "가", "은", "는", "을", "를", "의", "에", "�
                      "로", "으로", "도", "만", "까지", "부터", "보다", "처럼", "마다", "만큼", "조차", "마저", "이나", "나",
                      "이며", "며", "이고", "이다", "이랑", "랑", "에는", "에도", "으로는", "로는", "와는", "과는",
                      "만을", "만이"), key=len, reverse=True))
-SKILL_LOG = "스킬수정기록"                            # 「## 스킬 수정 기록」 제목에서 공백을 뺀 꼴
+SKILL_LOG = "스킬수정기록"                            # 「## 스킬 수정 기록」 제목에서 공백을 뺀 문자열
 EXTERNAL_LINE = re.compile(r"^※ 외부 수정 \d+\s*:")   # 설계 리포트 2절 외부 수정 줄. 번호 없는 경고 줄은 빼고 읽음
 LOG_CELLS = ("대상", "고른 값", "앞 값", "뒤 값", "연쇄 대상")   # 12절 이번 차수 행에서 요소 이름을 읽는 칸
-TRAILING = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,})?\s*$")       # 블록 끝의 빈 줄·가름 줄. 맞댈 때 뺀다
+TRAILING = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,})?\s*$")       # 블록 끝의 빈 줄·가름 줄. 대조할 때 뺀다
 
 
 class InputStop(Exception):
@@ -76,7 +75,7 @@ class InputStop(Exception):
         self.message, self.detail = message, detail
 
 
-# ── 이름 맞대기 ───────────────────────────────────────────────────────────────
+# ── 이름 대조 ─────────────────────────────────────────────────────────────────
 
 def bounded(text, start, end):
     """text[start:end] 의 앞뒤가 낱말 경계인가. 뒤에 조사가 붙고 그 뒤가 경계여도 된다."""
@@ -163,10 +162,9 @@ def mentions(text, name):
 # ── 블록 ─────────────────────────────────────────────────────────────────────
 
 def blocks(idx):
-    """맞댈 블록 {열쇠: 요소}. 개념 ('개념', 이름), 관계 ('관계', 이름, 출발, 도착), 매핑 ('매핑', 개념, 데이터 구조)."""
+    """대조할 블록 {열쇠: 요소}. 개념 ('개념', 이름), 관계 ('관계', 이름, 출발, 도착)."""
     out = {("개념", c.name): c for c in idx.concepts}
     out.update({("관계", r.name, r.source, r.target): r for r in idx.relations})
-    out.update({("매핑", m.concept or m.name, m.structure): m for m in idx.mappings})
     return out
 
 
@@ -183,7 +181,7 @@ def renamed_key(key, renames):
 
 
 def canon(line, renames=()):
-    """맞댈 꼴의 줄. 표 줄은 칸 묶음(칸 전체가 옛 이름인 칸은 새 이름으로), 산문은 끝 공백을 뗀 글자(낱말로 든 옛 이름은
+    """대조할 형태의 줄. 표 줄은 칸 묶음(칸 전체가 옛 이름인 칸은 새 이름으로), 산문은 끝 공백을 뗀 글자(낱말로 든 옛 이름은
     새 이름으로)."""
     if is_table(line):
         row = cells(line)
@@ -197,7 +195,7 @@ def canon(line, renames=()):
 
 
 def body(idx, el, renames=()):
-    """블록 글자. 블록 끝의 빈 줄·가름 줄은 빼고 맞댄다(다음 절을 더해도 앞 블록이 바뀐 것으로 보지 않음)."""
+    """블록 글자. 블록 끝의 빈 줄·가름 줄은 빼고 대조한다(다음 절을 더해도 앞 블록이 바뀐 것으로 보지 않음)."""
     lines = idx.lines[el.line - 1:el.end]
     while lines and TRAILING.match(lines[-1]):
         lines = lines[:-1]
@@ -205,16 +203,14 @@ def body(idx, el, renames=()):
 
 
 def key_text(key):
-    """블록 이름 글자. 위치 꼴(references/report-conventions.md 7장)에서 줄 번호를 뺀 꼴이다."""
+    """블록 이름 글자. 위치 형식(references/report-conventions.md 7장)에서 줄 번호를 뺀 형식이다."""
     if key[0] == "개념":
         return "개념 '%s'" % key[1]
-    if key[0] == "관계":
-        return "관계 '%s'(%s → %s)" % key[1:]
-    return "매핑 '%s ← %s'" % (key[1], key[2]) if key[2] else "매핑 '%s'" % key[1]  # 제목이 '개념 ← 데이터 구조' 꼴이 아니면 제목 그대로
+    return "관계 '%s'(%s → %s)" % key[1:]
 
 
 def format_lines(idx):
-    """서식 네 절 안의 줄 번호(1부터). 「## 스킬 수정 기록」 절처럼 네 절이 아닌 절은 들지 않는다."""
+    """서식 두 절 안의 줄 번호(1부터). 「## 스킬 수정 기록」 절처럼 두 절이 아닌 절은 들지 않는다."""
     return [n for _, _, start, end in idx.sections for n in range(start, end + 1)]
 
 
@@ -252,7 +248,7 @@ def this_round_rows(rep):
 
 
 def name_value(cell):
-    """12절 앞 값·뒤 값 칸의 이름. 작은따옴표로 감싼 이름이 있으면 그것이다. 이름 꼴이 아니면 None
+    """12절 앞 값·뒤 값 칸의 이름. 작은따옴표로 감싼 이름이 있으면 그것이다. 이름 형식이 아니면 None
     (빈 값·'해당 없음', 화살표·등호·괄호가 든 값, 한글·영문자가 없는 값)."""
     text = dri.clean(cell)
     if dri.is_none(text):
@@ -329,12 +325,6 @@ def findings(old, new, records, renames):
     for r in new.relations:
         if {r.source, r.target} & gone_c or (r.source, r.source_prop) in gone_p or (r.target, r.target_prop) in gone_p:
             out.append(finding("ⓒ", key_text(("관계", r.name, r.source, r.target)), new_line=r.line))
-    for m in new.mappings:
-        if m.concept and m.concept in gone_c:
-            out.append(finding("ⓒ", key_text(("매핑", m.concept, m.structure)), new_line=m.line))
-            continue
-        out += [finding("ⓒ", "%s › 속성 '%s'" % (key_text(("매핑", m.concept, m.structure)), row.name), new_line=row.line)
-                for row in m.children if m.concept and (m.concept, row.name) in gone_p]
     order = {kind: n for n, kind in enumerate(KINDS)}
     return sorted(out, key=lambda f: (order[f["갈래"]], f["N+1차 줄"] is None, f["N+1차 줄"] or f["N차 줄"] or 0))
 
@@ -355,7 +345,7 @@ def read_definition(path, what):
 
 def parse_args():
     ap = argparse.ArgumentParser(
-        description="앞 글 유지 확인. 부분 수정한 N+1차 정의 문서를 N차와 블록 단위로 맞대 기록 줄 없이 바뀐 블록, "
+        description="앞 글 유지 확인. 부분 수정한 N+1차 정의 문서를 N차와 블록 단위로 대조해 기록 줄 없이 바뀐 블록, "
                     "옛 이름이 남은 자리, 지운 요소를 가리키는 행을 짚는다.")
     ap.add_argument("before", metavar="N차정의문서", help="N차 정의 문서")
     ap.add_argument("after", metavar="N+1차정의문서", help="부분 수정한 N+1차 정의 문서")

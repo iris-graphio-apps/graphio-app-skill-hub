@@ -12,26 +12,34 @@
 관문은 --stage 로 고른다.
 
     설계     관문 1(⑥ 출력 앞). 문서 정보 표, 리포트 판 「설계 단계」, 2절 설계안 확인 「확인 대기」, 12절 정한 쪽,
-             2절 건수와 뒤 절 줄 수, 입력 해시, CQ 번호 참조, 정의 문서가 아직 없음, 자료 등급과 개인정보 꼴,
+             2절 건수와 뒤 절 줄 수, 입력 해시(입력 확인 값 묶음, 문서 정보 표 칸에는 해시 없음), CQ 번호 참조,
+             정의 문서가 아직 없음, 자료 등급과 개인정보 패턴,
              같은 차수 회차 사본이 남은 채 ⑥에서 기다리던 판을 덮어쓰지 않았는지.
-             CQ 문서를 직접 읽어 4절 CQ 행 '해시/등급' 칸의 자리표시를 채워 쓴다. 설계 리포트에서 이 칸만 고쳐 쓰고
-             그 밖의 결과는 표준 출력으로만 낸다
+             CQ 문서를 직접 읽어 4.1절 CQ 행 '등급' 칸을 채우고 표 아래 CQ 확인 값 묶음(번호별 문장 해시 앞
+             12자/등급, HTML 주석)을 새로 쓴다. 설계 리포트에서 이 둘만 고쳐 쓰고 그 밖의 결과는 표준 출력으로만 낸다
     확인     관문 2(⑦ 진입 앞). 설계안 확인 결과, 2절 사유와 12절 답이 온 길, 2절 회차·건수와 회차 사본·12절 행,
              입력 해시
-    검증뒤   관문 4(판정 앞). 리포트 판 「검증 뒤」, 남은 「정의 문서 작성 뒤 기재」·「확인 대기」, 2절 건수와 정의 문서
-             규모 표, 정의 문서와의 이름 맞대기(설계 리포트 먼저 차례), 입력 해시, CQ 문서에서 다시 셈한 '해시/등급'.
+    검증뒤   관문 4(검증 분석 앞). 리포트 판 「검증 뒤」, 남은 「정의 문서 작성 뒤 기재」·「확인 대기」, 2절 건수와 정의 문서
+             규모 표, 정의 문서와의 이름 대조(설계 리포트 먼저 차례), 입력 해시, CQ 문서에서 다시 셈한 CQ 확인 값.
              설계 차이마다 수정 요청서 사람 요청 행 초안을 design_diff[] 의 '요청서 초안' 칸에 붙인다
 
-맞대기 옵션
+대조 옵션
     --fix-request <N차 요청서> <N+1차 요청서>
              단계와 상관없이 N차 수정 요청서 「사람 요청과 CQ 변경」 절에서 옮겨야 할 행(출처와 상관없이 상태가
-             「적용」·「적용 안 됨(…)」이 아닌 행)이 N+1차 요청서에 모두 있는지 No.로 맞댄다. 빠지면 종료 코드 1
+             「적용」·「적용 안 됨(…)」이 아닌 행)이 N+1차 요청서에 모두 있는지 No.로 대조한다. 빠지면 종료 코드 1.
+             N+1차 요청서 표 비어 있지 않은 기준 칸이 차수(N차)가 아니거나 옮겨야 할 행의 차수 값이 표 아래 묶음에 없어도 종료 코드 1
+    --record-request-basis <요청서> [--basis-from <앞 요청서>]
+             --stage 없이 부른다. 수정 요청서 「사람 요청과 CQ 변경」 절 표 아래 기준 확인 값 묶음(HTML 주석, 한 줄에
+             '차수 해시앞12자')을 쓴다. 이미 적힌 차수 값은 그대로 두고, 값이 없는 차수는 이 설계 리포트의 차수만 이
+             파일로 센다. --basis-from 을 주면 그 파일의 묶음을 먼저 옮긴다. 옮겨야 할 행 가운데 기준이 이 설계
+             리포트와 다른 행을 detail 「기준이 다른 행」에 낸다. 비어 있지 않은 기준 칸이 차수(N차)가 아니거나 옮겨야 할 행의 차수 값이 묶음에 없으면 종료 코드 1
     --external
              검증뒤 에서 검증만 모드의 외부 수정 자리임을 알린다. 설계 차이가 있으면 차례 위반 대신 설계를 바꾸는 외부
              수정으로 보고 검사하지 않고 멈춘다(종료 코드 2)
-    --findings <구조 판정>
-             검증뒤 끝에서 구조 판정의 Error·Warning 지적마다 수정 성격(정비·설계 변경·입력 변경, 답 전이면
-             결정 필요)을 갈라 nature[] 에 낸다. 종료 코드에 영향이 없다
+    --findings <검증 분석 결과>
+             검증뒤 끝에서 검증 분석 결과의 Error·Warning 지적마다 수정 성격(정비·설계 변경·입력 변경, 답 전이면
+             결정 필요)을 갈라 nature[] 에 낸다. 앞 검증 분석 결과가 0.5.0보다 앞 판이면 성격을 가르지 않고
+             재생성 멈춤(종료 코드 2, OLD_OUTPUT_REGENERATE)으로 끝난다. 그 밖에는 종료 코드에 영향이 없다
 
 보조 출력: --diff 는 같은 차수의 앞 사본과 지금 판의 차이를 한 줄로 낸다. 관문 판정에 영향이 없다.
 --render-stage6 은 검사하지 않고 멈춤 질문 파일로 ⑥ 출력을 다시 그린다.
@@ -49,17 +57,18 @@ import unicodedata
 
 import check_design_doc as cdd
 import definition_index as di
-import judge_structure as js
-import design_report_index as dri  # 읽기·비교·맞대기는 모두 이 모듈
+import analyze_findings as af
+import design_report_index as dri  # 읽기·비교·대조는 모두 이 모듈
 
 STAGES = ("설계", "확인", "검증뒤")
-GATES = {"설계": "관문 1(⑥ 출력 앞)", "확인": "관문 2(⑦ 진입 앞)", "검증뒤": "관문 4(판정 앞)"}
-NEXT = {"설계": "⑥ 출력을 내지 않음", "확인": "⑦로 가지 않음", "검증뒤": "판정하지 않음"}
+GATES = {"설계": "관문 1(⑥ 출력 앞)", "확인": "관문 2(⑦ 진입 앞)", "검증뒤": "관문 4(검증 분석 앞)"}
+NEXT = {"설계": "⑥ 출력을 내지 않음", "확인": "⑦로 가지 않음", "검증뒤": "검증 분석을 하지 않음"}
 
 EXIT_PASS, EXIT_BLOCKED, EXIT_INPUT, EXIT_SKILL, EXIT_ENV = 0, 1, 2, 3, 4  # 4는 출력 쓰기 실패(파일·표준 출력)만, 10은 내지 않음
 # 멈춤 JSON code. 멈춤 목록 1장 표의 코드 이름이다. 같은 종료 코드라도 어느 자리인지 이 이름으로 가른다
 GATE_FAILED, GATE_CQ_HASH, DESIGN_FIRST_ORDER = "GATE_FAILED", "GATE_CQ_HASH", "DESIGN_FIRST_ORDER"
 CARRY_MISSING, EXTERNAL_DESIGN_CHANGE = "CARRY_MISSING", "EXTERNAL_DESIGN_CHANGE"   # 요청서 옮김 누락 1, 외부 설계 변경 2
+OLD_OUTPUT_REGENERATE = "OLD_OUTPUT_REGENERATE"
 STOP_CODE = {EXIT_INPUT: "GATE_INPUT", EXIT_SKILL: "SKILL_UNEXPECTED", EXIT_ENV: "OUTPUT_WRITE_FAILED"}
 HINT = {EXIT_INPUT: "입력 문서나 경로를 확인함. 입력이 바뀌었으면 입력 목록을 고쳐 ①부터 다시 함. 설계 리포트를 고쳐 "
                     "입력에 맞추지 않음",
@@ -67,11 +76,12 @@ HINT = {EXIT_INPUT: "입력 문서나 경로를 확인함. 입력이 바뀌었�
         EXIT_ENV: "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 관문을 다시 수행함"}
 
 PENDING = dri.PENDING
-PENDING_SECTIONS = ("7.2", "10")       # 이 표기를 절 전체에 허용. 5.1절은 대표 표시 칸만
-CQ_COL, FILL = dri.CQ_COL, dri.FILL
+PENDING_SECTIONS = ("10",)       # 이 표기를 절 전체에 허용. 5.1절은 대표 표시 칸만
+CQ_COL = dri.CQ_COL
+CQ_BLOCK_MISSING = "4.1절 CQ 확인 값 묶음(관문 1이 쓰는 HTML 주석)"
 WAITING = "확인 대기"
 STOP_HASH = "멈춤 질문 파일 설계 리포트 해시"
-# 해시를 맞댄 자리의 사람용 문장. 사람용 출력에는 해시 값을 싣지 않는다
+# 해시를 대조한 자리의 사람용 문장. 사람용 출력에는 해시 값을 싣지 않는다
 HASH_TEXT = {STOP_HASH: "설계 리포트가 멈춤 질문 파일을 쓴 뒤 바뀜"}
 
 
@@ -79,20 +89,20 @@ class InputStop(Exception):
     """입력 쪽 멈춤(종료 코드 2). message 는 사람용 문장이고 해시·경로는 detail 에만 둔다.
     hint 를 주면 멈춤 JSON 의 model_hint 를 그 글자로 낸다."""
 
-    def __init__(self, message, detail="", hint=None):
+    def __init__(self, message, detail="", hint=None, code=None):
         super().__init__(message)
-        self.message, self.detail, self.hint = message, detail, hint
+        self.message, self.detail, self.hint, self.code = message, detail, hint, code
 
 
 class OutputFail(Exception):
-    """출력 파일 쓰기 실패(종료 코드 4). 관문 1이 설계 리포트 4절 CQ 행 칸을 쓰다 실패할 때만 난다."""
+    """출력 파일 쓰기 실패(종료 코드 4). 관문 1이 설계 리포트 4.1절 CQ 확인 값을 쓰다 실패할 때만 난다."""
 
     def __init__(self, message, detail=""):
         super().__init__(message)
         self.message, self.detail = message, detail
 
 
-INPUT_ERRORS = (InputStop, di.ReadError, js.PreviousError, json.JSONDecodeError)
+INPUT_ERRORS = (InputStop, di.ReadError, af.PreviousError, json.JSONDecodeError)
 
 
 class Result:
@@ -128,8 +138,8 @@ class Result:
         return bool(self.missing or self.mismatches or self.blocks)
 
     def hash_changed(self):
-        """CQ 문서가 4절 CQ 행 칸과 달라졌는가. 자리표시만 남은 것은 관문을 거치지 않은 리포트라 넣지 않는다."""
-        return any(c["갈래"] != "자리표시 남음" for c in self.cq_changes)
+        """CQ 문서가 4.1절 CQ 확인 값과 달라졌는가."""
+        return bool(self.cq_changes)
 
     def code(self):
         if not self.blocked():
@@ -161,7 +171,7 @@ class Result:
                     % (len(self.carry_lost), ", ".join(map(str, self.carry_lost))))
         if code == GATE_CQ_HASH:
             return ("%s에서 CQ 문서가 설계 리포트 4절의 CQ 확인 값과 달라 다음 단계로 가지 않음(CQ %d건)"
-                    % (gate, sum(1 for c in self.cq_changes if c["갈래"] != "자리표시 남음")))
+                    % (gate, len(self.cq_changes)))
         if code == DESIGN_FIRST_ORDER:
             return "%s에서 %s" % (gate, self.blocks[0]["까닭"])
         return "%s에서 빠진 칸 %d건·어긋난 자리 %d건이 나와 다음 단계로 가지 않음" % (
@@ -180,7 +190,7 @@ class Result:
             return "CQ 문서를 바꿨으면 --fix 로 설계 수정 차수에서 반영"
         if code == DESIGN_FIRST_ORDER:
             return self.blocks[0]["할 일"]
-        return ("missing·mismatches 의 자리를 설계 리포트에서 고친 뒤 같은 --stage 로 다시 수행함. 통과하기 전에는 %s"
+        return ("missing·mismatches 의 자리를 고친 뒤 같은 --stage 로 다시 수행함. 통과하기 전에는 %s"
                 % NEXT[self.stage])
 
     def print_human(self):
@@ -207,7 +217,7 @@ class Result:
         for b in self.blocks:
             print("- 멈춤: %s. %s" % (b["까닭"], b["할 일"]))
         for n in self.nature:
-            where = "(맞댄 곳: %s)" % n["맞댄 곳"] if n.get("맞댄 곳") else ""
+            where = "(대조한 곳: %s)" % n["대조한 곳"] if n.get("대조한 곳") else ""
             print("- 성격: %s %s %s%s" % (n["지적"], n["규칙"], n["성격"], where))
 
 
@@ -240,8 +250,7 @@ def no_human(row):
 
 
 # 2절 행 이름과 뒤 절. 절 항목은 절 번호 또는 (절, 행 거르기 함수)
-COUNT_SECTIONS = (("개념", ("5.1",)), ("관계", ("6",)), ("원천 대조", ("4.2",)),
-                  ("매핑 테이블 제안", ("7.1",)), ("문서 타입", ("7.2",)), ("확인 필요 사항", ("8",)),
+COUNT_SECTIONS = (("개념", ("5.1",)), ("관계", ("6",)), ("확인 필요 사항", ("8",)),
                   ("제외 항목", ("9.1", "9.2")), ("입력 문서 간 불일치", ("11",)),
                   ("사람 확인 없음", (("12", no_human),)))
 
@@ -265,23 +274,23 @@ def check_design_stage(rep, res):
                                                                 for s in secs))
 
 
-PATTERN_BASIS_TITLE = ("구조", "꼴", "근거")  # 제목 낱말
+PATTERN_BASIS_TITLE = ("구조", "패턴", "근거")  # 제목 낱말
 REQUIRE_PATTERN_BASIS = False
 
 
 def check_pattern_basis(rep, res, stage):
-    """구조 꼴 선택 근거 절. 번호가 아니라 제목 낱말로 찾고, 표만 있고 설명 문장이 없으면 빠짐으로 센다."""
+    """구조 패턴 선택 근거 절. 번호가 아니라 제목 낱말로 찾고, 표만 있고 설명 문장이 없으면 빠짐으로 센다."""
     if not REQUIRE_PATTERN_BASIS:
         return
-    span = js.find_section(rep.heads, PATTERN_BASIS_TITLE)
+    span = af.find_section(rep.heads, PATTERN_BASIS_TITLE)
     if span is None:
-        res.missing.append("구조 꼴 선택 근거 절")
+        res.missing.append("구조 패턴 선택 근거 절")
         return
     table_mark = chr(124)  # 표 줄의 첫 글자
     prose = [ln for ln in rep.lines[span[0]:span[1]]
              if ln.strip() and not ln.lstrip().startswith(("#", table_mark))]
     if not prose:
-        res.missing.append("구조 꼴 선택 근거 절의 설명 문장(표만 있음)")
+        res.missing.append("구조 패턴 선택 근거 절의 설명 문장(표만 있음)")
 
 
 def sha12(path):
@@ -289,15 +298,22 @@ def sha12(path):
 
 
 INPUT_ROWS = ("CQ 문서", "참고 문서", "스타일 가이드", "서식 가이드")
+RESNAPSHOT = "입력을 옮겼으면 input_delta.py compare 로 내용이 그대로인지 먼저 확인한 뒤 input_delta.py snapshot 을 다시 돌림. 묶음은 손으로 고치지 않음"
 
 
-def check_input_hashes(rep, res=None, skip=()):
-    """문서 정보 표 입력 행의 '(경로) (해시 앞 12자)' 를 지금 파일과 맞댄다. 다르면 입력 쪽 멈춤.
-    해시가 적히지 않은 입력 행은 res 의 빠짐으로 센다. skip 에 든 행은 해시가 달라도 멈추지 않는다."""
+def check_input_hashes(rep, res, skip=()):
+    """입력 확인 값 묶음의 해시를 문서 정보 표 입력 행 경로마다 지금 파일과 대조한다. 다르면 입력 쪽 멈춤.
+    묶음에 값이 없는 경로와 묶음에만 있는 경로는 res 의 빠짐으로, 문서 정보 표 칸에 드러난 해시는 어긋남으로 센다.
+    skip 에 든 행은 해시가 달라도 멈추지 않는다."""
+    for key, value in rep.info.items():
+        if dri.HASH12.search(value):
+            res.mismatches.append({"자리": "문서 정보 표 「%s」 행" % key,
+                                   "까닭": "표 칸에 해시를 적지 않음. 해시는 스크립트가 입력 확인 값 묶음에 씀"})
+    for path in rep.stray_input_values(INPUT_ROWS):
+        res.missing.append("문서 정보 표 입력 행의 경로(입력 확인 값 묶음에만 있음: %s). 표의 경로를 바로잡음. %s" % (path, RESNAPSHOT))
     for label, path, written in rep.input_hashes(INPUT_ROWS):
         if written is None:
-            if res is not None:
-                res.missing.append("문서 정보 표 「%s」 행의 입력 해시" % label)
+            res.missing.append("입력 확인 값 묶음의 입력 해시(「%s」 행 경로: %s). %s" % (label, path, RESNAPSHOT))
             continue
         full = rep.resolve(path)
         if not os.path.exists(full):
@@ -308,7 +324,7 @@ def check_input_hashes(rep, res=None, skip=()):
 
 def check_cq_refs(rep, res):
     known = rep.cq_keys("4.1")
-    for sec in ("5.1", "6", "7.1", "7.2"):
+    for sec in ("5.1", "6"):
         for no, cq in rep.cited_cqs(sec, "근거cq"):
             if cq not in known:
                 res.mismatch("%s절 No.%s 근거 CQ" % (sec, no), cq, "4.1절에 있는 CQ 번호")
@@ -390,7 +406,7 @@ def check_stop_file(rep, res, path):
                     if k not in data or (k != "upper" and not data.get(k))]  # upper 는 빈 목록 허용
     report = data.get("design_report") if isinstance(data.get("design_report"), dict) else {}
     res.expect(STOP_HASH, report.get("sha12"), sha12(rep.path))
-    # upper[].key 집합 맞대기: 확인 대상 자리를 설계 리포트 서식과 설계안 확인 문서가 정한 뒤 더함
+    # upper[].key 집합 대조: 확인 대상 자리를 설계 리포트 서식과 설계안 확인 문서가 정한 뒤 더함
 
 
 # ── 관문 2: --stage 확인 ──────────────────────────────────────────────────────
@@ -403,7 +419,7 @@ UNCONFIRMED = re.compile(r"^미확인 진행\(사전 지시: (.+)\)$")          
 SIX_ROUND = re.compile(r"^⑥\(\d+차\)$")      # '사람 수정' 행의 멈춤 칸(서식 12절 칸 표 「멈춤」 행 예외)
 
 
-def confirm_reason(value):  # 2절 '설계안 확인' 값 → (사유, 출처). 닫힌 꼴이 아니면 (None, None)
+def confirm_reason(value):  # 2절 '설계안 확인' 값 → (사유, 출처). 닫힌 형식이 아니면 (None, None)
     value = value.strip()
     if CONFIRMED.match(value):
         return "사람 확인", None
@@ -427,7 +443,7 @@ def check_reason_tail(rep, res):
         res.mismatch("2절 사전 지시 출처", source, " / ".join(DIRECTIVE_SOURCES))
     for no, row in this_round_rows(rep):
         stop = dri.clean(row.get("멈춤", ""))
-        if stop != "설계안 확인" and not SIX_ROUND.match(stop):  # ②-2 답(원천 확인) 행은 맞대지 않음
+        if stop != "설계안 확인" and not SIX_ROUND.match(stop):  # 설계안 확인·⑥ 답 행만 대조함
             continue
         tail = decided_tail(row)
         if tail not in REASON_TAILS[reason]:
@@ -452,14 +468,14 @@ PII_PATTERNS = {"전화번호": r"(?<!\d)01[016789]-?\d{3,4}-?\d{4}(?!\d)",
 
 
 def check_personal_data(rep, res):
-    """자료 등급이 「구조 정보만」이면(칸이 없으면 이 값) 설계 리포트에서 개인정보 꼴을 찾는다.
-    걸린 자리는 줄 번호와 꼴 이름만 내고 값은 싣지 않는다."""
+    """자료 등급이 「구조 정보만」이면(칸이 없으면 이 값) 설계 리포트에서 개인정보 패턴을 찾는다.
+    걸린 자리는 줄 번호와 패턴 이름만 내고 값은 싣지 않는다."""
     if dri.clean(rep.info.get("자료 등급", "구조 정보만")) != "구조 정보만":
         return
     for n, line in enumerate(rep.lines, 1):
         for name, pat in PII_PATTERNS.items():
             if re.search(pat, line):
-                res.mismatches.append({"자리": "설계 리포트 %d줄" % n, "까닭": "구조 정보만 등급에 %s 꼴" % name})
+                res.mismatches.append({"자리": "설계 리포트 %d줄" % n, "까닭": "구조 정보만 등급에 %s 패턴" % name})
 
 
 def check_confirm_stage(rep, res, args):
@@ -495,8 +511,7 @@ def check_after_verify(rep, res, args):
     # CQ 문서가 바뀐 것을 번호별로 가렸으면 그 행의 파일 해시 차이로 따로 멈추지 않는다
     check_input_hashes(rep, res, skip=("CQ 문서",) if res.hash_changed() else ())
     idx = di.DefinitionIndex(lines)
-    stamp = (rep.round_no(), sha12(rep.path))     # 요청서 초안 '기준' 칸: 설계 리포트의 차수와 해시 앞 12자
-    res.design_diff = [dict(d, **{"요청서 초안": request_draft(d, *stamp)}) for d in dri.design_diff(rep, idx)]
+    res.design_diff = [dict(d, **{"요청서 초안": request_draft(d, rep.round_no())}) for d in dri.design_diff(rep, idx)]
     check_order(res, args)
     if args.findings:
         res.nature = classify_natures(rep, idx, args.findings)
@@ -504,17 +519,17 @@ def check_after_verify(rep, res, args):
         check_after_confirm(rep, read_report(args.last_confirmed, "마지막 확인 회차 사본을"), res)
 
 
-def request_draft(d, round_no, report_sha12):
+def request_draft(d, round_no):
     """설계 차이 한 건의 수정 요청서 「사람 요청과 CQ 변경」 절 사람 요청 행 초안 칸. 파일은 쓰지 않고 값으로만 낸다.
     요청서에 옮겨 쓰는 일은 수정·검증 절차 지시문 몫이다."""
-    return {"출처": "사람 요청", "기준": "%d차 %s" % (round_no, report_sha12), "대상 키": d["대상 키"],
-            "바꿀 내용": "%s %s" % (d["종류"], d["갈래"]) + (" (%s)" % d["꼴"] if d.get("꼴") else ""),
+    return {"출처": "사람 요청", "기준": "%d차" % round_no, "대상 키": d["대상 키"],
+            "바꿀 내용": "%s %s" % (d["종류"], d["갈래"]) + (" (%s)" % d["패턴"] if d.get("패턴") else ""),
             "성격": "설계 변경", "상태": "해석 필요", "근거": ""}
 
 
 EXTERNAL_STOP = "설계를 바꾸는 외부 수정이 있어 검사하지 않고 멈춤"
 EXTERNAL_TODO = "바뀐 설계를 수정 요청서의 사람 요청 행으로 옮기고 설계 수정 차수에서 반영함"     # 사람용 줄
-EXTERNAL_HINT = "design_diff[].요청서 초안을 -N차 요청서 사람 요청 행으로 쓰고 사용자에게 --fix 를 안내함"
+EXTERNAL_HINT = "design_diff[].요청서 초안을 -N차 요청서 사람 요청 행으로 쓰고 --record-request-basis 로 기준 확인 값 묶음을 쓴 뒤 사용자에게 --fix 를 안내함"
 
 
 def check_order(res, args):
@@ -527,12 +542,12 @@ def check_order(res, args):
         res.external = True
         res.block(EXTERNAL_STOP, hint=EXTERNAL_TODO)
     else:
-        res.block("설계 리포트 먼저 차례 위반(⑦·⑨ 설계 변경이 설계 리포트에 먼저 들어가지 않음)",
+        res.block("설계 리포트 먼저 차례 위반(⑦·⑧ 설계 변경이 설계 리포트에 먼저 들어가지 않음)",
                   hint="설계 리포트를 먼저 고치고 정의 문서에 옮긴 뒤 다시 검사함")
 
 
 def round_of_copy(path):
-    """회차 사본의 차수. 이름 <이름>-온톨로지-설계-리포트-N차-r<n>.md 의 N차, 그 꼴이 아니면 사본의 「차수」 행."""
+    """회차 사본의 차수. 이름 <이름>-온톨로지-설계-리포트-N차-r<n>.md 의 N차, 그 형식이 아니면 사본의 「차수」 행."""
     n = dri.round_of_name(path)
     return n if n is not None else read_report(path, "사본을").round_no()
 
@@ -555,12 +570,12 @@ def check_after_confirm(rep, snap, res):
 
 def previous_numbers(rep):
     """관문 1. 번호 없는 CQ 문서의 번호 잇기에 쓸 앞 차수 번호 {문장 해시 앞 12자: 번호}. 문서 정보 표
-    「앞 차수 설계 리포트」 4절 '해시/등급' 칸을 뒤집는다. 그 행이 「해당 없음」이면(1차) None."""
+    「앞 차수 설계 리포트」 4.1절 CQ 확인 값 묶음을 뒤집는다. 그 행이 「해당 없음」이면(1차) None."""
     prev_path = rep.info_path("앞 차수 설계 리포트")
     if not prev_path:
         return None
     prev = read_report(rep.resolve(prev_path), "앞 차수 설계 리포트를")  # 읽지 못하면 InputStop, 종료 코드 2
-    return dri.cq_previous(prev.cells("4", CQ_COL))
+    return dri.cq_previous(prev.cq_values())
 
 
 def fill_cq_hashes(rep, path):  # 관문 1(--stage 설계, ⑥ 출력 앞)
@@ -569,7 +584,8 @@ def fill_cq_hashes(rep, path):  # 관문 1(--stage 설계, ⑥ 출력 앞)
         return False
     previous = previous_numbers(rep)
     now = dri.cq_hashes(cq_paths, previous)  # {CQ 번호: "해시 앞 12자/등급"}
-    text = rep.with_cells("4", CQ_COL, now, only=FILL, dups=dri.cq_duplicates(cq_paths, previous))  # 자리표시 칸만 바꿈
+    # 묶음을 늘 다시 쓴다. main 이 입력 해시를 먼저 대조해 CQ 문서가 바뀌었으면 여기 오기 전에 멈추기 때문이다
+    text = rep.with_cq_values(now, dups=dri.cq_duplicates(cq_paths, previous))
     if text != rep.text:
         try:
             with open(path, "w", encoding="utf-8") as f:
@@ -580,57 +596,79 @@ def fill_cq_hashes(rep, path):  # 관문 1(--stage 설계, ⑥ 출력 앞)
 
 
 def check_cq_filled(rep, res, filled):
-    """관문 1이 채우지 못한 4절 CQ 행. '해시/등급' 칸이 없거나, CQ 문서를 읽었는데 그 번호가 없어 자리표시가
-    남은 행이다. CQ 문서 파일이 없으면(filled 가 거짓) 칸이 있는지만 본다."""
-    if not dri.has_cq_hash(rep):
+    """관문 1이 채우지 못한 4.1절 CQ 확인 값. '등급' 칸이나 묶음이 없거나, CQ 문서를 읽었는데 그 번호가 없어
+    묶음에 값이 없는 CQ 행이다. CQ 문서 파일이 없으면(filled 가 거짓) 칸이 있는지만 본다."""
+    if not dri.has_cq_grade(rep):
         res.missing.append("4.1절 '%s' 칸" % CQ_COL)
-        return
     if not filled:
         res.detail["CQ 확인 값"] = "CQ 문서 파일이 없어 채우지 않음"
         return
+    values = rep.cq_values()
+    if values is None:
+        res.missing.append(CQ_BLOCK_MISSING)
+        return
     dups = dri.cq_duplicates(rep.input_paths("CQ 문서"), previous_numbers(rep))
-    for no, value in sorted(rep.cells("4", CQ_COL, dups).items()):
-        if value == FILL:
-            res.missing.append("4절 CQ %s %s(CQ 문서에서 그 번호를 찾지 못함)" % (no, CQ_COL))
+    for no in sorted(set(rep.cq_row_keys(dups)) - set(values)):
+        res.missing.append("4절 CQ %s 확인 값(CQ 문서에서 그 번호를 찾지 못함)" % no)
 
 
-def check_cq_hashes(rep, res):  # 관문 4(--stage 검증뒤, 판정 앞)
+def check_cq_hashes(rep, res):  # 관문 4(--stage 검증뒤, 검증 분석 앞)
     cq_paths = rep.input_paths("CQ 문서")
     if not cq_paths:
-        res.detail["CQ 확인 값"] = "CQ 문서 파일이 없어 맞대지 않음"
+        res.detail["CQ 확인 값"] = "CQ 문서 파일이 없어 대조하지 않음"
         return
-    previous = dri.cq_previous(rep.cells("4", CQ_COL))  # 번호 없는 CQ 문서는 관문 1이 이은 4절 번호를 그대로 씀
-    dups = dri.cq_duplicates(cq_paths, previous)
-    now, kept = dri.cq_hashes(cq_paths, previous), rep.cells("4", CQ_COL, dups)
-    for no in sorted(set(now) | set(kept)):
-        kind = dri.cq_change(kept.get(no), now.get(no))  # 더함·뺌·문장 바뀜·등급 바뀜, 자리표시 남음
-        if kind:
-            res.cq_changes.append({"cq": no, "갈래": kind})
-            res.mismatch("4절 CQ %s 해시/등급" % (no,), kept.get(no), now.get(no))
+    if not dri.has_cq_hash(rep):
+        res.missing.append(CQ_BLOCK_MISSING)
+        return
+    for no, kind, kept, now in dri.cq_hash_diff(rep, cq_paths):  # 더함·뺌·문장 바뀜·등급 바뀜
+        res.cq_changes.append({"cq": no, "갈래": kind})
+        res.mismatch("4절 CQ %s 확인 값" % no, kept, now)
 
 
 # ── 수정 요청서 옮김 누락: --fix-request ─────────────────────────────────────
 
 REQUEST_SECTION = ("사람 요청", "CQ 변경")       # 수정 요청서 「사람 요청과 CQ 변경」 절 제목 낱말
+ROUND_CELL = re.compile(r"[1-9]\d*차")            # 기준 칸의 차수. 기준 확인 값 묶음의 열쇠와 같은 글자
+BASIS_TODO = ("기준 칸에 차수(N차)만 남기고 --record-request-basis 로 묶음을 씀. 앞 차수 행의 값이 없으면 앞 요청서를 --basis-from 으로 "
+              "주거나 그 차수 설계 리포트로 다시 돌림")
+
+
+def request_section(path):
+    """수정 요청서 (글자, 줄 목록, 「사람 요청과 CQ 변경」 절 범위 또는 None). 읽지 못하면 입력 쪽 멈춤."""
+    try:
+        text = di.read_text(path)
+    except di.ReadError as e:  # 읽기 오류 문장에는 경로가 이미 있음(경로 한 번)
+        raise InputStop("수정 요청서를 읽지 못함(%s)" % e.problem, detail=str(e))
+    lines = text.splitlines()
+    return text, lines, af.find_section(af.headings(lines), REQUEST_SECTION)
 
 
 def read_request(path):
-    """수정 요청서 「사람 요청과 CQ 변경」 절 표의 행 [{no, 출처, 상태}]. 판정 지적 표(3·4·5절)는 세지 않는다.
+    """수정 요청서 「사람 요청과 CQ 변경」 절 표의 행 [{no, 출처, 기준, 상태}]. 판정 지적 표(3·4·5절)는 세지 않는다.
     읽지 못하면 입력 쪽 멈춤. 그 절이 없거나 표 대신 「해당 없음」만 있으면 빈 목록이다."""
-    try:
-        lines = di.read_text(path).splitlines()
-    except di.ReadError as e:  # 읽기 오류 문장에는 경로가 이미 있음(경로 한 번)
-        raise InputStop("수정 요청서를 읽지 못함(%s)" % e.problem, detail=str(e))
-    span = js.find_section(js.headings(lines), REQUEST_SECTION)
-    found = js.tables(lines, span) if span else []
+    _, lines, span = request_section(path)
+    found = af.tables(lines, span) if span else []
     if not found:
         return []
     head, rows = found[0]
-    ni, si, ti = (js.column(head, name) for name in ("No.", "출처", "상태"))
+    ni, si, bi, ti = (af.column(head, name) for name in ("No.", "출처", "기준", "상태"))
     if None in (ni, si, ti):
         raise InputStop("수정 요청서 「사람 요청과 CQ 변경」 절 표에 No.·출처·상태 칸이 없음", detail=path)
-    return [{"no": dri.clean(js.cell(r, ni)), "출처": dri.clean(js.cell(r, si)), "상태": dri.clean(js.cell(r, ti))}
-            for r in rows if dri.clean(js.cell(r, ni))]
+    return [{"no": dri.clean(af.cell(r, ni)), "출처": dri.clean(af.cell(r, si)), "기준": dri.clean(af.cell(r, bi)),
+             "상태": dri.clean(af.cell(r, ti))}
+            for r in rows if dri.clean(af.cell(r, ni))]
+
+
+def request_basis(path):
+    """수정 요청서 기준 확인 값 묶음 {차수: 설계 리포트 해시 앞 12자}. 묶음이 없으면 빈 사전."""
+    _, lines, span = request_section(path)
+    return (dri.BASIS_BLOCK.read(lines, span) if span else None) or {}
+
+
+def basis_faults(rows, values):
+    """(비어 있지 않은 기준 칸이 차수(N차)가 아닌 행의 No., 옮겨야 할 행 가운데 기준 칸의 차수 값이 묶음에 없는 행의 No.)."""
+    wrong = [r["no"] for r in rows if r["기준"] and not ROUND_CELL.fullmatch(r["기준"])]
+    return wrong, [r["no"] for r in rows if must_carry(r) and ROUND_CELL.fullmatch(r["기준"]) and r["기준"] not in values]
 
 
 def must_carry(row):
@@ -651,44 +689,81 @@ def check_request_carryover(prev_path, next_path, res):
     if lost:
         res.carry_lost = lost
         res.mismatches.append({"자리": "수정 요청서 N+1차", "까닭": "옮기지 않은 행", "No.": lost})
+    faulty = sum(basis_faults(nxt, request_basis(next_path)), [])
+    if faulty:
+        res.mismatches.append({"자리": "수정 요청서 N+1차 기준 확인 값 묶음", "까닭": BASIS_TODO, "No.": faulty})
+
+
+def record_request_basis(rep, args):
+    """수정 요청서 표 아래 기준 확인 값 묶음을 쓰고 기준이 이 설계 리포트와 다른 행을 낸다. 표 칸은 고치지 않는다.
+    이미 적힌 차수 값은 그 행을 올릴 때 본 리포트의 값이라 바꾸지 않는다. 같은 입력으로 다시 돌려도 파일이 그대로다."""
+    path = args.record_request_basis
+    rows = read_request(path)
+    text, lines, span = request_section(path)
+    values = request_basis(path)
+    if args.basis_from:
+        values.update(request_basis(args.basis_from))
+    now, round_key = sha12(rep.path), "%d차" % rep.round_no()
+    values.setdefault(round_key, now)
+    used = {r["기준"] for r in rows if ROUND_CELL.fullmatch(r["기준"])}
+    items = sorted(((k, v) for k, v in values.items() if k in used), key=lambda kv: int(kv[0][:-1]))
+    if items:
+        end = max(i for i in range(*span) if lines[i].strip().startswith("|"))
+        dri.BASIS_BLOCK.write(lines, span, end, items)
+        out = "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+        if out != text:
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(out)
+            except OSError as e:  # 출력 파일 쓰기 실패 → 종료 코드 4
+                raise OutputFail("수정 요청서에 기준 확인 값을 쓰지 못함", detail=str(e))
+    wrong, gaps = basis_faults(rows, values)
+    if wrong or gaps:
+        return fail_out(args, EXIT_BLOCKED, "수정 요청서 행 %d건의 기준 칸을 묶음과 맞추지 못해 다음 단계로 가지 않음" % len(wrong + gaps),
+                        {"기준 칸이 차수가 아닌 행": wrong, "차수 값이 묶음에 없는 행": gaps}, BASIS_TODO, GATE_FAILED)
+    differ = [r["no"] for r in rows if must_carry(r) and (r["기준"] != round_key or values[round_key] != now)]
+    message = "수정 요청서 기준 확인 값을 씀(기준이 이 설계 리포트와 다른 행 %d건)" % len(differ)
+    if args.json:
+        if not write_json({"code": None, "stage": args.stage, "passed": True, "message_ko": message,
+                           "model_hint": "기준이 다른 행은 대상을 이 설계 리포트와 다시 대조함",
+                           "detail": {"기준이 다른 행": differ, "설계 리포트 해시": now, "종료 코드": EXIT_PASS}}, "기준 확인 값 결과"):
+            return EXIT_ENV
+    else:
+        print(message)
+    return EXIT_PASS
 
 
 # ── 성격 가르기: --findings ───────────────────────────────────────────────────
-# 구조 판정의 Error·Warning 지적마다 수정 성격을 가른다. 고정 성격은 규칙 번호로, 하위 경우마다 성격이 다른 규칙은
-# 판정 지적의 외부 코드나 문제 설명 글자로 가른 뒤 설계 리포트 절·칸과 맞댄다. 맞댄 결과는 고칠 값이 설계 리포트에
+# 검증 분석 결과의 Error·Warning 지적마다 수정 성격을 가른다. 고정 성격은 규칙 번호로, 하위 경우마다 성격이 다른 규칙은
+# 판정 지적의 외부 코드나 문제 설명 글자로 가른 뒤 설계 리포트 절·칸과 대조한다. 대조한 결과는 고칠 값이 설계 리포트에
 # 이미 있으면 정비, 요소를 더하거나 지우거나 설계 칸 값을 바꿔야 하면 설계 변경이다. 설계 리포트가 가리키지 않는
 # 요소를 지우는 수정은 정비다. 가르지 못하면 설계 변경으로 둔다.
 
 FIX, DESIGN, INPUT, DECIDE = "정비", "설계 변경", "입력 변경", "결정 필요"  # DECIDE 는 답 전 상태라 요청서 성격 칸에 적지 않음
 FIXED = {"DOC-01": FIX, "DOC-02": FIX, "DOC-03": FIX, "DOC-04": FIX, "DOC-05": FIX, "DOC-06": FIX, "DOC-07": FIX,
-         "DOC-11": FIX, "CNV-01": FIX, "SPC-01": FIX, "SPC-02": FIX, "GDE-01": FIX, "GDE-02": FIX,
+         "DOC-11": FIX, "DOC-18": FIX, "CNV-01": FIX, "SPC-01": FIX, "SPC-02": FIX, "GDE-01": FIX, "GDE-02": FIX,
          "CQS-01": DECIDE, "CQS-02": DECIDE, "CQS-03": DESIGN, "CQS-04": DESIGN, "CQS-05": DESIGN,
          "CQS-06": INPUT, "CQS-07": DECIDE, "INP-01": INPUT}  # fix-procedure.md 3장 규칙 표 성격 칸의 고정 값
 # 외부 코드 → 성격 또는 CASE_BY_CASE 열쇠. 외부 코드 칸은 가운뎃점(DOC-04)·쉼표(GDE)로 이어지므로 나눠 찾음
 BY_CODE = {"GOS61011": DESIGN, "GOS61106": DESIGN, "GOS61203": DESIGN, "GOS61330": DECIDE,
            "C-01": DESIGN, "C-02": DESIGN, "C-03": DESIGN, "C-04": DESIGN,
-           "GOS61005": "속성 수", "GOS61010": "속성 수", "GOS61008": "식별 속성", "GOS61016": "근거 위치",
+           "GOS61005": "속성 수", "GOS61010": "속성 수", "GOS61008": "식별 속성",
            "GOS61108": "조인 속성", "GOS61110": "조인 속성", "GOS61109": "조인 속성", "GOS61111": "조인 속성",
-           "GOS61002": "개념", "GOS61021": "매핑 개념", "GOS61107": "끝 개념", "GOS61102": "관계",
+           "GOS61002": "개념", "GOS61107": "끝 개념", "GOS61102": "관계",
            "C-14": "끝 개념", "C-15": "연결 키"}
 # 외부 코드가 '해당 없음'인 지적(CNV-01 전부, SPC-01·02 코드 없는 지적)은 문제 설명 글자의 앞부분으로 찾음.
-# 글자는 collect_findings.py 변환표의 문제 설명이다. CNV-01 서식 값 9종은 정비, 나머지 6종은 건마다 가름
-BY_PROBLEM = {"참·거짓 칸의 값": FIX, "화면 색이 #RRGGBB 꼴이 아니어서": FIX, "속성 표에 '속성' 또는": FIX,
-              "데이터 타입이 7종에 없어": FIX, "관계 방향을 3종": FIX, "데이터 구조 종류가 3종": FIX,
-              "컬럼 이름 칸이 비어": FIX, "매핑 제목이": FIX,
+# 글자는 collect_findings.py 변환표의 문제 설명이다. CNV-01 서식 값 6종은 정비, 나머지 4종은 건마다 가름
+BY_PROBLEM = {"참·거짓 칸의 값": FIX, "화면 색이 #RRGGBB 형식이 아니어서": FIX, "속성 표에 '속성' 또는": FIX,
+              "데이터 타입이 7종에 없어": FIX, "관계 방향을 3종": FIX,
               "개념 이름이 규격 형식을 어겨": "개념", "속성 표가 없어": "속성 수", "속성 이름 칸이 비어": "빈 속성",
-              "관계 행에 빈 칸이 있어": "관계 행", "속성 매핑 표가 없어": "근거 위치", "속성 매핑 행의": "근거 위치",
-              "데이터 구조 이름이 없음": "데이터 구조", "매핑할 데이터 구조 이름이 없음": "데이터 구조",
-              "매핑한 데이터 구조가 Meta Type 절에 없음": "데이터 구조",
+              "관계 행에 빈 칸이 있어": "관계 행",
               "양쪽 조인 속성의 데이터 타입이 다름": DECIDE, "도착 쪽 조인 속성이 식별 속성이 아님": DECIDE}
-BY_RULE = {"DOC-08": "구조 이름", "DOC-15": "구조 표지", "DOC-12": "원천", "DOC-13": "근거 위치",
-           "DOC-14": "연결 근거", "MAP-01": "매핑 근거"}
+BY_RULE = {}  # 규칙 번호 → CASE_BY_CASE 열쇠
 GDE02 = {"5.1": DESIGN, "5.4": DESIGN, "5.6": DESIGN, "10": DESIGN,  # 기본 서식 가이드 절 번호
-         "4.1": "개념", "4.5": "식별 속성", "6.1": "데이터 구조", "7.2": "근거 위치"}
+         "4.1": "개념", "4.5": "식별 속성"}
 NAME_RE = re.compile(r"^[a-zA-Z가-힣][a-zA-Z0-9가-힣_]{0,49}$")      # 규격의 개념 이름 형식
 BLANK_CELLS = {"관계 이름": "관계", "source": "출발", "target": "도착",
                "source 속성": "조인 속성", "target 속성": "조인 속성"}       # 관계 행 빈 칸 → 6절 칸. 방향 칸은 6절에 없음
-EXTERNAL_LINE = re.compile(r"^※ 외부 수정 \d+\s*:")
 
 
 def located(f):
@@ -702,17 +777,6 @@ def element(f):
 
 def row_of(rep, no, col, name):
     return next((r for _, r in rep.rows(no) if dri.clean(dri.pick(r, col)) == name), None)
-
-
-def label(name):
-    """데이터 구조 이름의 테이블 꼴. 마지막 토막을 소문자로(4.2절 근거 위치 읽기와 같은 꼴)."""
-    return (name or "").split(".")[-1].strip().lower()
-
-
-def source_tables(cell):
-    """5.1절 원천 칸에 적힌 테이블·문서 이름의 테이블 꼴 집합. 괄호 안 글자(4.2절 No.)는 읽지 않는다."""
-    text = re.sub(r"[(（][^)）]*[)）]", " ", dri.clean(cell))
-    return {label(t) for t in re.findall(r"[A-Za-z_][A-Za-z0-9_.]*", text)}
 
 
 def relation_of(idx, f):
@@ -740,97 +804,6 @@ def relation_row(rep, name, source=None, target=None):
         if found:
             return found[0] if len(found) == 1 else None
     return None
-
-
-def joined_by(rep, concept, prop):
-    """concept 의 prop 이 6절 관계의 조인 속성이고 그 행 연결 근거에 연결 키 컬럼이 있는가."""
-    return any(prop in dri.split_join(dri.pick(r, "조인 속성"))
-               and concept in (dri.clean(r.get("출발", "")), dri.clean(r.get("도착", "")))
-               and dri.TABLE_COLUMN.search(dri.clean(dri.pick(r, "연결 근거"))) for _, r in rep.rows("6"))
-
-
-def marked_structure(rep, idx, f):  # DOC-08·15: 채택한 매핑 테이블·문서 타입인데 표지만 빠짐
-    name = element(f).get("name")
-    adopted = {n for n, taken in rep.adopted_mts("7.1") if taken}
-    return FIX if name in adopted or name in rep.col("7.2", "이름") else DECIDE
-
-
-def concept_source(rep, idx, f):  # DOC-12: 5.1절 원천 칸에 원천 테이블·문서 종류가 있으면 매핑을 더하는 정비
-    row = row_of(rep, "5.1", "개념", element(f).get("name"))
-    return FIX if row and not dri.is_none(dri.pick(row, "원천")) else None
-
-
-def column_basis(rep, idx, f):
-    """DOC-13·GOS61016, 매핑 표 없음·매핑 행 빈 칸: 4.2절 근거 위치(조인 속성이면 6절 연결 근거)에 그 데이터 구조의
-    컬럼이 있으면 설계대로 매핑을 적는 정비."""
-    head, v = located(f)
-    concept, structure, prop, column = v.get("concept"), v.get("structure"), None, None
-    if head == "개념 › 속성":
-        prop, structure = v["name"], None
-    elif head == "매핑 › 속성":
-        prop = v["name"]
-    elif head == "정의 문서":
-        el = idx.element_at(v["line"])
-        if el is None or el.kind not in ("매핑", "매핑 속성"):
-            return None
-        block = el if el.kind == "매핑" else el.parent
-        concept, structure = block.concept, block.structure
-        if el.kind == "매핑 속성":
-            prop, column = el.name or None, el.column or None
-    elif head != "매핑":
-        return None
-    basis = rep.source_basis("4.2")          # {답 요소 이름: {(테이블, 컬럼)}}
-    if structure:
-        tables = {label(structure)}
-    else:
-        tables = {label(m.structure) for m in idx.mappings if m.concept == concept and m.structure}
-        row = row_of(rep, "5.1", "개념", concept)
-        tables |= source_tables(dri.pick(row, "원천")) if row else set()
-    if prop:
-        if any(not tables or t in tables for t, _ in basis.get(prop, ())):
-            return FIX
-        return FIX if joined_by(rep, concept, prop) else None
-    if column:      # 속성 칸이 빈 매핑 행. 그 컬럼을 근거 위치로 가진 설계 속성이 있어야 함
-        names = {p for c, p in rep.props() if c == concept}
-        hit = any((t, label(column)) in pairs for n, pairs in basis.items() if n in names for t in tables)
-        return FIX if hit else None
-    return FIX if any(t in tables for pairs in basis.values() for t, _ in pairs) else None
-
-
-def link_basis(rep, idx, f):
-    """DOC-14: 6절 연결 근거(연결 키·MT)나 4.2절 요소 종류 '잇는 값' 행 근거 위치에 컬럼이 있으면 조인 속성 매핑을
-    더하는 정비."""
-    name, source, target = relation_of(idx, f)
-    row = relation_row(rep, name, source, target)
-    if row is not None:
-        ground = dri.clean(dri.pick(row, "연결 근거"))
-        if dri.TABLE_COLUMN.search(ground) or re.search(r"MT-?\d+", ground):
-            return FIX
-    for _, r in rep.rows("4.2"):
-        if (dri.clean(dri.pick(r, "요소 종류")) == "잇는 값" and dri.element_name(dri.pick(r, "답 요소")) == name
-                and dri.verdict(dri.pick(r, "판정")) in dri.BASIS_VERDICTS
-                and dri.TABLE_COLUMN.search(dri.clean(dri.pick(r, "근거 위치")))):
-            return FIX
-    return None
-
-
-def external_lines(rep):  # 설계 리포트 2절 '※ 외부 수정 n:' 줄
-    return [ln for ln in rep.note_lines("※ 외부 수정") if EXTERNAL_LINE.match(ln)]
-
-
-def map01_basis(rep, idx, f):
-    """MAP-01: 4.2절 근거 위치대로 고치면 정비, 근거 위치가 다른 데이터 구조거나 2절 ※ 외부 수정 줄이 가리키는
-    사람이 이은 매핑이면 결정 필요, 근거 위치가 없으면 설계 변경."""
-    head, v = located(f)
-    if head != "매핑 › 속성":
-        return None
-    mark = "매핑 '%s ← %s' › 속성 '%s'" % (v["concept"], v["structure"], v["name"])
-    if any(mark in ln for ln in external_lines(rep)):
-        return DECIDE
-    pairs = rep.source_basis("4.2").get(v["name"])
-    if not pairs:
-        return None
-    return FIX if any(t == label(v["structure"]) for t, _ in pairs) else DECIDE
 
 
 def props_basis(rep, idx, f):
@@ -870,7 +843,7 @@ def join_basis(rep, idx, f):  # GOS61108·61110·61109·61111: 6절 그 관계 �
 
 
 def link_key_basis(rep, idx, f):
-    """C-15: 정의 문서 관계 행의 조인 속성이 6절 값과 다르면 6절 값으로 고치는 정비. 같은데 연결 키와 맞지 않으면
+    """C-15: 정의 문서 관계 행의 조인 속성이 6절 값과 다르면 6절 값으로 고치는 정비. 같으면
     조인 속성을 바꿔야 하므로 설계 변경."""
     name, source, target = relation_of(idx, f)
     row = relation_row(rep, name, source, target)
@@ -881,31 +854,18 @@ def link_key_basis(rep, idx, f):
     return FIX if joins != {have.source_prop, have.target_prop} else None
 
 
-def squash(name):  # 공백과 규격 이름에 허용되지 않는 글자를 뺀 꼴
+def squash(name):  # 공백과 규격 이름에 허용되지 않는 글자를 뺀 문자열
     return re.sub(r"[^a-zA-Z0-9가-힣_]", "", name or "")
 
 
 def concept_name_basis(rep, idx, f):
-    """GOS61002·개념 이름 형식: 공백과 허용되지 않는 글자를 뺀 꼴로 5.1절 개념을 찾아 그 이름이 규격 형식을
+    """GOS61002·개념 이름 형식: 공백과 허용되지 않는 글자를 뺀 문자열로 5.1절 개념을 찾아 그 이름이 규격 형식을
     지키거나 공백만 어기면(등록할 때 공백을 붙여 씀) 정비."""
     head, v = located(f)
     if head != "개념":
         return None
     found = [n for n in rep.col("5.1", "개념") if squash(n) == squash(v["name"])]
     return FIX if len(found) == 1 and NAME_RE.match(found[0].replace(" ", "")) else None
-
-
-def mapping_concept_basis(rep, idx, f):
-    """GOS61021: 5.1절 원천 칸이 그 데이터 구조를 가리키는 개념이 하나로 정해지고 정의 문서에 있으면 매핑 제목만
-    고치는 정비. 그런 개념이 5.1절에 없으면 설계 리포트가 가리키지 않는 매핑을 지우는 정비."""
-    head, v = located(f)
-    if head != "매핑":
-        return None
-    owners = [dri.clean(dri.pick(r, "개념")) for _, r in rep.rows("5.1")
-              if label(v["structure"]) in source_tables(dri.pick(r, "원천"))]
-    if not owners:
-        return FIX
-    return FIX if len(owners) == 1 and owners[0] in {c.name for c in idx.concepts} else None
 
 
 def ends_basis(rep, idx, f):
@@ -943,19 +903,6 @@ def relation_row_basis(rep, idx, f):
     return FIX
 
 
-def structure_basis(rep, idx, f):
-    """코드 없는 데이터 구조 이름 오류: 5.1절 원천이나 7.1·7.2절 이름에 그 구조가 있으면 이름을 맞추거나 Meta Type
-    블록을 적는 정비."""
-    head, v = located(f)
-    name = v.get("structure") if head == "매핑" else v.get("name") if head == "데이터 구조" else None
-    if not name:
-        return None
-    known = {label(n) for n in rep.col("7.1", "이름") + rep.col("7.2", "이름")}
-    for _, r in rep.rows("5.1"):
-        known |= source_tables(dri.pick(r, "원천"))
-    return FIX if label(name) in known else None
-
-
 def guide_blocked(rep, f):
     """CQS-01~04 지적의 CQ가 설계 리포트 11절(입력 문서 간 불일치)에 스타일 가이드가 막은 것으로 적혔는가.
     11절 표에는 CQ 칸이 없어 행 글자에 그 CQ 번호와 '가이드' 가 함께 든 행을 찾는다."""
@@ -969,24 +916,16 @@ def guide_blocked(rep, f):
                for _, r in rep.rows("11"))
 
 
-CASE_BY_CASE = {  # 건마다 가름: 열쇠 → (맞댈 설계 리포트 절·칸, 맞대는 함수). 함수가 None 을 내면 설계 변경
-    "구조 이름": ("7.1절 이름·결정, 7.2절 이름, 5.1절 원천·4.2절 근거 위치", marked_structure),
-    "구조 표지": ("7.1절 이름·결정, 7.2절 이름", marked_structure),
-    "원천": ("5.1절 원천", concept_source),
-    "근거 위치": ("4.2절 근거 위치(조인 속성이면 6절 연결 근거)", column_basis),
-    "연결 근거": ("6절 연결 근거, 4.2절 근거 위치(요소 종류 '잇는 값')", link_basis),
-    "매핑 근거": ("4.2절 근거 위치·처리, 2절 ※ 외부 수정 매핑 줄", map01_basis),
+CASE_BY_CASE = {  # 건마다 가름: 열쇠 → (대조할 설계 리포트 절·칸, 대조하는 함수). 함수가 None 을 내면 설계 변경
     "속성 수": ("5.1절 속성 수, 설계 속성 목록", props_basis),
     "빈 속성": ("설계 속성 목록", blank_prop_basis),
     "식별 속성": ("5.1절 식별 속성", key_basis),
     "조인 속성": ("6절 조인 속성", join_basis),
-    "연결 키": ("6절 조인 속성·연결 근거", link_key_basis),
+    "연결 키": ("6절 조인 속성", link_key_basis),
     "개념": ("5.1절 개념", concept_name_basis),
-    "매핑 개념": ("5.1절 개념·원천", mapping_concept_basis),
     "끝 개념": ("6절 출발 → 도착, 5.1절 개념", ends_basis),
     "관계": ("6절 관계", relation_basis),
     "관계 행": ("6절 관계·출발 → 도착·조인 속성", relation_row_basis),
-    "데이터 구조": ("5.1절 원천, 7.1·7.2절 이름", structure_basis),
 }
 
 
@@ -1012,7 +951,7 @@ def nature_of(rep, idx, f):
     if key is None and rule in ("CQS-01", "CQS-02", "CQS-03", "CQS-04") and guide_blocked(rep, f):
         return INPUT, "11절"
     if key is None and rule == "CQS-07":  # 미응답 사유가 원천 선택 미채택이면 채택 답에 따라 갈림
-        return (DECIDE if "원천 선택 미채택" in js.unanswered(f) else INPUT), None
+        return (DECIDE if "원천 선택 미채택" in af.unanswered(f) else INPUT), None
     if key is None:
         return FIXED.get(rule, DESIGN), None
     if key in (FIX, DESIGN, INPUT, DECIDE):
@@ -1025,23 +964,26 @@ def nature_of(rep, idx, f):
 
 
 def classify_natures(rep, idx, findings_path):
-    """구조 판정의 Error·Warning 지적마다 [{지적, 규칙, 성격, 맞댄 곳}]. 구조 판정을 읽지 못하면 입력 쪽 멈춤."""
+    """검증 분석 결과의 Error·Warning 지적마다 [{지적, 규칙, 성격, 대조한 곳}]. 검증 분석 결과를 읽지 못하면 입력 쪽 멈춤."""
     try:
-        found = js.read_previous(findings_path)["지적"]
-    except js.PreviousError as e:
-        raise InputStop("구조 판정을 읽지 못함", detail="%s: %s" % (findings_path, e))
+        found = af.read_previous(findings_path)["지적"]
+    except af.RegenerateError:  # 0.5.0보다 앞 판. 옛 형식을 읽는 분기는 두지 않는다
+        raise InputStop("0.4.0 이하 산출물이라 읽지 않음. 새 폴더에서 생성부터 다시 함", detail=findings_path,
+                        code=OLD_OUTPUT_REGENERATE)
+    except af.PreviousError as e:
+        raise InputStop("검증 분석 결과를 읽지 못함", detail="%s: %s" % (findings_path, e))
     out = []
     for f in found:
         if f.get("등급") in ("Error", "Warning"):
             nature, where = nature_of(rep, idx, f)
-            out.append({"지적": f["번호"], "규칙": f["규칙"], "성격": nature, "맞댄 곳": where})
+            out.append({"지적": f["번호"], "규칙": f["규칙"], "성격": nature, "대조한 곳": where})
     return out
 
 
 # ── 보조 출력 ────────────────────────────────────────────────────────────────
 
 def diff_line(prev, rep):
-    same_round(rep, prev.path)  # 앞 차수 사본과 맞대지 않음
+    same_round(rep, prev.path)  # 앞 차수 사본과 대조하지 않음
     d = dri.report_diff(prev, rep)  # {concepts_added, concepts_removed, rels_added, rels_removed, q_changed}
     return "개념 +%d −%d, 관계 +%d −%d, 4.1 바뀐 행 %d" % (
         d["concepts_added"], d["concepts_removed"], d["rels_added"], d["rels_removed"], d["q_changed"])
@@ -1079,19 +1021,24 @@ def parse_args():
     ap = argparse.ArgumentParser(
         description="설계 리포트가 다음 단계로 가도 되는지 가리는 관문 검사. 규칙 번호를 내지 않는다.")
     ap.add_argument("report", help="설계 리포트")
-    ap.add_argument("--stage", required=True, choices=STAGES,
-                    help="설계: 관문 1(⑥ 출력 앞), 확인: 관문 2(⑦ 진입 앞), 검증뒤: 관문 4(판정 앞)")
+    ap.add_argument("--stage", choices=STAGES,
+                    help="설계: 관문 1(⑥ 출력 앞), 확인: 관문 2(⑦ 진입 앞), 검증뒤: 관문 4(검증 분석 앞). "
+                         "--record-request-basis 와 함께 주지 않고, 그것이 없으면 반드시 준다")
     ap.add_argument("--definition", metavar="파일", help="정의 문서. --stage 검증뒤 에서 반드시 준다")
     ap.add_argument("--stop-file", metavar="파일",
-                    help="멈춤 질문 파일(<이름>-멈춤-<stop>-<seq>.json). 설계 에서 칸과 설계 리포트 해시를 맞대고, "
-                         "확인 에서 위층 항목이 있는지 본다")
+                    help="멈춤 질문 파일(<이름>-멈춤-<stop>-<seq>.json). 설계 에서 칸과 설계 리포트 해시를 대조하고, "
+                         "확인 에서 개별 확인 항목이 있는지 본다")
     ap.add_argument("--last-confirmed", metavar="파일",
-                    help="마지막 확인 회차 사본. 검증뒤 에서 확인 뒤 바뀐 이름이 2절에 적혔는지 맞댄다")
+                    help="마지막 확인 회차 사본. 검증뒤 에서 확인 뒤 바뀐 이름이 2절에 적혔는지 대조한다")
     ap.add_argument("--fix-request", nargs=2, metavar=("N차요청서", "N+1차요청서"),
                     help="N차·N+1차 수정 요청서. 단계와 상관없이 N차 요청서 「사람 요청과 CQ 변경」 절에서 옮겨야 할 행이 "
-                         "N+1차 요청서에 모두 있는지 맞댄다")
+                         "N+1차 요청서에 모두 있는지 대조한다")
+    ap.add_argument("--record-request-basis", metavar="요청서",
+                    help="관문 검사 없이 수정 요청서 「사람 요청과 CQ 변경」 절 표 아래 기준 확인 값 묶음을 쓰고 끝낸다")
+    ap.add_argument("--basis-from", metavar="앞요청서",
+                    help="--record-request-basis 에서 기준 확인 값을 옮겨 올 앞 수정 요청서나 같은 이름의 앞 판 사본")
     ap.add_argument("--findings", metavar="파일",
-                    help="구조 판정. 검증뒤 끝에서 Error·Warning 지적마다 수정 성격을 갈라 nature 칸에 낸다")
+                    help="검증 분석 결과. 검증뒤 끝에서 Error·Warning 지적마다 수정 성격을 갈라 nature 칸에 낸다")
     ap.add_argument("--external", action="store_true",
                     help="검증만 모드의 외부 수정 자리에서 부른다. 검증뒤 에서 설계 차이가 있으면 검사하지 않고 멈춘다")
     ap.add_argument("--diff", metavar="파일",
@@ -1099,7 +1046,12 @@ def parse_args():
     ap.add_argument("--render-stage6", action="store_true",
                     help="검사하지 않고 멈춤 질문 파일로 ⑥ 출력을 다시 그린다. --stop-file 이 있어야 한다")
     ap.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다")
-    return ap.parse_args()
+    args = ap.parse_args()
+    if bool(args.stage) == bool(args.record_request_basis):
+        ap.error("--stage 와 --record-request-basis 가운데 하나만 준다")
+    if args.record_request_basis and args.fix_request:
+        ap.error("--fix-request 는 --stage 와 함께 준다")
+    return args
 
 
 def main(args):
@@ -1107,6 +1059,8 @@ def main(args):
     if args.render_stage6:
         render_stage6(rep, args.stop_file)
         return EXIT_PASS
+    if args.record_request_basis:
+        return record_request_basis(rep, args)
     res = Result(args.stage)
     res.detail["설계 리포트"] = args.report
     if args.diff:
@@ -1130,7 +1084,7 @@ def main(args):
         check_personal_data(rep, res)
     else:
         if not args.definition:
-            raise InputStop("검증 뒤 관문에 맞댈 정의 문서가 없음", detail="--definition")
+            raise InputStop("검증 뒤 관문에 대조할 정의 문서가 없음", detail="--definition")
         check_after_verify(rep, res, args)
         check_summary_vs_log(rep, res)
         check_pattern_basis(rep, res, args.stage)
@@ -1155,9 +1109,9 @@ def write_json(body, what):
     return True
 
 
-def fail_out(args, code, message, detail, hint=None):
+def fail_out(args, code, message, detail, hint=None, stop=None):
     if getattr(args, "json", False):
-        body = {"code": STOP_CODE[code], "stage": getattr(args, "stage", None), "passed": False,
+        body = {"code": stop or STOP_CODE[code], "stage": getattr(args, "stage", None), "passed": False,
                 "message_ko": message, "model_hint": hint or HINT[code], "detail": {"종료 코드": code, "까닭": detail}}
         if not write_json(body, "관문 결과"):
             return EXIT_ENV
@@ -1192,7 +1146,8 @@ if __name__ == "__main__":
             msg = "입력 파일을 읽지 못함(%s)" % e.problem
         else:
             msg = "입력 파일을 읽지 못함"
-        sys.exit(fail_out(args, EXIT_INPUT, msg, getattr(e, "detail", "") or str(e), getattr(e, "hint", None)))
+        sys.exit(fail_out(args, EXIT_INPUT, msg, getattr(e, "detail", "") or str(e), getattr(e, "hint", None),
+                          getattr(e, "code", None)))
     except OutputFail as e:  # 출력 파일 쓰기 실패
         sys.exit(fail_out(args, EXIT_ENV, e.message, e.detail))
     except Exception as e:  # 처리하지 못한 예외

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """⑥ 답 나(입력 문서 수정)에서 CQ 문서만 바뀐 경우 부합 조건의 스크립트 몫 11건 가운데 조건 15를 뺀 10건을 센다.
 조건 15(설계 리포트 전체 정합)는 check_design_report.py --stage 설계가 센다.
-규칙 번호를 내지 않는다. 걸리면 결과 보고 첫 줄 꼴로 걸린 조건과 까닭을 낸다.
+규칙 번호를 내지 않는다. 걸리면 결과 보고 첫 줄 형식으로 걸린 조건과 까닭을 낸다.
 
     python3 input_delta.py snapshot <설계 리포트>
     python3 input_delta.py compare <설계 리포트> --map <바꿀 입력 대응표>
@@ -10,15 +10,15 @@
     python3 input_delta.py check <설계 리포트> --before <설계-리포트-증분앞.md>
 
 종료 코드: 0 통과, 1 조건에 걸림(①부터 다시), 2 입력 쪽 멈춤, 3 처리하지 못한 예외.
-입력-사본/ 아래 출력 파일이나 표준 출력(--json)을 쓰지 못하면 4(멈춤 목록의 출력 쓰기 실패와 같은 뜻)다.
+입력-사본/ 아래 출력 파일이나 설계 리포트, 표준 출력(--json)을 쓰지 못하면 4(멈춤 목록의 출력 쓰기 실패와 같은 뜻)다.
 
 하위 명령과 부합 조건(조건 번호 뒤 괄호가 그 조건의 뜻이다)
 
-    snapshot  ① 답 뒤 한 번. 설계 리포트 3절 입력마다 '(경로) (해시 앞 12자)' 줄을 낸다. 문서 정보 표 입력 행에
-              옮겨 적는다. CQ 문서만 입력-사본/<해시>-<파일 이름> 으로 복사하고 필수 CQ 기준을
+    snapshot  ① 답 뒤 한 번. 설계 리포트 3절 입력마다 '경로 해시앞12자' 줄을 문서 정보 표 아래 입력 확인 값 묶음(HTML
+              주석)에 직접 쓴다. CQ 문서만 입력-사본/<해시>-<파일 이름> 으로 복사하고 필수 CQ 기준을
               입력-사본/필수-CQ-기준.json 에 남긴다. 증분 반영 때는 조건 1~14를 지난 뒤 관문 1 앞에 다시 돌린다
     compare   조건 1(바뀐 입력이 CQ 문서뿐)·2(CQ 문서 짝이 정해짐). 입력을 같음·내용 바뀜·새 파일·뺌·경로만 바뀜으로
-              가른다. 지나면 CQ 사본과 새 CQ 문서의 차이를 덩어리마다 입력-사본/CQ-차이.md 에 쓰고, 번호꼴 낱말과
+              가른다. 지나면 CQ 사본과 새 CQ 문서의 차이를 덩어리마다 입력-사본/CQ-차이.md 에 쓰고, 번호 형식 낱말과
               질문 표 밖 줄을 [표시] 줄로 미리 표시한다
     labels    조건 3(꼬리표가 덩어리마다 하나). 입력-사본/CQ-차이-꼬리표.md 를 센다. 처음 걸리면 한 번 다시 붙이게 한다
     pair      조건 6(CQ 번호 안정). 옛 CQ 사본과 새 CQ 문서의 질문을 짝지어 입력-사본/CQ-짝.json 에 쓴다
@@ -47,7 +47,7 @@ import sys
 
 import definition_index as di
 import design_report_index as dri
-import judge_structure as js  # 미응답 사유 닫힌 값과 4.2절 판정·처리로 사유를 정하는 규칙은 판정 스크립트 한 곳
+import analyze_findings as af  # 미응답 사유 닫힌 값은 검증 분석 스크립트 한 곳
 
 COPIES = "입력-사본"
 DIFF_FILE, LABEL_FILE = "CQ-차이.md", "CQ-차이-꼬리표.md"
@@ -64,16 +64,16 @@ HINT = {EXIT_BLOCKED: "증분 반영을 하지 않음. 입력 목록을 고쳐 �
         EXIT_INPUT: "증분 반영을 하지 않음. 입력 목록을 고쳐 ①부터 다시 함",
         EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알림",
         EXIT_ENV: "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 수행함"}
-NEXT = {"snapshot": "출력 줄을 설계 리포트 문서 정보 표 입력 행에 옮겨 적음",
+NEXT = {"snapshot": "설계 리포트에 쓴 입력 확인 값 묶음은 고치거나 지우지 않고 다음 단계로 감",
         "compare": "CQ-차이.md 의 덩어리마다 꼬리표를 붙여 CQ-차이-꼬리표.md 에 쓰고 labels 를 수행함",
         "labels": "pair 를 수행함",
         "pair": "설계 리포트를 증분 앞 사본으로 복사하고 바뀐 CQ의 행을 다시 적은 뒤 check 를 수행함",
-        "check": "lost_basis 요소를 ⑥ 위층에 한 건씩 올리고(기본값 「지움」) 설계 리포트를 고친 뒤 snapshot 을 다시 "
+        "check": "lost_basis 요소를 ⑥ 개별 확인 항목으로 한 건씩 올리고(기본값 「지움」) 설계 리포트를 고친 뒤 snapshot 을 다시 "
                  "돌리고 관문 1을 수행함"}
 
 ARROW = re.compile(r"\s*(→|←)\(([^)]*)\)\s*")
 NO_PATH = "경로 없음"
-REASONS = tuple(r for r in js.CQ_REASONS if r != dri.NONE)   # 미응답 사유 닫힌 값('해당 없음' 뺌)
+REASONS = tuple(r for r in af.CQ_REASONS if r != dri.NONE)   # 미응답 사유 닫힌 값('해당 없음' 뺌)
 
 
 class InputStop(Exception):
@@ -85,7 +85,7 @@ class InputStop(Exception):
 
 
 class OutputFail(Exception):
-    """입력-사본/ 아래 출력 파일 쓰기 실패(종료 코드 4)."""
+    """입력-사본/ 아래 출력 파일이나 설계 리포트 쓰기 실패(종료 코드 4)."""
 
     def __init__(self, message, detail=""):
         super().__init__(message)
@@ -96,7 +96,7 @@ INPUT_ERRORS = (InputStop, di.ReadError, json.JSONDecodeError)
 
 
 class Blocked:
-    """부합 조건에 걸림(종료 코드 1). 결과 보고 첫 줄 꼴로 걸린 조건과 까닭을 낸다."""
+    """부합 조건에 걸림(종료 코드 1). 결과 보고 첫 줄 형식으로 걸린 조건과 까닭을 낸다."""
 
     def __init__(self, no, meaning, why, retry=False):
         self.no, self.meaning, self.why, self.retry = no, meaning, why, retry
@@ -265,7 +265,7 @@ class DeltaReport(dri.Report):
                 if dri.cq_number(dri.pick(r, "CQ"))]
 
     def keyed_rows(self, sec):
-        """절별 열쇠 행. 4.1 CQ 번호, 5.1 개념 이름, 6 (관계, 출발, 도착), 7.1·7.2 이름."""
+        """절별 열쇠 행. 4.1 CQ 번호, 5.1 개념 이름, 6 (관계, 출발, 도착)."""
         out = []
         for _, r in self.rows(sec):
             if sec == "4.1":
@@ -275,7 +275,7 @@ class DeltaReport(dri.Report):
             elif sec == "6":
                 key = (dri.clean(r.get("관계", "")), dri.clean(r.get("출발", "")), dri.clean(r.get("도착", "")))
             else:
-                key = dri.clean(dri.pick(r, "이름"))
+                raise ValueError(sec)
             if key:
                 out.append((key, r))
         return out
@@ -291,10 +291,6 @@ class DeltaReport(dri.Report):
         cell = dri.clean(dri.pick(self.cq_row(c) or {}, "응답 경로"))
         return next((w for w in REASONS if w in cell), cell[len(NO_PATH):].strip("()（） :사유"))
 
-    def reasons_from_42(self, c):
-        return {js.expected_reason(dri.verdict(dri.pick(r, "판정")), dri.clean(dri.pick(r, "처리")))
-                for _, r in self.rows("4.2") if c in dri.cq_set(dri.pick(r, "사용 CQ"))} - {None}
-
     def is_required(self, c):
         """필수 CQ인가. 기준 등급을 모르면 모든 CQ를 필수로 본다(걸리면 ①부터 다시 하는 쪽)."""
         return self.rule is None or self.grades.get(c) == self.rule
@@ -308,14 +304,14 @@ def read_report(path, what="설계 리포트를"):
 
 
 def old_inputs(rep):
-    """{입력 No.: (경로, 해시)}. 경로는 3절, 해시는 문서 정보 표 입력 행에서 같은 파일을 찾아 읽는다."""
+    """{입력 No.: (경로, 해시)}. 경로는 3절, 해시는 입력 확인 값 묶음에서 문서 정보 표에 적힌 같은 파일을 찾아 읽는다."""
     rows = ("CQ 문서", "참고 문서", "스타일 가이드", "서식 가이드")
     written = {os.path.realpath(rep.resolve(p)): h for _, p, h in rep.input_hashes(rows) if h}
     out = {}
     for no, item in rep.inputs():
         h = written.get(os.path.realpath(item.path))
         if h is None:
-            raise InputStop("문서 정보 표에 입력 해시가 없음", detail="입력 No.%s %s" % (no, item.path))
+            raise InputStop("입력 확인 값 묶음에 입력 해시가 없음", detail="입력 No.%s %s" % (no, item.path))
         out[no] = (item.path, h)
     return out
 
@@ -323,25 +319,34 @@ def old_inputs(rep):
 # ── snapshot ─────────────────────────────────────────────────────────────────
 
 def snapshot(rep):
+    if not rep.has_info_table():
+        raise InputStop("설계 리포트에 문서 정보 표가 없음", detail=rep.path)
     copies = os.path.join(rep.folder, COPIES)
     try:
         os.makedirs(copies, exist_ok=True)
     except OSError as e:
         raise OutputFail("입력 사본 폴더를 만들지 못함", detail=str(e))
     reset_attempts(copies)  # 꼬리표 시도 횟수 파일을 지움(재스냅숏)
-    lines = []
+    values = []
     for no, item in rep.inputs():  # 3절: 입력 No.·역할·경로
         if not os.path.exists(item.path):
             raise InputStop("입력 파일 없음", detail="입력 No.%s %s" % (no, item.path))
         h = sha12(item.path)
-        lines.append("%s (%s)" % (os.path.abspath(item.path), h))
+        values.append((os.path.abspath(item.path), h))
         if item.role == CQ_ROLE:
             try:
                 shutil.copyfile(item.path, os.path.join(copies, "%s-%s" % (h, os.path.basename(item.path))))
             except OSError as e:
                 raise OutputFail("CQ 문서 사본을 쓰지 못함", detail=str(e))
     write_json(os.path.join(copies, BASIS_FILE), {"기준": rep.required_cq_rule()})
-    return Outcome(EXIT_PASS, lines, {"inputs": lines}, message="입력 %d건을 기록함" % len(lines))
+    text = rep.with_input_values(values)  # open 이 파일을 비우므로 글자를 먼저 만든다
+    try:
+        with open(rep.path, "w", encoding="utf-8") as f:
+            f.write(text)
+    except OSError as e:
+        raise OutputFail("설계 리포트에 입력 확인 값을 쓰지 못함", detail=str(e))
+    message = "입력 %d건을 기록함" % len(values)
+    return Outcome(EXIT_PASS, [message], {"inputs": ["%s (%s)" % v for v in values]}, message=message)
 
 
 # ── compare: 조건 1·2 ────────────────────────────────────────────────────────
@@ -450,7 +455,7 @@ def cq_lines(path):
 
 
 def number_words(body, own=None):
-    """차이 줄의 번호꼴 낱말(Q3·CQ-01 꼴). 표 행·글머리 줄 어디에 있든 줄 전체에서 찾는다.
+    """차이 줄의 번호 형식 낱말(Q3·CQ-01 같은 낱말). 표 행·글머리 줄 어디에 있든 줄 전체에서 찾는다.
     질문 행이면 문서가 그 행에 적은 CQ 번호(own)를 앞에 둔다. 숫자만 적은 번호는 own 으로만 표시된다."""
     return ([own] if own else []) + dri.CQ_ID.findall(dri.clean(body))
 
@@ -477,7 +482,7 @@ def diff_hunks(no, old_path, new_path, start):
             la, lb = la + 1, lb + 1
             continue
         side, at, inside = ("옛", la, inside_a) if sign == "-" else ("새", lb, inside_b)
-        cur[3].extend("[표시] 덩어리 %d 번호꼴 낱말 %s" % (n, w) for w in number_words(body, inside.get(at)))
+        cur[3].extend("[표시] 덩어리 %d 번호 형식 낱말 %s" % (n, w) for w in number_words(body, inside.get(at)))
         if at not in inside and body.strip():
             cur[3].append("[표시] 덩어리 %d 질문 표 밖 줄 %s %d줄" % (n, side, at))
         if sign == "-":
@@ -504,7 +509,7 @@ def write_diff(rep, kinds, roles, old, new):
     text = ["# CQ 차이", "",
             "- 덩어리마다 꼬리표 한 줄을 %s 에 적는다. 「덩어리 n: 질문 행(CQ 번호)」 또는 「덩어리 n: 질문 밖(종류)」"
             % LABEL_FILE,
-            "- [표시] 줄은 스크립트가 미리 표시한 번호꼴 낱말과 질문 표 밖 줄이다. 꼬리표 파일에 그대로 옮기고 지우지 않는다", ""]
+            "- [표시] 줄은 스크립트가 미리 표시한 번호 형식 낱말과 질문 표 밖 줄이다. 꼬리표 파일에 그대로 옮기고 지우지 않는다", ""]
     for n, head, lines, marks in hunks:
         text += ["## 덩어리 %d" % n, "", "- %s" % head, ""] + marks + ([""] if marks else []) + \
                 ["```diff"] + lines + ["```", ""]
@@ -531,8 +536,7 @@ def compare(rep, args):
     new = mapping.apply(old)
     n = write_diff(rep, kinds, roles, old, new)
     changed = ["입력 No.%s(%s)" % (no, k) for no, k in sorted(kinds.items(), key=lambda x: str(x[0])) if k != "같음"]
-    moved = ["%s (%s)" % (os.path.abspath(new[no]), sha12(new[no]))
-             for no, k in sorted(kinds.items(), key=lambda x: str(x[0])) if k == "경로만 바뀜"]
+    moved = [os.path.abspath(new[no]) for no, k in sorted(kinds.items(), key=lambda x: str(x[0])) if k == "경로만 바뀜"]
     first = "부합 조건 1·2를 지남: %s. 차이 덩어리 %d건" % (", ".join(changed), n)
     return Outcome(EXIT_PASS, [first] + moved, {"kinds": {str(k): v for k, v in kinds.items()}, "paths": moved})
 
@@ -664,23 +668,35 @@ def grade_name(rule):  # '상 n건' 에서 등급 이름만
 
 def cond5(rep, before, cqs):
     """필수 CQ 기준이 그대로인가. snapshot 이 남긴 기준 등급 이름 하나(문서가 가장 높게 매긴 등급)가 새 CQ 문서가
-    매긴 등급 말에 그대로 있으면 지난다. 건수는 맞대지 않는다(CQ를 더하면 건수는 바뀜). 옛 CQ 사본과 새 CQ 문서의
-    등급 말 묶음도 맞대지 않는다(낮은 등급 CQ를 더하거나 다른 CQ의 등급만 바뀌어도 기준 등급이 그대로면 지남).
+    매긴 등급 말에 그대로 있으면 지난다. 건수는 대조하지 않는다(CQ를 더하면 건수는 바뀜). 옛 CQ 사본과 새 CQ 문서의
+    등급 말 묶음도 대조하지 않는다(낮은 등급 CQ를 더하거나 다른 CQ의 등급만 바뀌어도 기준 등급이 그대로면 지남).
     더 높은 등급 말이 새로 생긴 경우는 조건 4(질문 밖 변경)에 먼저 걸려 ①부터 다시 한다.
-    기준이 기록되지 않았으면 맞대지 않는다."""
+    기준이 기록되지 않았으면 대조하지 않는다."""
     rule = grade_name(read_json(os.path.join(rep.folder, COPIES, BASIS_FILE), "필수 CQ 기준 기록을").get("기준"))  # '상 n건' 에서 등급 이름만
     if rule and rule not in cqs.grade_words():  # 새 CQ 문서가 매긴 등급 말
         return "새 CQ 문서에 기준 등급(%s) 없음" % rule
     return None
 
 
+def value_names(row):
+    """연결표(4.1절) 행 사용 값 칸의 이름 집합. 빈 값·'해당 없음'은 뺀다."""
+    return {x for x in dri.split_items(dri.pick(row or {}, "사용 값")) if not dri.is_none(x)}
+
+
 def cond8(rep, before, cqs):
-    now, old = {n for n, _ in rep.rows("4.2")}, {n for n, _ in before.rows("4.2")}
-    if now != old:
-        return "4.2절 행이 늘거나 줄어듦(No. %s)" % ", ".join(map(str, sorted(now.symmetric_difference(old), key=str)))
-    for cq in cqs.changed():
-        if not [n for n, r in rep.rows("4.2") if cq in dri.cq_set(dri.pick(r, "사용 CQ"))]:
-            return "%s에 짝지은 4.2절 행이 없음" % cq
+    """연결표(4.1절) 사용 값 칸으로 센다. 바뀌지 않은 CQ 행의 사용 값 이름 집합이 증분 앞 사본과 같고, 바뀐 CQ의
+    사용 값 이름이 증분 앞 사본 연결표의 사용 값·사용 속성 이름 안에 있으면 지난다."""
+    changed, old = cqs.changed(), dict(before.keyed_rows("4.1"))
+    known = {n for r in old.values() for n in value_names(r)}
+    known |= {n for pair in before.names("4.1", "사용 속성") for n in pair}
+    for cq, row in rep.keyed_rows("4.1"):
+        names = value_names(row)
+        if cq in changed:
+            bad = bool(names - known)
+        else:
+            bad = names != value_names(old.get(cq))
+        if bad:
+            return "%s 사용 값에 기존에 없는 답 요소" % cq
     return None
 
 
@@ -697,7 +713,7 @@ def cond9(rep, before, cqs):
         written = dri.first_int(dri.pick(rep.cq_row(cq), "홉 수"))
         if written is not None and path.hop_counts and written != max(path.hop_counts):
             return "%s 홉 수 칸이 응답 경로의 홉 수와 다름" % cq
-    for sec in ("5.1", "5.3", "6", "7.1", "9.1", "9.2"):
+    for sec in ("5.1", "5.3", "6", "9.1", "9.2"):
         if rep.section_text(sec) != before.section_text(sec):
             return "%s절이 증분 앞 사본과 다름" % sec
     if [k for k, r in rep.keyed_rows("4.1") if k not in cqs.changed() and r != before.keyed_row("4.1", k)]:
@@ -715,22 +731,9 @@ def cond11(rep, before, cqs):
         if rep.is_required(c) or rep.path_of(c) != NO_PATH:
             continue
         reason = rep.unanswered_reason(c)  # 4.1 행 사유
-        if reason == "설계 누락" or reason not in rep.reasons_from_42(c):
-            return "%s 경로 없음 사유(%s)가 4.2절 판정과 다름" % (c, reason)
+        if reason not in ("규격 제약",):
+            return "%s 경로 없음 사유(%s)가 '규격 제약'이 아님" % (c, reason)
     return None
-
-
-def mt_basis(row, basis):
-    """7.1·7.2절 행의 근거 CQ 다시 셈. 쓰는 요소 칸에 적힌 개념·관계의 근거 CQ를 합친다. 칸이 없으면 None."""
-    used = dri.pick(row, "쓰는 요소")
-    if not used:
-        return None
-    names = set(dri.split_items(re.sub(r"\s*[·]\s*", ", ", used)))
-    out = set()
-    for key, cqs in basis.items():
-        if (key if isinstance(key, str) else key[0]) in names:
-            out |= cqs
-    return out
 
 
 def cond14(rep):
@@ -739,11 +742,9 @@ def cond14(rep):
         for key in path.elements():  # 개념 이름, (관계, 출발, 도착)
             basis.setdefault(key, set()).add(cq)
     lost = []
-    for sec in ("5.1", "6", "7.1", "7.2"):
+    for sec in ("5.1", "6"):
         for key, row in rep.keyed_rows(sec):
-            again = mt_basis(row, basis) if sec in ("7.1", "7.2") else basis.get(key, set())
-            if again is None:
-                continue
+            again = basis.get(key, set())
             written = dri.cq_set(dri.pick(row, "근거 CQ"))
             if written != again:
                 lost.append({"절": sec, "대상 키": dri.key_text(("관계",) + key) if sec == "6" else key,
@@ -773,7 +774,7 @@ def parse_args():
     ap = argparse.ArgumentParser(
         description="⑥ 에서 CQ 문서만 바뀐 경우 증분 반영 부합 조건의 스크립트 몫을 센다. 규칙 번호를 내지 않는다.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    helps = {"snapshot": "① 답 뒤 입력 해시와 CQ 문서 사본을 남김",
+    helps = {"snapshot": "① 답 뒤 입력 확인 값 묶음을 설계 리포트에 쓰고 CQ 문서 사본을 남김",
              "compare": "부합 조건 1·2: 바뀐 입력 가르기와 CQ 문서 짝",
              "labels": "부합 조건 3: 차이 덩어리마다 꼬리표 하나",
              "pair": "부합 조건 6: CQ 짝짓기와 번호 안정",

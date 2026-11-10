@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """온톨로지 정의 문서를 요소 색인으로 읽는다.
 
-정의 문서 검사기·수집 스크립트·판정 스크립트가 지적의 위치를 같은 꼴로 적으려고 함께 쓴다.
+정의 문서 검사기·수집 스크립트·검증 분석 스크립트가 지적의 위치를 같은 형식으로 적으려고 함께 쓴다.
 서식 네 절을 개념·관계·데이터 구조·매핑과 그 아래 속성·컬럼·매핑 속성으로 읽고,
 요소마다 제목 줄이나 표 행 줄을 둔다.
 
@@ -20,13 +20,13 @@
     di.parse_location("개념 '이름'(정의 문서 12줄)")        # ("개념", {"name": "이름", "line": 12})
     di.element_key("개념 '이름'(정의 문서 12줄)")           # ("개념", (("name", "이름"),))
 
-위치 꼴은 검증 리포트와 판정 문서의 위치 표기 규칙을 옮긴 것이다. 꼴은 FORMS 한 곳에 둔다.
+위치 형식은 검증 리포트와 검증 분석 결과의 위치 표기 규칙을 옮긴 것이다. 형식은 FORMS 한 곳에 둔다.
 """
 import re
 
 # ── 변환 스크립트와 같은 읽기 규칙 ───────────────────────────────────────────
 # build_graphio_json.py 의 값을 옮겼다. 저쪽이 바뀌면 여기도 바꾼다.
-# 놓치지 않게 수집 스크립트가 mismatches() 로 변환 결과와 맞대 본다.
+# 놓치지 않게 수집 스크립트가 mismatches() 로 변환 결과와 대조해 본다.
 SECTIONS = {
     "objecttype": "objectTypes", "오브젝트타입": "objectTypes",
     "linktype": "linkTypes", "링크타입": "linkTypes",
@@ -65,9 +65,9 @@ DIRECT_ALIASES = {
 }
 ARROW_RE = re.compile(r"\s*(?:←|<-{1,2}|<=)\s*")
 
-# ── 위치 꼴 ──────────────────────────────────────────────────────────────────
-# (머리말, 꼴). {line} 은 줄 번호, 나머지 {…} 는 이름이다.
-# 해석은 이 차례로 맞춰 본다. 상위 요소가 붙은 꼴(›)을 먼저 두어야 이름이 짧게 잘리지 않는다.
+# ── 위치 형식 ──────────────────────────────────────────────────────────────────
+# (머리말, 형식). {line} 은 줄 번호, 나머지 {…} 는 이름이다.
+# 해석은 이 차례로 맞춰 본다. 상위 요소가 붙은 형식(›)을 먼저 두어야 이름이 짧게 잘리지 않는다.
 FORMS = (
     ("개념 › 속성", "개념 '{concept}' › 속성 '{name}'(정의 문서 {line}줄)"),
     ("개념 › 속성(없음)", "개념 '{concept}' › 속성 '{name}'(없음)"),
@@ -95,7 +95,7 @@ TOP_KEYS = ("objectTypes", "linkTypes", "metaTypes", "objectMapping")
 SUB_KEYS = {"objectTypes": "properties", "metaTypes": "properties",
             "objectMapping": "propertyMappings"}
 
-# 문서를 읽지 못한 까닭. 수집 스크립트가 이 말로 멈출지 대조 불가로 둘지 가른다.
+# 문서를 읽지 못한 까닭. 정의 문서 읽기와 검증 분석 스크립트의 앞 결과 읽기에 쓴다.
 NOT_UTF8 = "UTF-8로 읽을 수 없음"
 READ_PROBLEMS = ("파일 없음", NOT_UTF8, "읽기 실패")
 
@@ -137,12 +137,23 @@ def load(path):
     return DefinitionIndex(read_text(path).splitlines())
 
 
+def out_of_scope(lines):
+    """이 스킬 범위 밖 절(Meta Type·Object Mapping)의 [(절 이름, 첫 줄, 끝 줄)]. 문서 차례이고 없으면 빈 목록이다.
+
+    절을 가르는 규칙은 색인과 같다(SECTIONS 의 절 이름, 다음 ## 제목 앞까지). 줄은 1부터 세고, 첫 줄은 절 제목 줄,
+    끝 줄은 다음 ## 제목의 앞 줄(없으면 문서 끝 줄)이다. 같은 절이 두 번 나오면 둘 다 준다.
+    수집 스크립트가 이 범위의 줄을 빈 줄로 바꾼 같은 줄 수의 사본을 만든다. 입력 파일은 고쳐 쓰지 않는다.
+    """
+    return [(title, start, end) for key, title, start, end in DefinitionIndex(lines).sections
+            if key in ("metaTypes", "objectMapping")]
+
+
 # ── 위치 문자열 ───────────────────────────────────────────────────────────────
 
 def location(head, **values):
-    """머리말 꼴의 위치 문자열을 만든다.
+    """머리말 형식의 위치 문자열을 만든다.
 
-    값은 꼴에 든 이름으로 준다(name·concept·structure·source·target·join·number·part·line).
+    값은 형식에 든 이름으로 준다(name·concept·structure·source·target·join·number·part·line).
     관계(없음)은 join 을 주면 조인 속성을 붙인다. 칸이 모자라거나 남거나 비었으면 ValueError.
     """
     forms = dict(FORMS)
@@ -156,14 +167,14 @@ def location(head, **values):
             values["join"] = join
     fields = re.findall(r"\{(\w+)\}", template)
     if set(values) != set(fields):
-        raise ValueError("%s 꼴의 칸은 %s 임: %s" % (head, ", ".join(fields), ", ".join(sorted(values))))
+        raise ValueError("%s 형식의 칸은 %s 임: %s" % (head, ", ".join(fields), ", ".join(sorted(values))))
     for key in fields:
         value = values[key]
         if key == "line":
             if not isinstance(value, int) or isinstance(value, bool) or value < 1:
                 raise ValueError("줄 번호는 1 이상의 정수여야 함: %r" % (value,))
         elif not isinstance(value, str) or not value.strip():
-            raise ValueError("%s 꼴의 %s 칸이 비었음" % (head, key))
+            raise ValueError("%s 형식의 %s 칸이 비었음" % (head, key))
     return template.format(**values)
 
 
@@ -180,7 +191,7 @@ def _pattern(template):
 
 
 def _patterns():
-    """해석할 꼴 목록. 줄 번호를 빼고 적은 꼴도 받는다. 빠진 줄은 판정 스크립트가 채운다."""
+    """해석할 패턴 목록. 줄 번호를 빼고 적은 형식도 받는다. 빠진 줄은 검증 분석 스크립트가 채운다."""
     out = []
     for head, template in FORMS:
         variants = [template]
@@ -196,12 +207,12 @@ def _patterns():
 _PARSE = _patterns()
 
 
-# 위치 꼴의 첫머리(첫 {…} 앞의 글자). '; ' 뒤가 이 가운데 하나로 시작해야 위치를 나눈다.
+# 위치 형식의 첫머리(첫 {…} 앞의 글자). '; ' 뒤가 이 가운데 하나로 시작해야 위치를 나눈다.
 _STARTS = tuple(dict.fromkeys(template.split("{")[0] for _, template in FORMS))
 
 
 def split_locations(text):
-    """'; ' 로 이은 위치를 나눈다. '; ' 뒤가 위치 꼴의 첫머리(개념 '·CQ ·정의 문서 등)로 시작할 때만 나눈다.
+    """'; ' 로 이은 위치를 나눈다. '; ' 뒤가 위치 형식의 첫머리(개념 '·CQ ·정의 문서 등)로 시작할 때만 나눈다.
 
     작은따옴표 짝으로 가르지 않는다. 이름에 작은따옴표나 '; ' 가 들어도 뒤 조각이 합쳐지지 않게 하기 위해서다.
     """
@@ -222,7 +233,7 @@ def split_locations(text):
 def parse_location(text):
     """위치 문자열 하나를 (머리말, 값) 으로 푼다.
 
-    값의 line 은 정수다. 줄 번호를 쓰는 꼴인데 빠졌으면 None 이다.
+    값의 line 은 정수다. 줄 번호를 쓰는 형식인데 빠졌으면 None 이다.
     머리말 목록 밖이거나 '; ' 로 이은 값이면 LocationError. 이은 값은 split_locations() 로 먼저 나눈다.
     """
     s = (text or "").strip()
@@ -244,7 +255,7 @@ def parse_location(text):
 def element_key(text):
     """위치 문자열 하나가 가리키는 요소의 열쇠 (머리말, 줄 번호를 뺀 값 묶음).
 
-    판정 스크립트가 앞 판정과 이번 판정의 지적을 맞댈 때 쓴다. 줄 번호는 문서를 고치면 밀리므로 뺀다.
+    검증 분석 스크립트가 앞 검증 분석 결과와 이번 검증 분석 결과의 지적을 대조할 때 쓴다. 줄 번호는 문서를 고치면 밀리므로 뺀다.
     값 묶음은 (칸 이름, 값) 짝을 칸 이름 차례로 둔 것이다. '정의 문서 n줄' 은 ("정의 문서", ()) 이고,
     관계(없음)은 출발·도착과 조인 속성이 묶음에 든다. 풀 수 없으면 parse_location() 처럼 LocationError.
     location() 은 줄 번호를 꼭 받으므로 이 열쇠에서 위치 문자열을 다시 만들지 않는다.
@@ -374,7 +385,7 @@ class Element:
       desc, desc_line       '- 설명:' 줄(개념·데이터 구조). 첫 표 앞에 있는 것만 읽는다
     표 칸 그대로 둔 값
       관계 source·source_prop·target·target_prop·direct, 매핑 concept·structure
-      (제목이 '개념 ← 데이터 구조' 꼴이 아니면 None), 매핑 속성 column, 컬럼 data_type
+      (제목이 '개념 ← 데이터 구조' 형식이 아니면 None), 매핑 속성 column, 컬럼 data_type
     """
     __slots__ = ("kind", "name", "line", "end", "parent", "children", "json", "cells",
                  "header", "header_line", "table_lines", "desc", "desc_line",
@@ -427,7 +438,7 @@ class Element:
         return [c for c in self.children if c.json is not None]
 
 
-# 색인 요소와 변환 결과를 맞댈 때 보는 값. (JSON 키들, 요소 속성들)
+# 색인 요소와 변환 결과를 대조할 때 보는 값. (JSON 키들, 요소 속성들)
 _MATCH = {
     "objectTypes": (("name",), ("name",)),
     "linkTypes": (("name", "sourceObjectTypeName", "sourcePropertyName",
@@ -539,7 +550,7 @@ class DefinitionIndex:
                 if n:       # 옮길 행이 하나라도 있어야 매핑을 옮긴다
                     m.json, n_map = n_map, n_map + 1
             else:
-                # 제목이 '개념 ← 데이터 구조' 꼴이 아니면 변환 스크립트는 표를 읽지 않는다
+                # 제목이 '개념 ← 데이터 구조' 형식이 아니면 변환 스크립트는 표를 읽지 않는다
                 m.header, m.header_line = None, None
             self.mappings.append(m)
 
@@ -598,7 +609,7 @@ class DefinitionIndex:
                          첫 제목 줄이다. 조치가 그 줄을 지우는 것이라 그 줄로 짚는다
         표는 이어진 표 줄 묶음 하나이고 표마다 많아야 한 번 나온다. 블록마다 '소제목 뒤 표'는 많아야 하나이고,
         첫 표 뒤의 표는 첫 표를 읽었든 못 읽었든 '둘째 표'다.
-        Link Type 은 블록이 None 이다. 제목이 '개념 ← 데이터 구조' 꼴이 아닌 매핑은 변환 스크립트가
+        Link Type 은 블록이 None 이다. 제목이 '개념 ← 데이터 구조' 형식이 아닌 매핑은 변환 스크립트가
         블록째 버리고 표를 보지 않으므로 짚지 않는다.
         """
         out = []
@@ -670,7 +681,7 @@ class DefinitionIndex:
         이름 경로([name=이름], objectMapping[개념, 데이터 구조], propertyMappings[속성])는
         같은 이름의 요소 모두를 돌려준다. 맨 앞 키만 있으면(metaTypes 등) 그 배열의 요소 모두다.
         .properties·.propertyMappings 뒤에 첨자가 없으면 그 윗 요소다.
-        풀 수 없는 꼴이거나 첨자가 범위 밖이면 PathError.
+        풀 수 없는 형식이거나 첨자가 범위 밖이면 PathError.
         row_names 면 .properties·.propertyMappings 뒤의 괄호 안을 숫자여도 이름으로 읽는다. 규격 검사기가
         이름으로만 적는 코드(GOS61020)에 쓴다. 숫자만으로 된 속성 이름을 첨자로 잘못 읽지 않게 한다.
         """
@@ -726,7 +737,7 @@ class DefinitionIndex:
         return [c for c in self.concepts if c.name not in mapped]
 
     def mismatches(self, document):
-        """변환 스크립트 --json 출력의 document 와 이 색인을 맞대 본다.
+        """변환 스크립트 --json 출력의 document 와 이 색인을 대조해 본다.
 
         어긋난 곳을 문장 목록으로 돌려준다. 비어 있으면 같은 첨자가 같은 요소를 가리킨다.
         어긋나면 변환 스크립트의 읽기 규칙이 바뀐 것이므로 첨자 경로를 줄로 바꾸지 않는다.
@@ -750,7 +761,7 @@ class DefinitionIndex:
                 if len(rows) != len(own) or not all(_same(sub, a, b) for a, b in zip(rows, own)):
                     out.append("%s[%d].%s 가 가리키는 행이 다름(정의 문서 %d줄)"
                                % (key, i, sub, el.line))
-                # 설명을 읽는 규칙(자리·머리)이 바뀌면 DOC-05 '읽히지 않는 설명' 이 틀리므로 설명도 맞대 본다
+                # 설명을 읽는 규칙(자리·머리)이 바뀌면 DOC-05 '읽히지 않는 설명' 이 틀리므로 설명도 대조해 본다
                 if key in ("objectTypes", "metaTypes") and obj.get("description") != (el.desc or None):
                     out.append("%s[%d] 의 설명이 다름(정의 문서 %d줄)" % (key, i, el.line))
         return out
@@ -763,7 +774,7 @@ class DefinitionIndex:
         return [p for c in self.find_concepts(concept) for p in c.children if p.name == name]
 
     def find_relations(self, name=None, source=None, target=None):
-        """조건을 준 칸만 맞대 본다. 이름 없이 양끝만 주면 두 개념 사이의 관계 모두다."""
+        """조건을 준 칸만 대조해 본다. 이름 없이 양끝만 주면 두 개념 사이의 관계 모두다."""
         return [r for r in self.relations
                 if (name is None or r.name == name)
                 and (source is None or r.source == source)
