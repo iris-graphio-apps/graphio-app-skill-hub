@@ -281,7 +281,7 @@ def build_object_types(lines, entries, find):
             if COLOR_RE.match(color):
                 ot["colorCode"] = color
             else:
-                find.error(where, "색 %r 이 #RRGGBB 꼴이 아니다." % color, "문서에서 고친다.")
+                find.error(where, "색 %r 이 #RRGGBB 형식이 아니다." % color, "문서에서 고친다.")
                 ot["colorCode"] = next_color(len(out), used_colors)
                 used_colors.add(ot["colorCode"])
         else:
@@ -438,7 +438,7 @@ def build_object_mapping(lines, entries, find):
         title, where = entry["title"], "%d줄 (### %s)" % (entry["line"], entry["title"])
         parts = ARROW_RE.split(title)
         if len(parts) != 2 or not parts[0].strip() or not parts[1].strip():
-            find.error(where, "제목이 'Object Type 이름 ← Meta Type 이름' 꼴이 아니다.",
+            find.error(where, "제목이 'Object Type 이름 ← Meta Type 이름' 형식이 아니다.",
                        "서식대로 화살표로 두 이름을 잇는다.")
             continue
         ot_name, mt_name = parts[0].strip(), parts[1].strip()
@@ -517,7 +517,7 @@ def main():
     sections = split_sections(lines, find)
     if "objectTypes" not in sections:
         find.error("문서 전체", "'## Object Type' 절이 없다. 서식이 아닌 문서로 보인다.",
-                   "assets 의 서식을 받아 문서를 그 꼴로 적는다.")
+                   "assets 의 서식을 받아 문서를 그 형식으로 적는다.")
 
     doc = {
         "objectTypes": build_object_types(lines, sections.get("objectTypes", []), find),

@@ -156,10 +156,10 @@ def check_object_types(object_types, rep):
         color = as_text(ot.get("colorCode"))
         if not color or not color.strip():
             rep.add(ERROR, "GOS61004", path + ".colorCode", "화면 색상이 없다.",
-                    "문서의 - 색: 줄에 #RRGGBB 꼴로 적는다.", label)
+                    "문서의 - 색: 줄에 #RRGGBB 형식으로 적는다.", label)
         elif not COLOR_RE.match(color):
             rep.add(WARNING, "-", path + ".colorCode",
-                    "색상이 #RRGGBB 꼴이 아니다: %r" % color, "#RRGGBB 로 맞춘다.", label)
+                    "색상이 #RRGGBB 형식이 아니다: %r" % color, "#RRGGBB 로 맞춘다.", label)
 
         props = ot.get("properties")
         if not isinstance(props, list) or not props:
