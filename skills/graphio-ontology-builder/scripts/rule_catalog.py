@@ -3,15 +3,16 @@
 
 수집 스크립트와 검증 분석 스크립트가 함께 쓴다. 2절 규칙 목록 표와 3절 규칙 설명 표만 읽는다.
 두 절에는 표가 하나씩 있고, 머리글은 LIST_HEAD·DESC_HEAD 와 같아야 하며 칸 안에 세로줄이 없다.
-문서 첫머리가 정한 확인 여섯 가지 가운데 하나라도 어긋나면 RuleError 를 낸다.
+문서 첫머리가 정한 확인 일곱 가지 가운데 하나라도 어긋나면 RuleError 를 낸다.
 
     import rule_catalog as rc      # 스크립트 폴더가 sys.path[0] 이라 그대로 읽힌다
     rules = rc.load()              # 스크립트 폴더 기준 ../references/rule-catalog.md
     rules.get("DOC-04")["등급"]    # 두 표의 칸을 합친 dict
+    rules.solutions("DOC-04")      # 해결 방안 [(번호, 글, 조치 주체)]
     rules.order("SPC-01")          # 2절 표 차례(0부터). '규칙 번호 차례'는 이 차례다
     rules.skill_rules()            # 스킬이 검증 리포트 4.2절에 적는 규칙
     rc.COLLECTED, rc.JUDGED        # 수집 스크립트가 내는 규칙, 검증 분석 스크립트가 5절과 2절에서 정하는 규칙
-    rc.SKILL_VERSION               # 스킬 판본. 검증 분석 결과 문서 정보 표와 앞 판정 대조가 쓴다
+    rc.SKILL_VERSION               # 스킬 판본. 검증 분석 결과 문서 정보 표와 앞 검증 분석 결과 대조가 쓴다
     rc.version_key("0.3.0")        # 판본을 대조해 볼 수 있는 (0, 3, 0)
 
 스크립트 규칙을 가르는 기준은 이 파일의 COLLECTED·JUDGED 하나다. 두 스크립트는 접두어로 가르지 않는다.
@@ -30,9 +31,14 @@ SKILL_VERSION = "0.5.0"
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
 
 LIST_HEAD = ("규칙", "이름", "등급", "탐지 방식", "외부 코드", "상태", "바뀐 판본")
-DESC_HEAD = ("규칙", "설명", "발생 경로 표기", "조치 지침", "기본 조치 주체", "기본 참고 자료")
+DESC_HEAD = ("규칙", "설명", "발생 경로 표기", "해결 방안", "기본 참고 자료")
 GRADES = ("Error", "Warning", "Info")
 STATES = ("사용", "사용하지 않음")
+# 조치 주체 닫힌 값. 원본은 references/report-conventions.md 4장이고 두 자리가 같은지는 로컬 시험이 대조한다.
+ACTORS = ("CQ 문서 작성자", "설계 담당", "받는 쪽", "지정 필요")
+# 규칙만으로 조치 주체를 정할 수 없는 방안의 표지. 닫힌 값이 아니라 스킬이 지적마다 주체를 적는다는 뜻이다.
+PER_ROW = "행마다 정함"
+SOLUTION_RE = re.compile(r"\[(\d+)\] (.+?) \(조치 주체: ([^)]*)\)\s*")
 # 스크립트가 스스로 내는 규칙(규칙 목록 문서 첫머리의 목록). 목록에 없거나 쓰지 않게 되면 멈춘다.
 # 나머지 '사용' 규칙은 스킬이 검증 리포트 4.2절에 적는다(skill_rules).
 # COLLECTED 는 수집 스크립트가 4.2절 스크립트 행으로 내는 규칙, JUDGED 는 검증 분석 스크립트가 5절과
@@ -48,6 +54,37 @@ def version_key(text):
     if not VERSION_RE.fullmatch(text or ""):
         raise ValueError("판본 형식이 아님: %r" % (text,))
     return tuple(int(n) for n in text.split("."))
+
+
+def solutions(cell):
+    """3절 해결 방안 칸을 [(번호, 글, 조치 주체)] 로. '해당 없음'으로 시작하면 빈 목록. 형식이 아니면 ValueError.
+
+    칸은 '[번호] 글 (조치 주체: 값)' 을 이어 적은 것이다. 값은 「ACTORS 가운데 하나」이거나 PER_ROW 이다.
+    """
+    if cell.startswith("해당 없음"):
+        return []
+    out, pos = [], 0
+    while pos < len(cell):
+        m = SOLUTION_RE.match(cell, pos)
+        if not m:
+            raise ValueError("'[번호] 글 (조치 주체: 값)' 형식이 아닌 자리: '%s'" % cell[pos:pos + 40])
+        number, text, actor = int(m.group(1)), m.group(2), m.group(3)
+        # 앞 방안이 조치 주체 없이 끝나면 다음 방안 번호가 글 안에 남는다
+        if re.search(r"\[\d+\] ", text):
+            raise ValueError("[%d] 방안에 조치 주체가 없음" % number)
+        if actor != PER_ROW:
+            if not (actor.startswith("「") and actor.endswith("」") and actor[1:-1] in ACTORS):
+                raise ValueError("[%d] 방안의 조치 주체 값이 닫힌 값(%s)도 표지 '%s'도 아님: '%s'"
+                                 % (number, "·".join("「%s」" % a for a in ACTORS), PER_ROW, actor))
+            actor = actor[1:-1]
+        out.append((number, text, actor))
+        pos = m.end()
+    if not out:
+        raise ValueError("방안이 없음. 방안이 없는 칸은 '해당 없음'으로 시작함")
+    numbers = [n for n, _, _ in out]
+    if numbers != list(range(1, len(out) + 1)):
+        raise ValueError("방안 번호가 1부터 차례가 아님: %s" % ", ".join(str(n) for n in numbers))
+    return out
 
 
 class RuleError(Exception):
@@ -72,6 +109,13 @@ class Catalog:
     def order(self, rule):
         """2절 표 차례. 목록에 없으면 KeyError."""
         return self._rows[rule]["차례"]
+
+    def solutions(self, rule):
+        """해결 방안 [(번호, 글, 조치 주체)]. 목록에 없으면 KeyError.
+
+        load() 가 '사용' 규칙의 칸을 확인했으므로 '사용' 규칙은 늘 읽힌다. '사용하지 않음' 규칙은 칸이 이 형식이 아닐 수 있다.
+        """
+        return solutions(self._rows[rule]["해결 방안"])
 
     def skill_rules(self):
         """스킬이 검증 리포트 4.2절에 적는 규칙. '사용' 규칙에서 스크립트가 스스로 내는 규칙을 뺀 것이다.
@@ -143,7 +187,7 @@ def load(path=DEFAULT_PATH):
         if row["상태"] not in STATES:
             raise RuleError("%s 상태 값이 %s 가운데 하나가 아님: '%s'(%d줄)"
                             % (rule, "·".join(STATES), row["상태"], ln))
-        # 바뀐 판본은 앞 판정 대조가 '기준 변경' 을 가를 때 쓴다. 스킬 판본보다 뒤이면 가를 수 없다
+        # 바뀐 판본은 앞 검증 분석 결과 대조가 '기준 변경' 을 가를 때 쓴다. 스킬 판본보다 뒤이면 가를 수 없다
         if not VERSION_RE.fullmatch(row["바뀐 판본"]):
             raise RuleError("%s 바뀐 판본 값이 판본 형식(%s)이 아님: '%s'(%d줄)"
                             % (rule, SKILL_VERSION, row["바뀐 판본"], ln))
@@ -156,6 +200,13 @@ def load(path=DEFAULT_PATH):
         raise RuleError("스크립트가 내는 규칙이 없거나 상태가 '사용'이 아님: %s" % ", ".join(missing))
     if [row["규칙"] for _, row in listed] != [row["규칙"] for _, row in described]:
         raise RuleError("2절과 3절의 규칙 번호가 같은 차례로 같지 않음")
+    for ln, row in described:
+        if state[row["규칙"]] != "사용":
+            continue
+        try:
+            solutions(row["해결 방안"])
+        except ValueError as e:
+            raise RuleError("%s 해결 방안 칸이 정해진 형식이 아님(%d줄): %s" % (row["규칙"], ln, e))
 
     rows = []
     for k, ((_, a), (_, b)) in enumerate(zip(listed, described)):

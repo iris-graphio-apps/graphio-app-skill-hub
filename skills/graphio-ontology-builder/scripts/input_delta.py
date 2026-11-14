@@ -6,7 +6,7 @@
     python3 input_delta.py snapshot <설계 리포트>
     python3 input_delta.py compare <설계 리포트> --map <바꿀 입력 대응표>
     python3 input_delta.py labels <설계 리포트>
-    python3 input_delta.py pair <설계 리포트>
+    python3 input_delta.py pair <설계 리포트> --before <설계-리포트-증분앞.md>
     python3 input_delta.py check <설계 리포트> --before <설계-리포트-증분앞.md>
 
 종료 코드: 0 통과, 1 조건에 걸림(①부터 다시), 2 입력 쪽 멈춤, 3 처리하지 못한 예외.
@@ -19,13 +19,16 @@
               입력-사본/필수-CQ-기준.json 에 남긴다. 증분 반영 때는 조건 1~14를 지난 뒤 관문 1 앞에 다시 돌린다
     compare   조건 1(바뀐 입력이 CQ 문서뿐)·2(CQ 문서 짝이 정해짐). 입력을 같음·내용 바뀜·새 파일·뺌·경로만 바뀜으로
               가른다. 지나면 CQ 사본과 새 CQ 문서의 차이를 덩어리마다 입력-사본/CQ-차이.md 에 쓰고, 번호 형식 낱말과
-              질문 표 밖 줄을 [표시] 줄로 미리 표시한다
+              CQ 명세에 없는 옛 줄을 [표시] 줄로 미리 표시한다
     labels    조건 3(꼬리표가 덩어리마다 하나). 입력-사본/CQ-차이-꼬리표.md 를 센다. 처음 걸리면 한 번 다시 붙이게 한다
-    pair      조건 6(CQ 번호 안정). 옛 CQ 사본과 새 CQ 문서의 질문을 짝지어 입력-사본/CQ-짝.json 에 쓴다
+    pair      조건 6(CQ 번호 안정). 증분 앞 사본의 CQ 명세와 지금 설계 리포트의 CQ 명세를 대조해(명세 비교)
+              입력-사본/CQ-짝.json 에 쓴다
     check     조건 5(필수 CQ 기준 그대로)·8(새 답 요소 0건)·9(새 구조 0건)·10(필수 CQ 경로 있음)·11(필수 아닌 CQ
               경로 없음 사유). 모두 지나면 조건 14(근거 CQ 다시 셈)로 근거 CQ를 잃은 요소를 lost_basis 로 낸다
 
 바꿀 입력 대응표(--map)는 JSON 객체다. 열쇠는 설계 리포트 3절 입력 No. 이고, 적지 않은 입력은 그대로 둔다.
+답 데이터로 받은 답 나는 check_design_report.py --stage 멈춤 --answers 가 대조를 지난 뒤
+이 형식(<이름>-입력대응-<stop>-<seq>.json)으로 써 준다.
 
     {"2": "<새 경로>"}                             그 입력의 새 경로(내용 바뀜·경로만 바뀜·교체)
     {"5": {"경로": "<새 경로>", "역할": "CQ"}}     3절에 없는 새 파일. 역할을 CQ 로 지정해야 CQ 문서로 본다
@@ -66,12 +69,13 @@ HINT = {EXIT_BLOCKED: "증분 반영을 하지 않음. 입력 목록을 고쳐 �
         EXIT_ENV: "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 수행함"}
 NEXT = {"snapshot": "설계 리포트에 쓴 입력 확인 값 묶음은 고치거나 지우지 않고 다음 단계로 감",
         "compare": "CQ-차이.md 의 덩어리마다 꼬리표를 붙여 CQ-차이-꼬리표.md 에 쓰고 labels 를 수행함",
-        "labels": "pair 를 수행함",
-        "pair": "설계 리포트를 증분 앞 사본으로 복사하고 바뀐 CQ의 행을 다시 적은 뒤 check 를 수행함",
+        "labels": "설계 리포트를 증분 앞 사본으로 복사하고 바뀐 CQ 문서대로 4절 CQ 명세 행을 다시 적은 뒤 pair 를 수행함",
+        "pair": "바뀐 CQ의 나머지 행을 다시 적은 뒤 check 를 수행함",
         "check": "lost_basis 요소를 ⑥ 개별 확인 항목으로 한 건씩 올리고(기본값 「지움」) 설계 리포트를 고친 뒤 snapshot 을 다시 "
                  "돌리고 관문 1을 수행함"}
 
 ARROW = re.compile(r"\s*(→|←)\(([^)]*)\)\s*")
+SOURCE_LINE = re.compile(r"(?<![\d.])(\d+)\s*줄|:(\d+)(?!\d)")   # CQ 명세 출처 칸 위치의 줄 번호('12줄'·'파일:12')
 NO_PATH = "경로 없음"
 REASONS = tuple(r for r in af.CQ_REASONS if r != dri.NONE)   # 미응답 사유 닫힌 값('해당 없음' 뺌)
 
@@ -191,7 +195,7 @@ class Item:
 
 
 class Route:
-    """4.1절 응답 경로. props 는 (개념, 속성), hops 는 (관계, 출발, 도착), concepts 는 거치는 개념이다."""
+    """5.1절 응답 경로. props 는 (개념, 속성), hops 는 (관계, 출발, 도착), concepts 는 거치는 개념이다."""
 
     def __init__(self):
         self.props, self.hops, self.concepts, self.hop_counts = set(), [], set(), []
@@ -201,7 +205,7 @@ class Route:
 
 
 def route(cell):
-    """4.1절 응답 경로 칸을 읽는다. 경로가 여럿이면 백틱으로 가른 조각마다 읽어 합친다."""
+    """5.1절 응답 경로 칸을 읽는다. 경로가 여럿이면 백틱으로 가른 조각마다 읽어 합친다."""
     out = Route()
     text = cell or ""
     pieces = re.findall(r"`([^`]+)`", text) or [text]
@@ -226,7 +230,7 @@ def route(cell):
 
 
 class DeltaReport(dri.Report):
-    """증분 반영이 읽는 설계 리포트. 3절 입력, 4.1절 경로, 절별 열쇠 행을 더 읽는다."""
+    """증분 반영이 읽는 설계 리포트. 3절 입력, 5.1절 경로, 절별 열쇠 행을 더 읽는다."""
     rule, grades = None, {}
 
     def inputs(self):
@@ -245,34 +249,31 @@ class DeltaReport(dri.Report):
         return {no: item.role for no, item in self.inputs()}
 
     def required_cq_rule(self):
-        """설계 리포트에 적힌 필수 CQ 기준의 등급 말. 적은 자리가 없으면 None."""
-        for ln in self.lines:
-            if "필수 CQ 기준" in ln or "필수 질문은" in ln:
-                m = re.search(r"`([^`]+)`", ln)
-                if m:
-                    return m.group(1).strip()
-        return None
+        """설계 리포트 4절 「필수 CQ 기준」 줄의 기준 표기(design_report_index.required_cq_basis). 읽지 못하면 None.
+        snapshot 이 필수-CQ-기준.json 의 「기준」에 이 글자를 적는다."""
+        basis = dri.required_cq_basis(self)
+        return basis[0] if basis else None
 
     def cq_row(self, cq):
-        return next((r for _, r in self.rows("4.1") if dri.cq_number(dri.pick(r, "CQ")) == cq), None)
+        return next((r for _, r in self.rows("5.1") if dri.cq_number(dri.pick(r, "CQ")) == cq), None)
 
     def paths(self, cqs):
         return [(c, route(dri.pick(self.cq_row(c), "응답 경로")) if self.cq_row(c) is not None else None)
                 for c in cqs]
 
     def paths_all(self):
-        return [(dri.cq_number(dri.pick(r, "CQ")), route(dri.pick(r, "응답 경로"))) for _, r in self.rows("4.1")
+        return [(dri.cq_number(dri.pick(r, "CQ")), route(dri.pick(r, "응답 경로"))) for _, r in self.rows("5.1")
                 if dri.cq_number(dri.pick(r, "CQ"))]
 
     def keyed_rows(self, sec):
-        """절별 열쇠 행. 4.1 CQ 번호, 5.1 개념 이름, 6 (관계, 출발, 도착)."""
+        """절별 열쇠 행. 5.1 CQ 번호, 6.1 개념 이름, 7 (관계, 출발, 도착)."""
         out = []
         for _, r in self.rows(sec):
-            if sec == "4.1":
+            if sec == "5.1":
                 key = dri.cq_number(dri.pick(r, "CQ"))
-            elif sec == "5.1":
+            elif sec == "6.1":
                 key = dri.clean(dri.pick(r, "개념"))
-            elif sec == "6":
+            elif sec == "7":
                 key = (dri.clean(r.get("관계", "")), dri.clean(r.get("출발", "")), dri.clean(r.get("도착", "")))
             else:
                 raise ValueError(sec)
@@ -287,13 +288,14 @@ class DeltaReport(dri.Report):
         cell = dri.clean(dri.pick(self.cq_row(c) or {}, "응답 경로"))
         return NO_PATH if cell.startswith(NO_PATH) else cell
 
-    def unanswered_reason(self, c):  # 4.1 행 '경로 없음(사유: …)' 의 사유
+    def unanswered_reason(self, c):  # 5.1 행 '경로 없음(사유: …)' 의 사유
         cell = dri.clean(dri.pick(self.cq_row(c) or {}, "응답 경로"))
         return next((w for w in REASONS if w in cell), cell[len(NO_PATH):].strip("()（） :사유"))
 
     def is_required(self, c):
-        """필수 CQ인가. 기준 등급을 모르면 모든 CQ를 필수로 본다(걸리면 ①부터 다시 하는 쪽)."""
-        return self.rule is None or self.grades.get(c) == self.rule
+        """필수 CQ인가. 기준 등급 말을 모르면(기록 없음·전체 CQ·지난 판 기록) 모든 CQ를 필수로 본다(걸리면 ①부터 다시 하는
+        쪽). 등급이 기준 등급 말 가운데 하나이거나 「확인 필요」인 CQ가 필수다(서식 「확인 필요」 단락)."""
+        return self.rule is None or self.grades.get(c) in self.rule + (dri.spec_grade(dri.UNSURE),)
 
 
 def read_report(path, what="설계 리포트를"):
@@ -449,9 +451,22 @@ def read_lines(path):
     return di.read_text(path).splitlines() if path else []
 
 
-def cq_lines(path):
-    """질문 표 행의 {줄 번호(1부터): 문서가 적은 CQ 번호}. 번호를 스킬이 매긴 행은 번호 자리가 None 이다."""
-    return {r.line: (None if r.by_skill else r.no) for r in dri.read_cq_rows(path)} if path else {}
+def cq_lines(rep, path):
+    """옛 CQ 사본 path 의 {질문 줄 번호(1부터): CQ 번호}. rep(증분 앞 설계 리포트) 4절 CQ 명세 행 가운데 출처 칸이
+    이 문서를 가리키는 행의 위치에서 읽는다. 사본 이름 앞의 '<해시>-' 는 떼고 문서 이름을 맞춘다. 그 행 가운데 출처
+    위치가 줄 번호 형식이 아닌 행이 있으면 질문 줄을 알 수 없어 None 이다. path 가 없어도 None 이다."""
+    if not path:
+        return None
+    name = re.sub(r"^[0-9a-f]{12}-", "", dri.nfc(os.path.basename(path)))
+    out = {}
+    for r in dri.read_cq_spec(rep):
+        if dri.source_name(r.source, [name]) is None:
+            continue
+        m = SOURCE_LINE.search(r.source)
+        if not m:
+            return None
+        out[int(m.group(1) or m.group(2))] = r.no
+    return out
 
 
 def number_words(body, own=None):
@@ -460,10 +475,11 @@ def number_words(body, own=None):
     return ([own] if own else []) + dri.CQ_ID.findall(dri.clean(body))
 
 
-def diff_hunks(no, old_path, new_path, start):
-    """옛 사본과 새 CQ 문서의 차이 덩어리. [(덩어리 번호, 머리, 차이 줄, [표시])]."""
+def diff_hunks(rep, no, old_path, new_path, start):
+    """옛 사본과 새 CQ 문서의 차이 덩어리. [(덩어리 번호, 머리, 차이 줄, [표시])]. 새 CQ 문서는 질문 줄을 모르므로
+    질문 표 밖 줄 표시는 옛 사본 쪽에만 둔다."""
     a, b = read_lines(old_path), read_lines(new_path)
-    inside_a, inside_b = cq_lines(old_path), cq_lines(new_path)
+    inside = cq_lines(rep, old_path)
     out, n, cur = [], start, None
     la = lb = 0
     for ln in difflib.unified_diff(a, b, lineterm="", n=1):
@@ -481,9 +497,10 @@ def diff_hunks(no, old_path, new_path, start):
         if sign == " ":
             la, lb = la + 1, lb + 1
             continue
-        side, at, inside = ("옛", la, inside_a) if sign == "-" else ("새", lb, inside_b)
-        cur[3].extend("[표시] 덩어리 %d 번호 형식 낱말 %s" % (n, w) for w in number_words(body, inside.get(at)))
-        if at not in inside and body.strip():
+        side, at = ("옛", la) if sign == "-" else ("새", lb)
+        known = inside if side == "옛" else None
+        cur[3].extend("[표시] 덩어리 %d 번호 형식 낱말 %s" % (n, w) for w in number_words(body, (known or {}).get(at)))
+        if known is not None and at not in known and body.strip():
             cur[3].append("[표시] 덩어리 %d 질문 표 밖 줄 %s %d줄" % (n, side, at))
         if sign == "-":
             la += 1
@@ -504,7 +521,7 @@ def write_diff(rep, kinds, roles, old, new):
         new_path = new.get(no)
         pairs.append({"입력 No.": no, "옛 사본": old_copy, "새 경로": new_path, "갈래": k})
         if k in ("내용 바뀜", "새 파일", "뺌"):
-            hunks += diff_hunks(no, old_copy if k != "새 파일" else None, new_path if k != "뺌" else None,
+            hunks += diff_hunks(rep, no, old_copy if k != "새 파일" else None, new_path if k != "뺌" else None,
                                 len(hunks))
     text = ["# CQ 차이", "",
             "- 덩어리마다 꼬리표 한 줄을 %s 에 적는다. 「덩어리 n: 질문 행(CQ 번호)」 또는 「덩어리 n: 질문 밖(종류)」"
@@ -591,51 +608,67 @@ def labels(rep):
 # ── pair: 조건 6 ─────────────────────────────────────────────────────────────
 
 class CQ:
-    """짝지을 CQ 행: (출처, 번호, 질문 글자, 등급, 스킬이 매김). 출처는 그 CQ 문서의 3절 입력 No. 다."""
+    """짝지을 CQ 명세 행: (출처, 번호, 질문 원문, 값 뜻·단위, 등급). 출처는 명세 출처 칸이 가리키는 CQ 문서의 3절
+    입력 No. 다(찾지 못하면 None). 질문 원문은 clean 뒤 글자, 등급은 CQ 확인 값 셋째 토막과 같은 값이다."""
 
     def __init__(self, src, row):
-        self.src, self.no, self.text, self.grade, self.by_skill = src, row.no, row.text, row.grade, row.by_skill
+        self.src, self.no, self.text = src, row.no, dri.clean(row.text)
+        self.value, self.grade = row.value, dri.spec_grade(row.grade)
 
     def key(self):
         return self.no
 
     def as_dict(self):
-        return {"출처": self.src, "번호": self.no, "질문": self.text, "등급": self.grade, "스킬이 매김": self.by_skill}
+        return {"출처": self.src, "번호": self.no, "질문": self.text, "값": self.value, "등급": self.grade}
 
 
-def pair_cqs(old_rows, new_rows, rep_folder):  # 행: (출처, 번호, 질문 글자, 등급, 스킬이 매김)
-    by_key = {(r.src, r.no): r for r in old_rows if not r.by_skill}
-    by_text = {r.text: r for r in old_rows if r.by_skill}
+def spec_cqs(report, matched=None):
+    """report 4절 CQ 명세 행을 짝지을 CQ 행으로. 출처 칸의 문서 이름을 그 리포트 3절 CQ 입력의 파일 이름과 맞춰
+    입력 No. 로 바꾼다. matched({파일 이름: 입력 No.})를 주면 그 이름도 맞추고, 같은 이름이 3절에도 있으면 3절을 쓴다."""
+    nos = dict(matched or {})
+    nos.update({dri.nfc(os.path.basename(item.path)): no for no, item in report.inputs() if item.role == CQ_ROLE})
+    return [CQ(nos.get(dri.source_name(r.source, list(nos))), r) for r in dri.read_cq_spec(report)]
+
+
+def matched_names(rep):
+    """compare 가 CQ-대응.json 에 남긴 짝의 {새 경로 파일 이름: 입력 No.}. 앱이 바꾼 CQ 문서를 새 경로로 보내면
+    3절 경로를 아직 고치지 않았어도 그 문서를 가리키는 명세 행의 출처를 입력 No. 로 바꾸게 한다. 파일이 없으면 빈 묶음."""
+    path = os.path.join(copies_of(rep), MATCH_FILE)
+    if not os.path.exists(path):
+        return {}
+    pairs = read_json(path, "CQ 문서 짝 기록을").get("짝", [])
+    return {dri.nfc(os.path.basename(p["새 경로"])): p["입력 No."] for p in pairs if p.get("새 경로")}
+
+
+def is_changed(old, new):  # 질문 원문·값 뜻·단위·등급 가운데 하나라도 다름
+    return (old.text, old.value, old.grade) != (new.text, new.value, new.grade)
+
+
+def pair_cqs(old_rows, new_rows, rep_folder):  # 행: (출처, 번호, 질문 원문, 값 뜻·단위, 등급)
+    by_key = {(r.src, r.no): r for r in old_rows}
     pairs, added = [], []
     for r in new_rows:
-        hit = by_text.get(r.text) if r.by_skill else by_key.get((r.src, r.no))
+        hit = by_key.get((r.src, r.no))
         (pairs.append((hit, r)) if hit else added.append(r))
     used = {id(p[0]) for p in pairs}
     removed = [r for r in old_rows if id(r) not in used]
     clash = {(r.src, r.no) for r in added} & {(r.src, r.no) for r in old_rows}
     if clash:
         return fail(6, "CQ 번호 안정", "더한 번호가 기존 번호와 겹침: %s" % ", ".join("%s" % no for _, no in sorted(clash, key=str)))
-    changed = [{"cq": n.key(), "갈래": "문장 바뀜" if o.text != n.text else "등급 바뀜"}
-               for o, n in pairs if o.text != n.text or o.grade != n.grade]
+    changed = [{"cq": n.key(), "갈래": "문장 바뀜" if o.text != n.text else "값 칸 바뀜" if o.value != n.value
+                else "등급 바뀜"} for o, n in pairs if is_changed(o, n)]
     write_json(os.path.join(rep_folder, COPIES, PAIR_FILE),  # check 가 읽음
                {"pairs": [[o.as_dict(), n.as_dict()] for o, n in pairs], "added": [r.as_dict() for r in added],
                 "removed": [r.as_dict() for r in removed], "changed": changed})
     return pairs, added, removed
 
 
-def pair(rep):
-    match = read_json(os.path.join(copies_of(rep), MATCH_FILE), "CQ 문서 짝 기록을")
-    old_rows, new_rows = [], []
-    for e in match.get("짝", []):
-        if e.get("옛 사본"):
-            old_rows += [CQ(e["입력 No."], r) for r in dri.read_cq_rows(e["옛 사본"])]
-        if e.get("새 경로"):
-            new_rows += [CQ(e["입력 No."], r) for r in dri.read_cq_rows(e["새 경로"])]
-    result = pair_cqs(old_rows, new_rows, rep.folder)
+def pair(rep, before):
+    result = pair_cqs(spec_cqs(before), spec_cqs(rep, matched_names(rep)), rep.folder)
     if isinstance(result, Blocked):
         return result
     pairs, added, removed = result
-    changed = sum(1 for o, n in pairs if o.text != n.text or o.grade != n.grade)
+    changed = sum(1 for o, n in pairs if is_changed(o, n))
     return Outcome(EXIT_PASS, ["부합 조건 6을 지남: 짝 %d건(바뀜 %d건), 더함 %d건, 뺌 %d건"
                                % (len(pairs), changed, len(added), len(removed))])
 
@@ -651,7 +684,7 @@ class CQs:
     def new_rows(self):
         return [p[1] for p in self.data.get("pairs", [])] + self.data.get("added", [])
 
-    def changed(self):  # 더함·문장 바뀜·등급 바뀜 CQ
+    def changed(self):  # 더함·문장 바뀜·값 칸 바뀜·등급 바뀜 CQ
         return list(dict.fromkeys([r["번호"] for r in self.data.get("added", [])] +
                                   [c["cq"] for c in self.data.get("changed", [])]))
 
@@ -662,34 +695,38 @@ class CQs:
         return sorted({r["등급"] for r in self.new_rows() if r["등급"] != "-"})
 
 
-def grade_name(rule):  # '상 n건' 에서 등급 이름만
-    return re.sub(r"\s*\d+\s*건.*$", "", (rule or "").strip().strip("`")) or None
+def grade_name(rule):
+    """기준 표기 글자에서 작은따옴표 안 등급 말 튜플(design_report_index.basis_grades). 등급 말이 없으면(전체 CQ·기록 없음·
+    지난 판 기록) None."""
+    return dri.basis_grades(rule) or None
 
 
 def cond5(rep, before, cqs):
-    """필수 CQ 기준이 그대로인가. snapshot 이 남긴 기준 등급 이름 하나(문서가 가장 높게 매긴 등급)가 새 CQ 문서가
-    매긴 등급 말에 그대로 있으면 지난다. 건수는 대조하지 않는다(CQ를 더하면 건수는 바뀜). 옛 CQ 사본과 새 CQ 문서의
+    """필수 CQ 기준이 그대로인가. snapshot 이 남긴 기준 표기의 등급 말(작은따옴표 안 말)이 모두 새 CQ 문서가
+    매긴 등급 말에 있으면 지난다. 건수는 대조하지 않는다(CQ를 더하면 건수는 바뀜). 옛 CQ 사본과 새 CQ 문서의
     등급 말 묶음도 대조하지 않는다(낮은 등급 CQ를 더하거나 다른 CQ의 등급만 바뀌어도 기준 등급이 그대로면 지남).
     더 높은 등급 말이 새로 생긴 경우는 조건 4(질문 밖 변경)에 먼저 걸려 ①부터 다시 한다.
-    기준이 기록되지 않았으면 대조하지 않는다."""
-    rule = grade_name(read_json(os.path.join(rep.folder, COPIES, BASIS_FILE), "필수 CQ 기준 기록을").get("기준"))  # '상 n건' 에서 등급 이름만
-    if rule and rule not in cqs.grade_words():  # 새 CQ 문서가 매긴 등급 말
-        return "새 CQ 문서에 기준 등급(%s) 없음" % rule
+    기준이 기록되지 않았거나 등급 말이 없으면(전체 CQ) 대조하지 않는다."""
+    rule = grade_name(read_json(os.path.join(rep.folder, COPIES, BASIS_FILE), "필수 CQ 기준 기록을").get("기준"))
+    words = cqs.grade_words()  # 새 CQ 문서가 매긴 등급 말
+    lost = [g for g in rule or () if g not in words]
+    if lost:
+        return "새 CQ 문서에 기준 등급(%s) 없음" % ", ".join(lost)
     return None
 
 
 def value_names(row):
-    """연결표(4.1절) 행 사용 값 칸의 이름 집합. 빈 값·'해당 없음'은 뺀다."""
+    """연결표(5.1절) 행 사용 값 칸의 이름 집합. 빈 값·'해당 없음'은 뺀다."""
     return {x for x in dri.split_items(dri.pick(row or {}, "사용 값")) if not dri.is_none(x)}
 
 
 def cond8(rep, before, cqs):
-    """연결표(4.1절) 사용 값 칸으로 센다. 바뀌지 않은 CQ 행의 사용 값 이름 집합이 증분 앞 사본과 같고, 바뀐 CQ의
+    """연결표(5.1절) 사용 값 칸으로 센다. 바뀌지 않은 CQ 행의 사용 값 이름 집합이 증분 앞 사본과 같고, 바뀐 CQ의
     사용 값 이름이 증분 앞 사본 연결표의 사용 값·사용 속성 이름 안에 있으면 지난다."""
-    changed, old = cqs.changed(), dict(before.keyed_rows("4.1"))
+    changed, old = cqs.changed(), dict(before.keyed_rows("5.1"))
     known = {n for r in old.values() for n in value_names(r)}
-    known |= {n for pair in before.names("4.1", "사용 속성") for n in pair}
-    for cq, row in rep.keyed_rows("4.1"):
+    known |= {n for pair in before.names("5.1", "사용 속성") for n in pair}
+    for cq, row in rep.keyed_rows("5.1"):
         names = value_names(row)
         if cq in changed:
             bad = bool(names - known)
@@ -701,23 +738,23 @@ def cond8(rep, before, cqs):
 
 
 def cond9(rep, before, cqs):
-    props = before.names("4.1", "사용 속성").union(before.names("5.3", "속성"))
-    rels = set(before.rel_keys("6"))  # (관계, 출발, 도착)
-    for cq, path in rep.paths(cqs.changed()):  # 4.1 경로: 사용 속성과 홉 (관계, 출발, 도착)
+    props = before.names("5.1", "사용 속성").union(before.names("6.3", "속성"))
+    rels = set(before.rel_keys("7"))  # (관계, 출발, 도착)
+    for cq, path in rep.paths(cqs.changed()):  # 5.1 경로: 사용 속성과 홉 (관계, 출발, 도착)
         if path is None:
-            return "%s의 4.1절 행이 없음" % cq
+            return "%s의 5.1절 행이 없음" % cq
         if [p for p in path.props if p not in props]:
             return "%s 경로에 기존에 없는 속성" % cq
         if [h for h in path.hops if h not in rels]:
-            return "%s 경로의 홉이 6절 관계와 다름" % cq
+            return "%s 경로의 홉이 7절 관계와 다름" % cq
         written = dri.first_int(dri.pick(rep.cq_row(cq), "홉 수"))
         if written is not None and path.hop_counts and written != max(path.hop_counts):
             return "%s 홉 수 칸이 응답 경로의 홉 수와 다름" % cq
-    for sec in ("5.1", "5.3", "6", "9.1", "9.2"):
+    for sec in ("6.1", "6.3", "7", "9.1", "9.2"):
         if rep.section_text(sec) != before.section_text(sec):
             return "%s절이 증분 앞 사본과 다름" % sec
-    if [k for k, r in rep.keyed_rows("4.1") if k not in cqs.changed() and r != before.keyed_row("4.1", k)]:
-        return "바뀌지 않은 CQ의 4.1 행이 바뀜"
+    if [k for k, r in rep.keyed_rows("5.1") if k not in cqs.changed() and r != before.keyed_row("5.1", k)]:
+        return "바뀌지 않은 CQ의 5.1 행이 바뀜"
     return None
 
 
@@ -730,7 +767,7 @@ def cond11(rep, before, cqs):
     for c in cqs.changed():
         if rep.is_required(c) or rep.path_of(c) != NO_PATH:
             continue
-        reason = rep.unanswered_reason(c)  # 4.1 행 사유
+        reason = rep.unanswered_reason(c)  # 5.1 행 사유
         if reason not in ("규격 제약",):
             return "%s 경로 없음 사유(%s)가 '규격 제약'이 아님" % (c, reason)
     return None
@@ -742,12 +779,12 @@ def cond14(rep):
         for key in path.elements():  # 개념 이름, (관계, 출발, 도착)
             basis.setdefault(key, set()).add(cq)
     lost = []
-    for sec in ("5.1", "6"):
+    for sec in ("6.1", "7"):
         for key, row in rep.keyed_rows(sec):
             again = basis.get(key, set())
             written = dri.cq_set(dri.pick(row, "근거 CQ"))
             if written != again:
-                lost.append({"절": sec, "대상 키": dri.key_text(("관계",) + key) if sec == "6" else key,
+                lost.append({"절": sec, "대상 키": dri.key_text(("관계",) + key) if sec == "7" else key,
                              "적힌 값": sorted(written), "다시 셈": sorted(again)})
     return lost
 
@@ -777,14 +814,14 @@ def parse_args():
     helps = {"snapshot": "① 답 뒤 입력 확인 값 묶음을 설계 리포트에 쓰고 CQ 문서 사본을 남김",
              "compare": "부합 조건 1·2: 바뀐 입력 가르기와 CQ 문서 짝",
              "labels": "부합 조건 3: 차이 덩어리마다 꼬리표 하나",
-             "pair": "부합 조건 6: CQ 짝짓기와 번호 안정",
+             "pair": "부합 조건 6: CQ 명세 짝짓기와 번호 안정",
              "check": "부합 조건 5·8·9·10·11과 14"}
     for name in ("snapshot", "compare", "labels", "pair", "check"):
         sp = sub.add_parser(name, help=helps[name]); sp.add_argument("report", help="설계 리포트")
         sp.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다")
         if name == "compare":
             sp.add_argument("--map", required=True, metavar="파일", help="바꿀 입력 대응표(JSON). 3절 입력 No. → 새 경로")
-        if name == "check":
+        if name in ("pair", "check"):
             sp.add_argument("--before", required=True, metavar="파일", help="증분 앞 사본(설계-리포트-증분앞.md)")
     return ap.parse_args()
 
@@ -797,9 +834,9 @@ def main(args):
         return compare(rep, args)
     if args.cmd == "labels":
         return labels(rep)
-    if args.cmd == "pair":
-        return pair(rep)
     before = read_report(args.before, "증분 앞 사본을")
+    if args.cmd == "pair":
+        return pair(rep, before)
     cqs = CQs(read_json(os.path.join(copies_of(rep), PAIR_FILE), "CQ 짝 기록을"))  # 없으면 종료 코드 2
     return check(rep, before, cqs)
 

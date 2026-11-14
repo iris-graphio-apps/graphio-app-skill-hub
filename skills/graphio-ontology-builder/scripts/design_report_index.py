@@ -9,11 +9,11 @@ check_design_report.py, analyze_findings.py --design-report, compare_definitions
     import design_report_index as dri          # 스크립트 폴더가 sys.path[0] 이라 그대로 읽힌다
     rep = dri.read_report("설계-리포트.md")      # 읽지 못하면 dri.ReportError
     rep.info["리포트 판"]                         # 문서 정보 표 {항목: 내용}
-    dri.section_span(rep, "4.3")                 # 절 범위 (시작 자리, 끝 자리). 없으면 None
+    dri.section_span(rep, "5.2")                 # 절 범위 (시작 자리, 끝 자리). 없으면 None
     rep.rows("12")                               # 절 첫 표의 [(No., 행)]
     dri.verdict("있음(판정 정정: 확인 필요 → 있음)")   # '있음'
-    dri.cq_hashes(["CQ.md"])                     # {CQ 번호: '해시 앞 12자/등급'}
-    rep.cq_values()                              # 4.1절 CQ 확인 값 묶음. 위와 같은 사전이고 묶음이 없으면 None
+    dri.spec_hashes(rep)                         # {CQ 번호: '질문 원문 해시/값 뜻·단위 해시/등급'}
+    rep.cq_values()                              # 4절 CQ 명세 표 아래 CQ 확인 값 묶음. 위와 같은 사전이고 묶음이 없으면 None
     rep.input_values()                           # 문서 정보 표 아래 입력 확인 값 묶음 {경로: 해시 앞 12자}. 없으면 None
     dri.report_diff(prev, rep)                   # 두 리포트의 더함·뺌·바뀐 행 수
     dri.design_diff(rep, di.load("정의.md"))     # 설계 리포트와 정의 문서의 이름 차이
@@ -31,11 +31,11 @@ import unicodedata
 import definition_index as di
 import analyze_findings as af
 
-TABLE_SECTIONS = ("4.1", "4.3", "5.1", "6", "12")
+TABLE_SECTIONS = ("4", "5.1", "5.2", "6.1", "7", "12", "13")
 
 NONE = "해당 없음"
 PENDING = "정의 문서 작성 뒤 기재"      # 설계 단계 판에서만 쓰는 닫힌 값
-CQ_COL = "등급"                         # 4.1절 CQ 행 칸. 모델은 「(관문이 채움)」 만 적고 관문 1이 CQ 문서 등급으로 채운다
+CQ_SECTION = "4"                       # CQ 명세 표와 CQ 확인 값 묶음이 있는 절
 
 
 class ValueBlock:
@@ -49,29 +49,49 @@ class ValueBlock:
         self.head = self.mark + "(스크립트가 채우고 읽는 값. 사람이 읽는 내용이 아님)"
 
     def find(self, lines, span):
-        """span 안 묶음의 (여는 줄 자리, 끝 줄 자리). 없으면 None. 닫는 줄이 빠졌으면 여는 줄 뒤에 이어진
-        값 줄까지만 묶음으로 보아, 다시 쓸 때 묶음 밖 줄을 지우지 않는다."""
+        """span 안 묶음의 (여는 줄 자리, 끝 줄 자리). 없으면 None. 여는 줄 뒤 처음 나오는 닫는 줄(「-->」만 있거나
+        「-->」로 끝나는 줄)까지가 묶음이라, 다시 쓸 때 그 사이의 형식이 맞지 않는 줄까지 통째로 바꾼다. 닫는 줄이
+        없거나 그 앞에 표 줄·제목·다른 주석 여는 줄이 있으면 여는 줄 뒤에 이어진 값 줄까지만 묶음으로 보아 묶음 밖
+        줄을 지우지 않는다."""
         start, end = span
         for i in range(start, end):
             if not lines[i].strip().startswith(self.mark):
                 continue
+            if self.END in lines[i]:
+                return i, i
+            close = self._close(lines, i, end)
+            if close is not None:
+                return i, close
             j = i
-            if self.END not in lines[i]:
-                while j + 1 < end and self.value.match(lines[j + 1].strip()):
-                    j += 1
-                if j + 1 < end and lines[j + 1].strip() == self.END:
-                    j += 1
+            while j + 1 < end and self.value.match(lines[j + 1].strip()):
+                j += 1
+            if j + 1 < end and lines[j + 1].strip() == self.END:
+                j += 1
             return i, j
         return None
 
+    def _close(self, lines, i, end):
+        """여는 줄 i 뒤 처음 나오는 닫는 줄 자리. 그보다 먼저 표 줄·제목·다른 주석 여는 줄이 나오거나 없으면 None."""
+        for k in range(i + 1, end):
+            s = lines[k].strip()
+            if s.startswith(("|", "#", "<!--")):
+                return None
+            if s.endswith(self.END):
+                return k
+        return None
+
     def read(self, lines, span):
-        """span 안 묶음의 {열쇠: 값}. 묶음이 없으면 None. 한 열쇠가 또 나오면 앞 줄을 쓴다."""
+        """span 안 묶음의 {열쇠: 값}. 묶음이 없으면 None. 값 줄 끝에 붙은 「-->」는 떼고 읽고, 형식이 맞지 않는 줄은
+        읽지 않는다(다시 쓸 때 write 가 지운다). 한 열쇠가 또 나오면 앞 줄을 쓴다."""
         block = self.find(lines, span)
         if block is None:
             return None
         out = {}
         for ln in lines[block[0] + 1:block[1] + 1]:
-            m = self.value.match(ln.strip())
+            s = ln.strip()
+            if s.endswith(self.END):
+                s = s[:-len(self.END)].strip()
+            m = self.value.match(s)
             if m:
                 out.setdefault(m.group(1), m.group(2))
         return out
@@ -88,9 +108,9 @@ class ValueBlock:
             lines[after + 1:after + 1] = [""] + self.render(items)
 
 
-# 4.1절 표 아래 묶음. 관문 1만 쓰고 관문 1·4·5가 읽는다. 값 줄 '번호 해시앞12자/등급'. 겹친 번호의 열쇠 '번호(문서 이름)' 에는
+# 4절 CQ 명세 표 아래 묶음. 관문 1만 쓰고 관문 1·4·5가 읽는다. 값 줄 '번호 질문원문해시12/값뜻단위해시12/등급'. 겹친 번호의 열쇠 '번호(문서 이름)' 에는
 # 공백이 들 수 있어 해시 앞에서 가른다
-CQ_BLOCK = ValueBlock("CQ 확인 값", re.compile(r"^(.+?)\s+([0-9a-f]{12}/.*\S)\s*$"))
+CQ_BLOCK = ValueBlock("CQ 확인 값", re.compile(r"^(.+?)\s+([0-9a-f]{12}/[0-9a-f]{12}/.*\S)\s*$"))
 # 문서 정보 표 아래 묶음. input_delta.py snapshot 이 쓰고 관문 1·2·4와 증분 반영이 읽는다. 값 줄 '경로 해시앞12자'.
 # 경로에 공백이 들 수 있어 줄 끝의 해시로 가른다. 검증 분석 결과의 설계 리포트 해시도 같은 형식이다
 INPUT_BLOCK = ValueBlock("입력 확인 값", re.compile(r"^(.+\S)\s+([0-9a-f]{12})\s*$"))
@@ -106,16 +126,14 @@ CQ_GAP = re.compile(r"(?:[\s,，·/;、~]|\([^)]*\)|（[^）]*）)*")
 SEPARATOR = re.compile(r":?-+:?")
 DIGITS = re.compile(r"\d+")
 
-# CQ 문서 질문 표의 칸 이름(norm 문자열). CQ 문서 형식은 정해져 있지 않아 흔한 이름을 모은다
-CQ_NUMBER_HEADS = ("번호", "id", "no.", "no", "cq", "cqid", "cq번호", "질문번호", "#")
-CQ_TEXT_WORDS = ("질문", "물어보는", "question")
-CQ_GRADE_WORDS = ("등급", "중요도", "우선순위", "필수여부", "grade", "priority")
-
 
 class ReportError(di.ReadError):
     """설계 리포트나 CQ 문서를 읽지 못했거나 부르는 절·칸이 없다. di.ReadError 를 받는 쪽도 받는다.
     글자는 di.ReadError 형식 '<경로> (<까닭>)' 이라 경로가 한 번 들어 있다. 부르는 쪽은 경로를 다시 붙이지 않는다.
     절·칸이 없으면 problem 이 '절·칸 없음' 이고 detail 이 그 까닭 글자다."""
+
+
+NO_PART = "절·칸 없음"     # 부르는 절·칸이 없을 때의 ReportError problem
 
 
 class Row(dict):
@@ -199,7 +217,7 @@ def split_items(cell):
 
 
 def split_join(cell):
-    """6절 조인 속성 칸. 'a = b' 형식이면 양쪽, 이름 하나면 그 이름 하나의 집합."""
+    """7절 조인 속성 칸. 'a = b' 형식이면 양쪽, 이름 하나면 그 이름 하나의 집합."""
     return {x.strip() for x in re.split(r"\s*(?:=|↔|⇔)\s*", clean(cell)) if x.strip()}
 
 
@@ -274,8 +292,8 @@ def _row_number(row):
 
 
 def section_span(rep, no):
-    """no 절(예: '4.3'·'6'·'12')의 (시작 자리, 끝 자리). 시작은 제목 다음 줄 자리(0부터), 끝은 같거나 높은 단계의
-    다음 제목 줄 자리다. 4.3절은 다음 ### 제목(4.4 구조 패턴 선택 근거 소절) 앞에서 끝나 그 소절 줄이 들지 않는다.
+    """no 절(예: '5.2'·'7'·'12')의 (시작 자리, 끝 자리). 시작은 제목 다음 줄 자리(0부터), 끝은 같거나 높은 단계의
+    다음 제목 줄 자리다. 5.2절은 다음 ### 제목(5.3 구조 패턴 선택 근거 소절) 앞에서 끝나 그 소절 줄이 들지 않는다.
     절이 없으면 None."""
     pat = re.compile(r"^%s(?:\.(?!\d)|\s|$)" % re.escape(no))
     for title, start, end in rep.heads:
@@ -284,24 +302,19 @@ def section_span(rep, no):
     return None
 
 
-def _4_1_table(rep):
-    span = section_span(rep, "4.1")
+def _cq_table(rep):
+    """CQ_SECTION 절에서 머리에 'CQ 번호' 칸이 있는 첫 표의 (머리글 norm 칸, [Row]). 없으면 (None, [])."""
+    span = section_span(rep, CQ_SECTION)
     if span is None:
         return None, []
     for head, rows in _tables(rep.lines, span):
-        if "cq" in head:
+        if af.norm("CQ 번호") in head:
             return head, rows
     return None, []
 
 
-def has_cq_grade(rep):
-    """4.1절 CQ 행 표에 '등급' 칸이 있는가."""
-    head, _ = _4_1_table(rep)
-    return head is not None and af.norm(CQ_COL) in head
-
-
 def has_cq_hash(rep):
-    """4.1절에 CQ 확인 값 묶음이 있는가. 없으면 관문 1을 거치지 않은 설계 리포트다."""
+    """4절 CQ 명세 표 아래 CQ 확인 값 묶음이 있는가. 없으면 관문 1을 거치지 않은 설계 리포트다."""
     return rep.cq_values() is not None
 
 
@@ -540,17 +553,17 @@ class Report:
         return {pair for _, r in self.rows(no) for pair in concept_props(pick(r, name))}
 
     def props(self, include_title=True):
-        """설계 리포트가 밝힌 (개념, 속성) 이름 집합. 4.1절 사용 속성, 5.3절 개념·속성, 5.1절 식별 속성
-        (include_title 이면 대표 표시 속성도), 6절 조인 속성(출발·도착 개념의 속성)을 모은다."""
-        out = self.names("4.1", "사용 속성") | self.names("5.3", "개념·속성")
+        """설계 리포트가 밝힌 (개념, 속성) 이름 집합. 5.1절 사용 속성, 6.3절 개념·속성, 6.1절 식별 속성
+        (include_title 이면 대표 표시 속성도), 7절 조인 속성(출발·도착 개념의 속성)을 모은다."""
+        out = self.names("5.1", "사용 속성") | self.names("6.3", "개념·속성")
         cols = ("식별 속성", "대표 표시 속성") if include_title else ("식별 속성",)
-        for _, r in self.rows("5.1"):
+        for _, r in self.rows("6.1"):
             concept = clean(pick(r, "개념"))
             for c in cols:
                 cell = pick(r, c)
                 if concept and not is_none(cell) and not clean(cell).startswith(PENDING):
                     out |= {(concept, p) for p in split_items(cell) if not is_none(p)}
-        for _, r in self.rows("6"):
+        for _, r in self.rows("7"):
             joins = sorted(split_join(pick(r, "조인 속성")))
             src, dst = clean(r.get("출발", "")), clean(r.get("도착", ""))
             if len(joins) == 1 and not is_none(joins[0]):
@@ -560,11 +573,11 @@ class Report:
                 out |= {(src, a), (dst, b)}
         return {(c, p) for c, p in out if c and p}
 
-    def rel_keys(self, no="6"):
+    def rel_keys(self, no="7"):
         return [(clean(r.get("관계", "")), clean(r.get("출발", "")), clean(r.get("도착", "")))
                 for _, r in self.rows(no)]
 
-    def cq_keys(self, no="4.1"):
+    def cq_keys(self, no="5.1"):
         return {cq_number(pick(r, "CQ")) for _, r in self.rows(no)} - {None}
 
     def cited_cqs(self, no, name):
@@ -575,68 +588,63 @@ class Report:
     def int_cell(row, name):
         return first_int(pick(row, name))
 
-    # ── 4.1절 CQ 확인 값 묶음과 '등급' 칸
+    # ── 4절 CQ 명세 표 아래 CQ 확인 값 묶음
     def cq_values(self):
-        """4.1절 CQ 확인 값 묶음 {CQ 번호: '문장 해시 앞 12자/등급'}. 묶음이 없으면 None.
-        겹친 번호는 묶음에 적힌 '번호(문서 이름)' 열쇠 그대로다. 한 번호가 또 나오면 앞 줄을 쓴다."""
-        span = section_span(self, "4.1")
+        """4절 CQ 명세 표 아래 CQ 확인 값 묶음 {CQ 번호: '질문 원문 해시 앞 12자/값 뜻·단위 해시 앞 12자/등급'}.
+        묶음이 없으면 None. 겹친 번호는 묶음에 적힌 '번호(문서 이름)' 열쇠 그대로다. 한 번호가 또 나오면 앞 줄을 쓴다."""
+        span = section_span(self, CQ_SECTION)
         return CQ_BLOCK.read(self.lines, span) if span else None
 
-    def cq_row_keys(self, dups=None):
-        """4.1절 CQ 행의 열쇠(cq_key) 목록. dups 는 여러 CQ 문서에 겹친 번호의 {번호: [문서 이름]}."""
-        _, rows = _4_1_table(self)
-        return [k for k in (cq_key(r, dups) for r in rows) if k is not None]
+    def cq_row_keys(self):
+        """4절 CQ 명세 행의 열쇠(cq_key) 목록."""
+        _, rows = _cq_table(self)
+        seen, names = set(), cq_doc_names(self)
+        return [k for k in (cq_key(r, seen, names) for r in rows) if k is not None]
 
-    def with_cq_values(self, values, dups=None):
-        """values({CQ 번호: '해시/등급'}) 가운데 4.1절 CQ 행에 있는 번호로 그 행의 '등급' 칸을 채우고, 표 아래
-        CQ 확인 값 묶음을 새로 쓴 리포트 글자. 묶음이 있으면 그 자리에서 바꾸고 없으면 표 뒤에 빈 줄 하나를 두고 넣는다.
-        다른 줄과 칸은 그대로 둔다. 4.1절 CQ 행이 없으면 글자를 바꾸지 않는다."""
-        head, rows = _4_1_table(self)
+    def with_cq_values(self, values):
+        """values({CQ 번호: '질문 원문 해시/값 뜻·단위 해시/등급'}) 가운데 4절 CQ 명세 행에 있는 열쇠로 표 아래 CQ 확인 값
+        묶음을 새로 쓴 리포트 글자. 묶음이 있으면 그 자리에서 바꾸고 없으면 표 뒤에 빈 줄 하나를 두고 넣는다.
+        다른 줄과 칸은 그대로 둔다. 4절 CQ 명세 행이 없으면 글자를 바꾸지 않는다."""
+        _, rows = _cq_table(self)
         if not rows:
             return self.text
         lines = list(self.lines)
-        col = head.index(af.norm(CQ_COL)) if af.norm(CQ_COL) in head else None
-        kept = {}
-        for r in rows:
-            key = cq_key(r, dups)
-            if key not in values:
-                continue
-            kept.setdefault(key, values[key])
-            if col is not None and col < len(r.cells):
-                lines[r.line] = _replace_cell(lines[r.line], col, values[key].split("/", 1)[1])
+        kept = {k: values[k] for k in self.cq_row_keys() if k in values}
         end = rows[-1].line
         while end + 1 < len(lines) and lines[end + 1].strip().startswith("|"):
             end += 1
-        CQ_BLOCK.write(lines, section_span(self, "4.1"), end, kept.items())
+        CQ_BLOCK.write(lines, section_span(self, CQ_SECTION), end, kept.items())
         return self._joined(lines)
 
 
-def _replace_cell(line, idx, value):
-    """표 줄의 idx 칸(0부터) 글자만 바꾼다. 막은 세로줄(\\|)은 칸을 가르지 않는다."""
-    bars, i = [], 0
-    while i < len(line):
-        if line[i] == "\\" and line[i + 1:i + 2] in ("\\", "|"):
-            i += 2
-            continue
-        if line[i] == "|":
-            bars.append(i)
-        i += 1
-    lead = 1 if line.strip().startswith("|") else 0
-    left = bars[idx + lead - 1] if idx + lead - 1 >= 0 else -1
-    right = bars[idx + lead] if idx + lead < len(bars) else len(line)
-    return line[:left + 1] + " %s " % value.replace("|", "\\|") + line[right:]
+def cq_doc_names(rep):
+    """문서 정보 표 「CQ 문서」 행 경로들의 파일 이름."""
+    return [nfc(os.path.basename(p)) for p in rep.info_paths("CQ 문서")]
 
 
-def cq_key(row, dups=None):
-    """4절 CQ 행의 열쇠. CQ 번호이고, 여러 CQ 문서에 겹친 번호면 출처 칸에 적힌 문서 이름으로 가른다."""
-    no = cq_number(pick(row, "CQ"))
-    if no is None or not dups or no not in dups:
+def source_name(cell, names):
+    """출처 칸 글자에 든 문서 이름. names 가운데 칸에 든 가장 긴 이름이고, 확장자까지 든 이름을 먼저 찾고 없으면
+    확장자를 뗀 이름으로 찾는다. 짧은 이름이 다른 이름 안에 들어 있어도 긴 이름을 고른다. 없으면 None."""
+    text = nfc(clean(cell))
+    for part in (lambda n: n, lambda n: os.path.splitext(n)[0]):
+        found = [n for n in names if part(n) and part(n) in text]
+        if found:
+            return max(found, key=lambda n: len(part(n)))
+    return None
+
+
+def cq_key(row, seen, names):
+    """CQ 명세 행의 열쇠. 'CQ 번호' 칸의 번호이고, 앞 행에 같은 번호가 있으면 둘째 행부터 '번호(문서 이름)' 이다.
+    문서 이름은 출처 칸에서 source_name 이 names(문서 정보 표 「CQ 문서」 행 파일 이름) 가운데 고른 것이고, 찾지
+    못하면 번호만 쓴다. seen 은 앞 행에서 본 번호 집합이고 이 함수가 번호를 더한다. 번호가 없으면 None."""
+    no = cq_number(pick(row, "CQ 번호"))
+    if no is None:
+        return None
+    if no not in seen:
+        seen.add(no)
         return no
-    source = clean(pick(row, "출처"))
-    for k, name in enumerate(dups[no]):
-        if k and (name in source or os.path.splitext(name)[0] in source):
-            return "%s(%s)" % (no, name)
-    return no
+    name = source_name(pick(row, "출처"), names)
+    return "%s(%s)" % (no, name) if name else no
 
 
 def round_of_name(path):
@@ -657,144 +665,131 @@ def read_report(path, cls=None):
     return (cls or Report)(path, lines, af.info_table(lines), af.headings(lines), text)
 
 
-# ── CQ 문서와 CQ 해시 ─────────────────────────────────────────────────────────
+# ── CQ 명세와 CQ 확인 값 ──────────────────────────────────────────────────────
 
-class CQRow:
-    """CQ 문서의 질문 한 줄. no 는 CQ 번호, text 는 질문 글자, grade 는 등급(없으면 '-'),
-    by_skill 은 번호가 없어 스킬 규칙으로 매긴 번호인가, line 은 줄 번호(1부터)다."""
-    __slots__ = ("no", "text", "grade", "by_skill", "line")
-
-    def __init__(self, no, text, grade, by_skill, line):
-        self.no, self.text, self.grade, self.by_skill, self.line = no, text, grade, by_skill, line
-
-    def value(self):
-        return "%s/%s" % (sha12_text(self.text), self.grade or "-")
+SPEC_COLUMNS = ("CQ 번호", "질문 원문", "출처", "등급/필수 여부", "값 뜻·단위")   # CQ 명세 표에서 읽는 칸
+UNSURE = "확인 필요"
 
 
-def _find(head, words, exact=()):
-    for n, h in enumerate(head):
-        if h in exact or any(w in h for w in words):
-            return n
-    return None
+class SpecRow:
+    """4절 CQ 명세 표 한 행. key 는 CQ 확인 값 묶음의 열쇠(cq_key), no 는 CQ 번호, text 는 질문 원문 칸 글자(막은
+    세로줄만 푼 그대로), source·grade·value 는 출처·등급/필수 여부·값 뜻·단위 칸의 clean 뒤 글자, line 은 설계
+    리포트 줄 자리(0부터)다."""
+    __slots__ = ("key", "no", "text", "source", "grade", "value", "line")
+
+    def __init__(self, key, row):
+        self.key, self.no, self.text = key, cq_number(pick(row, "CQ 번호")), pick(row, "질문 원문")
+        self.source, self.grade, self.value = (clean(pick(row, c)) for c in ("출처", "등급/필수 여부", "값 뜻·단위"))
+        self.line = row.line
 
 
-def read_cq_rows(path, previous=None):
-    """CQ 문서의 질문 행 [CQRow]. 질문 칸이 있는 표를 읽고, 등급 칸이 있는 질문 표가 있으면 그 표들만 읽는다.
-    번호 칸이 없거나 빈 행은 받은 차례대로 Q1·Q2 … 를 매기고, 그 문서가 이미 Q 로 시작하는 번호를 쓰면 N1·N2 …
-    로 매긴다. 질문 표가 없으면 번호로 시작하는 줄('Q1. 질문' 형식)을 읽는다. 읽지 못하면 ReportError.
-    previous({문장 해시 앞 12자: 번호}, 앞 차수 설계 리포트 CQ 확인 값을 cq_previous 로 뒤집은 것)를 주면 번호 없는 행은
-    문장이 같은 앞 차수 번호를 잇고, 새 문장은 앞 차수와 이번에 매긴 번호 가운데 가장 큰 수 다음부터 매긴다."""
-    try:
-        lines = di.read_text(path).splitlines()
-    except di.ReadError as e:
-        raise ReportError(e.path, e.problem, e.detail)
-    tables = []
-    for head, rows in _tables(lines, (0, len(lines))):
-        ti = next((n for n, h in enumerate(head) if any(w in h for w in CQ_TEXT_WORDS) and "번호" not in h), None)
-        ni = _find(head, ("번호",), tuple(h for h in CQ_NUMBER_HEADS if h != "cq"))
-        ci = head.index("cq") if "cq" in head else None
-        if ti is None and ni is not None:       # 'No. | CQ' 형식이면 CQ 칸이 질문 글자다
-            ti = ci
-        elif ni is None and ci is not None and ci != ti:        # 'CQ | 질문' 형식이면 CQ 칸이 번호다
-            ni = ci
-        if ti is None:
-            continue
-        if ni == ti:
-            ni = None
-        gi = _find(head, CQ_GRADE_WORDS)
-        tables.append((ni, ti, gi, rows))
-    if any(gi is not None for _, _, gi, _ in tables):
-        tables = [t for t in tables if t[2] is not None]
-    raw = []
-    for ni, ti, gi, rows in tables:
-        for r in rows:
-            text = r.cells[ti].strip() if ti < len(r.cells) else ""
-            if not text:
-                continue
-            no = clean(r.cells[ni]) if ni is not None and ni < len(r.cells) else ""
-            grade = clean(r.cells[gi]) if gi is not None and gi < len(r.cells) else ""
-            raw.append([no, text, grade or "-", r.line + 1])
-    if not tables:
-        pat = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?([A-Za-z]+-?\d+)(?:\*\*)?[.:)]?\s+(.+?)\s*$")
-        raw = [[m.group(1), m.group(2), "-", i + 1] for i, ln in enumerate(lines) if (m := pat.match(ln))]
-    prefix = "N" if any(no.upper().startswith("Q") for no, _, _, _ in raw if no) else "Q"
-    return _number(previous, prefix, raw)
+def read_cq_spec(rep):
+    """CQ_SECTION 절 CQ 명세 표의 행 [SpecRow]. 그 절이나 표('CQ 번호' 칸이 있는 표), SPEC_COLUMNS 칸이 없으면
+    ReportError(problem 은 NO_PART)."""
+    head, rows = _cq_table(rep)
+    if head is None:
+        raise ReportError(rep.path, NO_PART, "%s절 CQ 명세 표('CQ 번호' 칸이 있는 표)" % CQ_SECTION)
+    lost = [c for c in SPEC_COLUMNS if af.norm(c) not in head]
+    if lost:
+        raise ReportError(rep.path, NO_PART, "%s절 CQ 명세 표의 %s 칸" % (CQ_SECTION, "·".join("'%s'" % c for c in lost)))
+    seen, names = set(), cq_doc_names(rep)
+    return [SpecRow(cq_key(r, seen, names), r) for r in rows]
 
 
-def cq_previous(values):
-    """설계 리포트 CQ 확인 값 {번호: '해시/등급'}(묶음이 없으면 None) → {해시 앞 12자: 번호}. 번호 없는 CQ 문서의
-    번호 잇기(read_cq_rows previous)에 쓴다."""
-    return {v.split("/", 1)[0]: no for no, v in (values or {}).items()}
+BASIS_HEAD, ORDER_HEAD = "- 필수 CQ 기준:", "- 필수 질문 차례 결과:"   # 4절 건수 줄 아래 두 줄의 앞머리
+ALL_CQ = "전체 CQ(필수 등급 판별 불가)"
+ORDER_KINDS = ("CQ 문서 등급 '", "CQ 문서 최고 등급 '")              # 스킬이 CQ 문서 차례로 낸 기준 표기의 앞머리
+BASIS_KINDS = ORDER_KINDS + ("사람이 정한 등급 '",)                  # 기준 줄에는 사람이 ①에서 정한 갈래가 더 있음
 
 
-def _number(previous, prefix, raw):
-    """번호 없는 행에 앞 차수 번호를 잇고, 새 문장은 가장 큰 수 다음부터 매긴다. 같은 차수에 사라진 번호는 다시
-    쓰지 않는다(previous 의 가장 큰 수 다음부터 매기므로). 앞 차수에서 이미 뺀 번호는 previous 에 없어 다시 쓰일 수
-    있다. 문장을 고친 질문은 새 번호를 받는다. previous 가 없으면(1차) 받은 차례대로다."""
-    used = set((previous or {}).values())
-    n = max((int(no[len(prefix):]) for no in used if no.startswith(prefix) and no[len(prefix):].isdigit()), default=0)
-    out = []
-    for no, text, grade, line in raw:
-        by_skill = not no
-        if by_skill:
-            no = (previous or {}).get(sha12_text(text))
-            if not no:
-                n += 1
-                no = "%s%d" % (prefix, n)
-        out.append(CQRow(no, text, grade, by_skill, line))
-    return out
+def spec_lines(rep, head):
+    """4절(CQ_SECTION) 안에서 head 로 시작하는 줄(앞뒤 공백을 걷은 글자)의 목록. 4절이 없으면 빈 목록."""
+    span = section_span(rep, CQ_SECTION)
+    return [ln.strip() for ln in rep.lines[span[0]:span[1]] if ln.strip().startswith(head)] if span else []
 
 
-def cq_duplicates(cq_paths, previous=None):
-    """여러 CQ 문서에 겹친 번호의 {번호: [문서 이름]}. 문서 이름 차례로 둔다. previous 는 read_cq_rows 와 같다."""
-    seen = {}
-    for path in sorted(cq_paths, key=os.path.basename):
-        for r in read_cq_rows(path, previous):
-            names = seen.setdefault(r.no, [])
-            if os.path.basename(path) not in names:
-                names.append(os.path.basename(path))
-    return {no: names for no, names in seen.items() if len(names) > 1}
+def basis_grades(text):
+    """기준 표기 글자에서 작은따옴표 안 등급 말 튜플(적힌 차례, 앞뒤 공백을 걷음). 없으면 빈 튜플."""
+    return tuple(w.strip() for w in re.findall(r"'([^']+)'", text or ""))
 
 
-def cq_hashes(cq_paths, previous=None):
-    """CQ 문서들을 직접 읽어 {CQ 번호: '문장 해시 앞 12자/등급'}. 등급이 없으면 빗금 뒤가 '-' 다.
-    여러 문서에 같은 번호가 있으면 문서 이름 차례로 둘째 문서부터 '번호(문서 이름)' 으로 가른다.
-    한 문서 안에 같은 번호가 또 나오면 앞 행을 쓴다. previous 는 read_cq_rows 와 같다(번호 없는 문서의 번호 잇기)."""
+def read_basis(text, kinds):
+    """기준 표기 글자 하나를 (표기, 등급 말 튜플)로. 「전체 CQ(필수 등급 판별 불가)」면 빈 튜플이다. 백틱이 있거나, 뼈대
+    자리표시(「 / 」로 이은 갈래 목록이나 「(말)」)가 남았거나, kinds 앞머리로 시작하지 않거나, 등급 말이 없으면 None."""
+    if "`" in text or " / " in text or "(말)" in text:  # 뼈대 자리표시 줄을 채우지 않고 둔 것도 읽지 않음
+        return None
+    if text == ALL_CQ:
+        return text, ()
+    words = basis_grades(text)
+    return (text, words) if text.startswith(kinds) and words else None
+
+
+def required_cq_basis(rep):
+    """4절 「- 필수 CQ 기준: <기준 표기>. 필수 CQ n건(CQ 번호)」 줄의 (기준 표기, 등급 말 튜플). 빈 튜플은 모든 CQ를 필수로
+    본다는 뜻이다. 줄이 없거나 둘 이상이거나, 「. 필수 CQ」가 없거나, 백틱이나 뼈대 자리표시가 남았거나, 표기가 네 갈래(CQ 문서
+    등급·CQ 문서 최고 등급·사람이 정한 등급·전체 CQ) 밖이면 None. 「필수 질문은」 줄은 읽지 않는다. 증분·관문·검증 분석 스크립트가 이 함수 하나로
+    기준 줄을 읽는다."""
+    lines = spec_lines(rep, BASIS_HEAD)
+    if len(lines) != 1 or ". 필수 CQ" not in lines[0]:
+        return None
+    return read_basis(lines[0][len(BASIS_HEAD):].split(". 필수 CQ")[0].strip(), BASIS_KINDS)
+
+
+def required_cq_order(rep):
+    """4절 「- 필수 질문 차례 결과: <차례 표기>」 줄의 (값, 줄 수). 값은 줄이 하나이고 표기가 세 갈래(CQ 문서 등급·CQ 문서
+    최고 등급·전체 CQ) 가운데 하나면 (표기, 등급 말 튜플)이고, 그 밖(줄 없음·둘 이상·백틱·「사람이 정한 등급」 포함)은 None.
+    줄 수는 그 줄의 수다."""
+    lines = spec_lines(rep, ORDER_HEAD)
+    value = read_basis(lines[0][len(ORDER_HEAD):].strip(), ORDER_KINDS) if len(lines) == 1 else None
+    return value, len(lines)
+
+
+def spec_numbers(rep):
+    """4절 CQ 명세의 CQ 번호 집합."""
+    return {r.no for r in read_cq_spec(rep)} - {None}
+
+
+def spec_grade(grade):
+    """CQ 확인 값 셋째 토막. 관문 1 때 '등급/필수 여부' 칸 글자를 봉인한 값이고, 「확인 필요」 이거나 비면 '-' 다."""
+    return "-" if not grade or grade.startswith(UNSURE) else grade
+
+
+def spec_hashes(rep):
+    """4절 CQ 명세에서 셈한 {열쇠: '질문 원문 해시 앞 12자/값 뜻·단위 해시 앞 12자/등급'}. 두 칸은 clean 뒤 글자로
+    세고 셋째 토막은 spec_grade 다. 질문 원문이나 값 뜻·단위 칸이 빈 행은 값을 내지 않는다. 한 열쇠가 또 나오면
+    앞 행을 쓴다."""
     out = {}
-    for path in sorted(cq_paths, key=os.path.basename):
-        name = os.path.basename(path)
-        for r in read_cq_rows(path, previous):
-            key = r.no if r.no not in out or name == _owner(out, r.no) else "%s(%s)" % (r.no, name)
-            out.setdefault(key, (r.value(), name))
-    return {k: v for k, (v, _) in out.items()}
-
-
-def _owner(found, no):
-    return found[no][1] if no in found else None
+    for r in read_cq_spec(rep):
+        text = clean(r.text)
+        if r.key is not None and text and r.value:
+            out.setdefault(r.key, "%s/%s/%s" % (sha12_text(text), sha12_text(r.value), spec_grade(r.grade)))
+    return out
 
 
 def cq_change(kept, now):
     """CQ 확인 값(kept)과 다시 셈한 값(now)의 갈래. 같으면 None.
-    더함(CQ 문서에만 있음)·뺌(묶음에만 있음)·문장 바뀜·등급 바뀜 가운데 하나다."""
+    더함(CQ 명세에만 있음)·뺌(묶음에만 있음)·문장 바뀜·값 칸 바뀜·등급 바뀜 가운데 하나다."""
     if kept == now:
         return None
     if kept is None:
         return "더함"
     if now is None:
         return "뺌"
-    old_hash, old_grade = kept.split("/", 1)
-    new_hash, new_grade = now.split("/", 1)
-    if old_hash != new_hash:
+    old_q, old_v, old_grade = kept.split("/", 2)
+    new_q, new_v, new_grade = now.split("/", 2)
+    if old_q != new_q:
         return "문장 바뀜"
+    if old_v != new_v:
+        return "값 칸 바뀜"
     return "등급 바뀜" if old_grade.strip() != new_grade else None
 
 
-def cq_hash_diff(rep, cq_paths):
-    """CQ 문서를 다시 셈한 번호별 '해시/등급' 이 4.1절 CQ 확인 값 묶음과 다른 CQ마다 (번호, 갈래, 묶음 값, 다시 셈한
-    값). 번호 차례다. 번호 없는 CQ 문서는 묶음에 적힌 번호를 이어 매긴다(관문 1이 이은 번호를 그대로 씀).
-    묶음이 없으면 빈 묶음과 대조한 것과 같으므로, 부르는 쪽이 has_cq_hash 로 먼저 가른다."""
+def cq_hash_diff(rep):
+    """CQ 명세를 다시 셈한 번호별 세 토막 값이 4절 CQ 명세 표 아래 CQ 확인 값 묶음과 다른 CQ마다 (번호, 갈래, 묶음
+    값, 다시 셈한 값). 번호 차례다. 묶음이 없으면 빈 묶음과 대조한 것과 같으므로, 부르는 쪽이 has_cq_hash 로 먼저
+    가른다."""
     kept = rep.cq_values() or {}
-    now = cq_hashes(cq_paths, cq_previous(kept))
+    now = spec_hashes(rep)
     out = []
     for no in sorted(set(now) | set(kept)):
         kind = cq_change(kept.get(no), now.get(no))
@@ -808,9 +803,9 @@ def cq_hash_diff(rep, cq_paths):
 def names(rep):
     """설계 리포트의 이름 집합. ('개념', 이름)·('속성', 개념, 속성)·('관계', 관계, 출발, 도착).
     대표 표시 속성 칸은 설계 단계 판에서 비워 두는 칸이라 넣지 않는다."""
-    return ({("개념", n) for n in rep.col("5.1", "개념")}
+    return ({("개념", n) for n in rep.col("6.1", "개념")}
             | {("속성", c, p) for c, p in rep.props(include_title=False)}
-            | {("관계",) + k for k in rep.rel_keys("6")})
+            | {("관계",) + k for k in rep.rel_keys("7")})
 
 
 def key_text(key):
@@ -824,13 +819,13 @@ def key_text(key):
 
 
 def keys(rep):
-    """두 리포트를 대조할 절별 열쇠. 4.1절 (출처, CQ 번호) → 행, 5.1절 개념 이름, 6절 (관계, 출발, 도착)."""
-    q = {(clean(pick(r, "출처")), cq_number(pick(r, "CQ"))): r for _, r in rep.rows("4.1")}
-    return q, set(rep.col("5.1", "개념")), set(rep.rel_keys("6"))
+    """두 리포트를 대조할 절별 열쇠. 5.1절 (출처, CQ 번호) → 행, 6.1절 개념 이름, 7절 (관계, 출발, 도착)."""
+    q = {(clean(pick(r, "출처")), cq_number(pick(r, "CQ"))): r for _, r in rep.rows("5.1")}
+    return q, set(rep.col("6.1", "개념")), set(rep.rel_keys("7"))
 
 
 def report_diff(prev, rep):
-    """앞 판(prev)과 지금 판(rep)의 차이 건수. 4.1절은 더함·뺌·바뀐 행을 모두 바뀐 행으로 센다."""
+    """앞 판(prev)과 지금 판(rep)의 차이 건수. 5.1절은 더함·뺌·바뀐 행을 모두 바뀐 행으로 센다."""
     pq, pc, pr = keys(prev)
     q, c, r = keys(rep)
     return {"concepts_added": len(c - pc), "concepts_removed": len(pc - c),
@@ -855,11 +850,11 @@ def prop_keys(pairs):
 
 
 def design_diff(rep, idx):
-    """설계 리포트(5.1·속성·6절)와 정의 문서 색인(DefinitionIndex)의 이름 차이 [차이 한 건].
+    """설계 리포트(6.1·속성·7절)와 정의 문서 색인(DefinitionIndex)의 이름 차이 [차이 한 건].
     이름이 바뀌면 짝짓지 않고 뺌·더함 두 건으로 낸다. 갈래는 더함·뺌·관계 방향·조인 속성·속성 수·구조 패턴
     가운데 하나다."""
     out = []
-    want = {clean(pick(r, "개념")): r for _, r in rep.rows("5.1") if clean(pick(r, "개념"))}
+    want = {clean(pick(r, "개념")): r for _, r in rep.rows("6.1") if clean(pick(r, "개념"))}
     have = {c.name: c for c in idx.concepts if c.name}
     out += [diff_row("개념", n, "더함") for n in sorted(set(have) - set(want))]
     out += [diff_row("개념", n, "뺌") for n in sorted(set(want) - set(have))]
@@ -871,7 +866,7 @@ def design_diff(rep, idx):
         written = rep.int_cell(want[n], "속성 수")
         if written is not None and written != len([p for p in have[n].children if p.name]):
             out.append(diff_row("개념", n, "속성 수"))
-    rels = {k: r for k, (_, r) in zip(rep.rel_keys("6"), rep.rows("6"))}
+    rels = {k: r for k, (_, r) in zip(rep.rel_keys("7"), rep.rows("7"))}
     got = {(e.name, e.source, e.target): e for e in idx.relations}
     for k in sorted(set(got) - set(rels)):
         out.append(diff_row("관계", k, "관계 방향" if (k[0], k[2], k[1]) in rels else "더함"))
