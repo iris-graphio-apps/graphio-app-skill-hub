@@ -167,14 +167,14 @@ def location(head, **values):
             values["join"] = join
     fields = re.findall(r"\{(\w+)\}", template)
     if set(values) != set(fields):
-        raise ValueError("%s 형식의 칸은 %s 임: %s" % (head, ", ".join(fields), ", ".join(sorted(values))))
+        raise ValueError("%s 형식의 칸은 %s 이다: %s" % (head, ", ".join(fields), ", ".join(sorted(values))))
     for key in fields:
         value = values[key]
         if key == "line":
             if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-                raise ValueError("줄 번호는 1 이상의 정수여야 함: %r" % (value,))
+                raise ValueError("줄 번호는 1 이상의 정수여야 한다: %r" % (value,))
         elif not isinstance(value, str) or not value.strip():
-            raise ValueError("%s 형식의 %s 칸이 비었음" % (head, key))
+            raise ValueError("%s 형식의 %s 칸이 비었다" % (head, key))
     return template.format(**values)
 
 
@@ -238,18 +238,18 @@ def parse_location(text):
     """
     s = (text or "").strip()
     if len(split_locations(s)) > 1:
-        raise LocationError("위치를 여러 개 이은 값임. 나눈 뒤 풀어야 함: %s" % s)
+        raise LocationError("위치를 여러 개 이은 값이다. 나눈 뒤 풀어야 한다: %s" % s)
     for head, has_line, pat in _PARSE:
         m = pat.fullmatch(s)
         if m:
             values = {k: v for k, v in m.groupdict().items() if v is not None}
             blank = [k for k, v in values.items() if k != "line" and not v.strip()]
             if blank:       # 공백뿐인 이름은 요소를 가리키지 못한다. location() 도 받지 않는다
-                raise LocationError("위치의 이름이 공백뿐임: %s" % s)
+                raise LocationError("위치의 이름이 공백뿐이다: %s" % s)
             if has_line:
                 values["line"] = int(values["line"]) if "line" in values else None
             return head, values
-    raise LocationError("위치 머리말 목록 밖: %s" % s)
+    raise LocationError("위치 머리말 목록 밖이다: %s" % s)
 
 
 def element_key(text):
@@ -697,7 +697,7 @@ class DefinitionIndex:
             return self._by_name(path, key, items, rest)
         i = int(m.group(1))
         if i >= len(items):
-            raise PathError("첨자가 범위 밖: %s (%s %d건)" % (path, key, len(items)))
+            raise PathError("첨자가 범위 밖이다: %s (%s %d건)" % (path, key, len(items)))
         el, rest = items[i], rest[m.end():]
         sub = SUB_KEYS.get(key)
         if sub and rest.startswith("." + sub) and not re.match(r"\.%s\w" % sub, rest):
@@ -709,7 +709,7 @@ class DefinitionIndex:
             if m:
                 j = int(m.group(1))
                 if j >= len(rows):
-                    raise PathError("첨자가 범위 밖: %s (%s %d건)" % (path, sub, len(rows)))
+                    raise PathError("첨자가 범위 밖이다: %s (%s %d건)" % (path, sub, len(rows)))
                 return [rows[j]]
             return self._by_name(path, sub, rows, rest)
         if rest == "" or re.fullmatch(r"\.\w+", rest):
@@ -747,23 +747,23 @@ class DefinitionIndex:
         for key in TOP_KEYS:
             theirs, mine = doc.get(key) or [], self.converted(key)
             if len(theirs) != len(mine):
-                out.append("%s 건수가 다름(변환 %d건, 색인 %d건)" % (key, len(theirs), len(mine)))
+                out.append("%s 건수가 다르다(변환 %d건, 색인 %d건)" % (key, len(theirs), len(mine)))
                 continue
             sub = SUB_KEYS.get(key)
             for i, (obj, el) in enumerate(zip(theirs, mine)):
                 if not _same(key, obj, el):
-                    out.append("%s[%d] 이 가리키는 요소가 다름(정의 문서 %d줄)" % (key, i, el.line))
+                    out.append("%s[%d] 이 가리키는 요소가 다르다(정의 문서 %d줄)" % (key, i, el.line))
                     continue
                 if not sub:
                     continue
                 rows = obj.get(sub) or []
                 own = el.converted_children()
                 if len(rows) != len(own) or not all(_same(sub, a, b) for a, b in zip(rows, own)):
-                    out.append("%s[%d].%s 가 가리키는 행이 다름(정의 문서 %d줄)"
+                    out.append("%s[%d].%s 가 가리키는 행이 다르다(정의 문서 %d줄)"
                                % (key, i, sub, el.line))
                 # 설명을 읽는 규칙(자리·머리)이 바뀌면 DOC-05 '읽히지 않는 설명' 이 틀리므로 설명도 대조해 본다
                 if key in ("objectTypes", "metaTypes") and obj.get("description") != (el.desc or None):
-                    out.append("%s[%d] 의 설명이 다름(정의 문서 %d줄)" % (key, i, el.line))
+                    out.append("%s[%d] 의 설명이 다르다(정의 문서 %d줄)" % (key, i, el.line))
         return out
 
     # ── 이름으로 찾기 (같은 이름이 여럿이면 모두)

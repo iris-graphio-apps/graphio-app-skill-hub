@@ -55,7 +55,7 @@ EXIT_PASS, EXIT_FOUND, EXIT_INPUT, EXIT_SKILL, EXIT_ENV = 0, 1, 2, 3, 4  # 4는 
 # 멈춤 JSON code. 멈춤 목록 1장 표의 코드 이름이다
 STOP_CODE = {EXIT_FOUND: "CARRY_OVER_FINDINGS", EXIT_INPUT: "CARRY_OVER_INPUT", EXIT_SKILL: "SKILL_UNEXPECTED",
              EXIT_ENV: "OUTPUT_WRITE_FAILED"}
-INPUT_MESSAGE = "대조할 정의 문서·설계 리포트를 읽지 못함"     # 입력 쪽 멈춤의 사람용 한 줄. 어느 문서인지는 detail 에 둔다
+INPUT_MESSAGE = "대조할 정의 문서·설계 리포트를 읽지 못했다"     # 입력 쪽 멈춤의 사람용 한 줄. 어느 문서인지는 detail 에 둔다
 HINT = {EXIT_PASS: "다음 단계로 간다",
         EXIT_FOUND: "지적한 자리를 N+1차 정의 문서에서 고친 뒤 한 번만 다시 확인함. 다시 지적이 나오면 더 고치지 않고 "
                     "지적을 사람에게 보이고 멈춤",
@@ -478,10 +478,10 @@ def main(args):
 
 def message(found):
     if not found:
-        return "앞 글 유지 확인 통과(지적 없음)"
+        return "앞 글 유지 확인을 통과했다(지적 없음)"
     n = {kind: sum(1 for f in found if f["갈래"] == kind) for kind in KINDS}
     return ("앞 글 유지 확인에서 지적 %d건(기록 줄 없이 바뀐 블록 %d건, 옛 이름이 남은 자리 %d건, 지운 요소를 가리키는 행 "
-            "%d건)이 나와 다음 단계로 가지 않음" % (len(found), n["ⓐ"], n["ⓑ"], n["ⓒ"]))
+            "%d건)이 나와 다음 단계로 가지 않는다" % (len(found), n["ⓐ"], n["ⓑ"], n["ⓒ"]))
 
 
 def table(found):
@@ -504,7 +504,7 @@ def write_out(body=None, lines=()):
             print("\n".join(lines))
         sys.stdout.flush()
     except OSError as err:  # 읽는 쪽이 먼저 닫힌 파이프 → 종료 코드 4
-        print("앞 글 유지 확인 결과를 내지 못함: %s" % (err.strerror or err), file=sys.stderr)
+        print("앞 글 유지 확인 결과를 내지 못했다: %s" % (err.strerror or err), file=sys.stderr)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return False
     return True
@@ -542,4 +542,4 @@ if __name__ == "__main__":
     except InputStop as e:  # 입력 쪽 멈춤. 경로는 detail 에만
         sys.exit(fail_out(args, EXIT_INPUT, e.message, e.detail))
     except Exception as e:  # 처리하지 못한 예외
-        sys.exit(fail_out(args, EXIT_SKILL, "앞 글 유지 확인이 끝나지 못함", repr(e)))
+        sys.exit(fail_out(args, EXIT_SKILL, "앞 글 유지 확인이 끝나지 못했다", repr(e)))

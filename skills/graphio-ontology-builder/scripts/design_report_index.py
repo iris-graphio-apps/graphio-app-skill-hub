@@ -481,16 +481,21 @@ class Report:
         n = round_of_name(self.path)
         return n if n is not None else 1
 
+    def _copy_base(self):  # 회차 사본 이름의 차수 앞부분 <이름>-온톨로지-설계-리포트
+        return re.sub(r"(?:-\d+차)?(?:-r\d+)?$", "", nfc(os.path.splitext(os.path.basename(self.path))[0]))
+
     def round_copies(self):
         """같은 폴더의 이번 차수 회차 사본 <이름>-온톨로지-설계-리포트-N차-r<n>.md 목록."""
-        stem = nfc(os.path.splitext(os.path.basename(self.path))[0])
-        base = re.sub(r"(?:-\d+차)?(?:-r\d+)?$", "", stem)
-        pat = re.compile(r"^%s-%d차-r\d+\.md$" % (re.escape(base), self.round_no()))
+        pat = re.compile(r"^%s-%d차-r\d+\.md$" % (re.escape(self._copy_base()), self.round_no()))
         try:
             names = os.listdir(self.folder)
         except OSError:
             return []
         return sorted(os.path.join(self.folder, n) for n in names if pat.match(nfc(n)))
+
+    def round_copy_path(self, n):
+        """이번 차수 회차 사본 n 의 경로 <이름>-온톨로지-설계-리포트-N차-r<n>.md."""
+        return os.path.join(self.folder, "%s-%d차-r%d.md" % (self._copy_base(), self.round_no(), n))
 
     # ── 닫힌 값 자리
     def marks(self, mark):
@@ -538,7 +543,7 @@ class Report:
             where += ", %s절 %s 칸" % (allow[0], {"대표표시": "대표 표시 속성"}.get(allow[1], allow[1]))
         if res is not None:
             res.mismatches += [{"자리": "설계 리포트 %d줄" % n,
-                                "까닭": "「%s」는 %s에서만 씀" % (mark, where)} for n in bad]
+                                "까닭": "「%s」는 %s에서만 쓴다" % (mark, where)} for n in bad]
         return bad
 
     def note_lines(self, prefix):

@@ -10,7 +10,8 @@
     python3 input_delta.py check <설계 리포트> --before <설계-리포트-증분앞.md>
 
 종료 코드: 0 통과, 1 조건에 걸림(①부터 다시), 2 입력 쪽 멈춤, 3 처리하지 못한 예외.
-입력-사본/ 아래 출력 파일이나 설계 리포트, 표준 출력(--json)을 쓰지 못하면 4(멈춤 목록의 출력 쓰기 실패와 같은 뜻)다.
+입력-사본/ 아래 출력 파일이나 설계 리포트, 증분 앞 사본, 표준 출력(--json)을 쓰지 못하면 4(멈춤 목록의 출력 쓰기 실패와
+같은 뜻)다.
 
 하위 명령과 부합 조건(조건 번호 뒤 괄호가 그 조건의 뜻이다)
 
@@ -19,7 +20,9 @@
               입력-사본/필수-CQ-기준.json 에 남긴다. 증분 반영 때는 조건 1~14를 지난 뒤 관문 1 앞에 다시 돌린다
     compare   조건 1(바뀐 입력이 CQ 문서뿐)·2(CQ 문서 짝이 정해짐). 입력을 같음·내용 바뀜·새 파일·뺌·경로만 바뀜으로
               가른다. 지나면 CQ 사본과 새 CQ 문서의 차이를 덩어리마다 입력-사본/CQ-차이.md 에 쓰고, 번호 형식 낱말과
-              CQ 명세에 없는 옛 줄을 [표시] 줄로 미리 표시한다
+              CQ 명세에 없는 옛 줄을 [표시] 줄로 미리 표시한다. 설계 리포트를 출력 폴더의 설계-리포트-증분앞.md(pair·
+              check 의 --before)로 바이트 그대로 복사하고 detail 「증분 앞 사본」에 그 경로를 담는다(사람용 출력이면
+              표준 오류에 한 줄). 바뀐 입력이 없으면 증분 반영을 하지 않으므로 복사하지 않는다
     labels    조건 3(꼬리표가 덩어리마다 하나). 입력-사본/CQ-차이-꼬리표.md 를 센다. 처음 걸리면 한 번 다시 붙이게 한다
     pair      조건 6(CQ 번호 안정). 증분 앞 사본의 CQ 명세와 지금 설계 리포트의 CQ 명세를 대조해(명세 비교)
               입력-사본/CQ-짝.json 에 쓴다
@@ -53,6 +56,7 @@ import design_report_index as dri
 import analyze_findings as af  # 미응답 사유 닫힌 값은 검증 분석 스크립트 한 곳
 
 COPIES = "입력-사본"
+BEFORE_FILE = "설계-리포트-증분앞.md"  # compare 가 남기는 증분 앞 사본. pair·check 의 --before 로 준다
 DIFF_FILE, LABEL_FILE = "CQ-차이.md", "CQ-차이-꼬리표.md"
 PAIR_FILE, BASIS_FILE = "CQ-짝.json", "필수-CQ-기준.json"
 MATCH_FILE = "CQ-대응.json"       # compare 가 정한 CQ 문서 짝(옛 사본 → 새 경로). pair 가 읽는다
@@ -69,7 +73,8 @@ HINT = {EXIT_BLOCKED: "증분 반영을 하지 않음. 입력 목록을 고쳐 �
         EXIT_ENV: "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 수행함"}
 NEXT = {"snapshot": "설계 리포트에 쓴 입력 확인 값 묶음은 고치거나 지우지 않고 다음 단계로 감",
         "compare": "CQ-차이.md 의 덩어리마다 꼬리표를 붙여 CQ-차이-꼬리표.md 에 쓰고 labels 를 수행함",
-        "labels": "설계 리포트를 증분 앞 사본으로 복사하고 바뀐 CQ 문서대로 4절 CQ 명세 행을 다시 적은 뒤 pair 를 수행함",
+        "labels": "증분 앞 사본(compare 가 남긴 설계-리포트-증분앞.md)은 고치지 않고, 바뀐 CQ 문서대로 4절 CQ 명세 행을 "
+                  "다시 적은 뒤 pair 를 수행함",
         "pair": "바뀐 CQ의 나머지 행을 다시 적은 뒤 check 를 수행함",
         "check": "lost_basis 요소를 ⑥ 개별 확인 항목으로 한 건씩 올리고(기본값 「지움」) 설계 리포트를 고친 뒤 snapshot 을 다시 "
                  "돌리고 관문 1을 수행함"}
@@ -106,8 +111,8 @@ class Blocked:
         self.no, self.meaning, self.why, self.retry = no, meaning, why, retry
 
     def line(self):
-        tail = "꼬리표를 덩어리마다 한 번 다시 붙임" if self.retry else "①부터 다시 함"
-        return "부합 조건 %d(%s)에 걸림: %s. %s" % (self.no, self.meaning, self.why, tail)
+        tail = "꼬리표를 덩어리마다 한 번 다시 붙인다" if self.retry else "①부터 다시 한다"
+        return "부합 조건 %d(%s)에 걸렸다: %s. %s" % (self.no, self.meaning, self.why, tail)
 
 
 def fail(no, meaning, why, retry=False):
@@ -117,10 +122,11 @@ def fail(no, meaning, why, retry=False):
 class Outcome:
     """하위 명령 한 번의 결과. lines 는 표준 출력 줄이고 첫 줄이 결과 보고 첫 줄이다."""
 
-    def __init__(self, code, lines, data=None, message=None, hint=None):
+    def __init__(self, code, lines, data=None, message=None, hint=None, detail=None):
         self.code, self.lines, self.data = code, lines, data or {}
         self.message = message if message is not None else (lines[0] if lines else "")
         self.hint = hint
+        self.detail = detail or {}  # --json 이면 detail 칸에 더하고, 사람용 출력이면 칸마다 표준 오류에 한 줄로 낸다
 
 
 # ── 파일 ─────────────────────────────────────────────────────────────────────
@@ -135,7 +141,7 @@ def write_json(path, data):
             json.dump(data, f, ensure_ascii=False, indent=1)
             f.write("\n")
     except OSError as e:
-        raise OutputFail("입력 사본 폴더에 기록 파일을 쓰지 못함", detail="%s: %s" % (path, e))
+        raise OutputFail("입력 사본 폴더에 기록 파일을 쓰지 못했다", detail="%s: %s" % (path, e))
 
 
 def write_text(path, text):
@@ -143,7 +149,7 @@ def write_text(path, text):
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
     except OSError as e:
-        raise OutputFail("입력 사본 폴더에 차이 파일을 쓰지 못함", detail="%s: %s" % (path, e))
+        raise OutputFail("입력 사본 폴더에 차이 파일을 쓰지 못했다", detail="%s: %s" % (path, e))
 
 
 def read_json(path, what):
@@ -151,9 +157,9 @@ def read_json(path, what):
     try:
         return json.loads(di.read_text(path))
     except di.ReadError as e:  # 읽기 오류 문장에는 경로가 이미 있음(경로 한 번)
-        raise InputStop("%s 읽지 못함" % what, detail=str(e))
+        raise InputStop("%s 읽지 못했다" % what, detail=str(e))
     except ValueError as e:
-        raise InputStop("%s 읽지 못함" % what, detail="%s: %s" % (path, e))
+        raise InputStop("%s 읽지 못했다" % what, detail="%s: %s" % (path, e))
 
 
 def copies_of(rep):
@@ -172,7 +178,7 @@ def reset_attempts(copies):  # 꼬리표 시도 횟수 파일을 지움
     except FileNotFoundError:
         pass
     except OSError as e:
-        raise OutputFail("꼬리표 시도 기록을 지우지 못함", detail=str(e))
+        raise OutputFail("꼬리표 시도 기록을 지우지 못했다", detail=str(e))
 
 
 def bump_attempt(rep):
@@ -302,7 +308,7 @@ def read_report(path, what="설계 리포트를"):
     try:
         return dri.read_report(path, cls=DeltaReport)
     except dri.ReportError as e:
-        raise InputStop("%s 읽지 못함(%s)" % (what, e.problem), detail=str(e))
+        raise InputStop("%s 읽지 못했다(%s)" % (what, e.problem), detail=str(e))
 
 
 def old_inputs(rep):
@@ -313,7 +319,7 @@ def old_inputs(rep):
     for no, item in rep.inputs():
         h = written.get(os.path.realpath(item.path))
         if h is None:
-            raise InputStop("입력 확인 값 묶음에 입력 해시가 없음", detail="입력 No.%s %s" % (no, item.path))
+            raise InputStop("입력 확인 값 묶음에 입력 해시가 없다", detail="입력 No.%s %s" % (no, item.path))
         out[no] = (item.path, h)
     return out
 
@@ -322,32 +328,32 @@ def old_inputs(rep):
 
 def snapshot(rep):
     if not rep.has_info_table():
-        raise InputStop("설계 리포트에 문서 정보 표가 없음", detail=rep.path)
+        raise InputStop("설계 리포트에 문서 정보 표가 없다", detail=rep.path)
     copies = os.path.join(rep.folder, COPIES)
     try:
         os.makedirs(copies, exist_ok=True)
     except OSError as e:
-        raise OutputFail("입력 사본 폴더를 만들지 못함", detail=str(e))
+        raise OutputFail("입력 사본 폴더를 만들지 못했다", detail=str(e))
     reset_attempts(copies)  # 꼬리표 시도 횟수 파일을 지움(재스냅숏)
     values = []
     for no, item in rep.inputs():  # 3절: 입력 No.·역할·경로
         if not os.path.exists(item.path):
-            raise InputStop("입력 파일 없음", detail="입력 No.%s %s" % (no, item.path))
+            raise InputStop("입력 파일이 없다", detail="입력 No.%s %s" % (no, item.path))
         h = sha12(item.path)
         values.append((os.path.abspath(item.path), h))
         if item.role == CQ_ROLE:
             try:
                 shutil.copyfile(item.path, os.path.join(copies, "%s-%s" % (h, os.path.basename(item.path))))
             except OSError as e:
-                raise OutputFail("CQ 문서 사본을 쓰지 못함", detail=str(e))
+                raise OutputFail("CQ 문서 사본을 쓰지 못했다", detail=str(e))
     write_json(os.path.join(copies, BASIS_FILE), {"기준": rep.required_cq_rule()})
     text = rep.with_input_values(values)  # open 이 파일을 비우므로 글자를 먼저 만든다
     try:
         with open(rep.path, "w", encoding="utf-8") as f:
             f.write(text)
     except OSError as e:
-        raise OutputFail("설계 리포트에 입력 확인 값을 쓰지 못함", detail=str(e))
-    message = "입력 %d건을 기록함" % len(values)
+        raise OutputFail("설계 리포트에 입력 확인 값을 쓰지 못했다", detail=str(e))
+    message = "입력 %d건을 기록했다" % len(values)
     return Outcome(EXIT_PASS, [message], {"inputs": ["%s (%s)" % v for v in values]}, message=message)
 
 
@@ -364,7 +370,7 @@ class Mapping:
     def load(cls, path, rep):
         data = read_json(path, "바꿀 입력 대응표를")
         if not isinstance(data, dict):
-            raise InputStop("바꿀 입력 대응표를 읽지 못함", detail="%s: JSON 객체가 아님" % path)
+            raise InputStop("바꿀 입력 대응표를 읽지 못했다", detail="%s: JSON 객체가 아니다" % path)
         return cls(data, rep)
 
     def path_of(self, no):
@@ -405,14 +411,14 @@ def classify(old, new):  # old: {입력 No.: (경로, 해시)}, new: 대응표�
             out[no] = "뺌"
             continue
         if not os.path.exists(new[no]):
-            raise InputStop("바꾼 입력 파일이 없음", detail="입력 No.%s %s" % (no, new[no]))
+            raise InputStop("바꾼 입력 파일이 없다", detail="입력 No.%s %s" % (no, new[no]))
         h2 = sha12(new[no])
         same_path = os.path.realpath(new[no]) == os.path.realpath(path)
         out[no] = "같음" if (h2 == h and same_path) else ("경로만 바뀜" if h2 == h else "내용 바뀜")
     for no in new:
         if no not in old:
             if not os.path.exists(new[no]):
-                raise InputStop("새 입력 파일이 없음", detail="입력 No.%s %s" % (no, new[no]))
+                raise InputStop("새 입력 파일이 없다", detail="입력 No.%s %s" % (no, new[no]))
             out[no] = "새 파일"
     return out
 
@@ -427,7 +433,7 @@ def cond1(kinds, roles):
     bad = [no for no, k in sorted(kinds.items(), key=lambda x: str(x[0]))
            if k not in ("같음", "경로만 바뀜") and roles.get(no) != CQ_ROLE]
     if bad:
-        return fail(1, "바뀐 입력이 CQ 문서뿐", "CQ 문서가 아닌 입력이 바뀜: 입력 No. %s" % ", ".join(map(str, bad)))
+        return fail(1, "바뀐 입력이 CQ 문서뿐", "CQ 문서가 아닌 입력이 바뀌었다: 입력 No. %s" % ", ".join(map(str, bad)))
     return None
 
 
@@ -436,13 +442,13 @@ def cond2(kinds, roles, old, mapping, rep):
         if roles.get(no) != CQ_ROLE or k == "같음":
             continue
         if k == "새 파일" and not mapping.designated_cq(no):
-            return fail(2, "CQ 문서 짝이 정해짐", "새 파일 입력 No.%s를 CQ 문서로 지정하지 않음" % no)
+            return fail(2, "CQ 문서 짝이 정해짐", "새 파일 입력 No.%s를 CQ 문서로 지정하지 않았다" % no)
         if k == "뺌" and not mapping.names_old(no):
-            return fail(2, "CQ 문서 짝이 정해짐", "뺀 CQ 문서의 옛 경로를 밝히지 않음: 입력 No.%s" % no)
+            return fail(2, "CQ 문서 짝이 정해짐", "뺀 CQ 문서의 옛 경로를 밝히지 않았다: 입력 No.%s" % no)
         if k == "내용 바뀜":
             copy = copy_path(rep, old[no])
             if not os.path.exists(copy):
-                raise InputStop("①의 CQ 사본이 없음", detail=copy)  # 종료 코드 2
+                raise InputStop("①의 CQ 사본이 없다", detail=copy)  # 종료 코드 2
             di.read_text(copy)  # UTF-8 이 아니면 ReadError, 종료 코드 2
     return None
 
@@ -533,7 +539,7 @@ def write_diff(rep, kinds, roles, old, new):
     try:
         os.makedirs(copies, exist_ok=True)
     except OSError as e:
-        raise OutputFail("입력 사본 폴더를 만들지 못함", detail=str(e))
+        raise OutputFail("입력 사본 폴더를 만들지 못했다", detail=str(e))
     write_text(os.path.join(copies, DIFF_FILE), "\n".join(text))
     write_json(os.path.join(copies, MATCH_FILE), {"짝": pairs})
     reset_attempts(copies)
@@ -545,7 +551,7 @@ def compare(rep, args):
     old = old_inputs(rep)
     kinds = classify(old, mapping.apply(old))
     if all(k == "같음" for k in kinds.values()):
-        return Outcome(EXIT_PASS, ["바뀐 입력 없음"], {"kinds": {}}, hint="⑥ 답을 다시 받음")
+        return Outcome(EXIT_PASS, ["바뀐 입력이 없다"], {"kinds": {}}, hint="⑥ 답을 다시 받음")
     roles = merged_roles(rep, mapping)
     blocked = cond1(kinds, roles) or cond2(kinds, roles, old, mapping, rep)
     if blocked:
@@ -554,8 +560,14 @@ def compare(rep, args):
     n = write_diff(rep, kinds, roles, old, new)
     changed = ["입력 No.%s(%s)" % (no, k) for no, k in sorted(kinds.items(), key=lambda x: str(x[0])) if k != "같음"]
     moved = [os.path.abspath(new[no]) for no, k in sorted(kinds.items(), key=lambda x: str(x[0])) if k == "경로만 바뀜"]
-    first = "부합 조건 1·2를 지남: %s. 차이 덩어리 %d건" % (", ".join(changed), n)
-    return Outcome(EXIT_PASS, [first] + moved, {"kinds": {str(k): v for k, v in kinds.items()}, "paths": moved})
+    first = "부합 조건 1·2를 지났다: %s. 차이 덩어리는 %d건이다" % (", ".join(changed), n)
+    before = os.path.join(rep.folder, BEFORE_FILE)
+    try:
+        shutil.copyfile(rep.path, before)
+    except OSError as e:
+        raise OutputFail("증분 앞 사본을 쓰지 못했다", detail=str(e))
+    return Outcome(EXIT_PASS, [first] + moved, {"kinds": {str(k): v for k, v in kinds.items()}, "paths": moved},
+                   detail={"증분 앞 사본": before})
 
 
 # ── labels: 조건 3 ───────────────────────────────────────────────────────────
@@ -602,7 +614,7 @@ def labels(rep):
     lost = [mark for mark in hunks.marks if mark not in text]
     if missing or dup or lost:
         return fail(3, "꼬리표가 덩어리마다 하나", detail(missing, dup, lost), retry=bump_attempt(rep) == 1)
-    return Outcome(EXIT_PASS, ["부합 조건 3을 지남: 덩어리 %d건에 꼬리표가 하나씩 있음" % len(hunks.numbers)])
+    return Outcome(EXIT_PASS, ["부합 조건 3을 지났다: 덩어리 %d건에 꼬리표가 하나씩 있다" % len(hunks.numbers)])
 
 
 # ── pair: 조건 6 ─────────────────────────────────────────────────────────────
@@ -654,7 +666,7 @@ def pair_cqs(old_rows, new_rows, rep_folder):  # 행: (출처, 번호, 질문 �
     removed = [r for r in old_rows if id(r) not in used]
     clash = {(r.src, r.no) for r in added} & {(r.src, r.no) for r in old_rows}
     if clash:
-        return fail(6, "CQ 번호 안정", "더한 번호가 기존 번호와 겹침: %s" % ", ".join("%s" % no for _, no in sorted(clash, key=str)))
+        return fail(6, "CQ 번호 안정", "더한 번호가 기존 번호와 겹친다: %s" % ", ".join("%s" % no for _, no in sorted(clash, key=str)))
     changed = [{"cq": n.key(), "갈래": "문장 바뀜" if o.text != n.text else "값 칸 바뀜" if o.value != n.value
                 else "등급 바뀜"} for o, n in pairs if is_changed(o, n)]
     write_json(os.path.join(rep_folder, COPIES, PAIR_FILE),  # check 가 읽음
@@ -669,7 +681,7 @@ def pair(rep, before):
         return result
     pairs, added, removed = result
     changed = sum(1 for o, n in pairs if is_changed(o, n))
-    return Outcome(EXIT_PASS, ["부합 조건 6을 지남: 짝 %d건(바뀜 %d건), 더함 %d건, 뺌 %d건"
+    return Outcome(EXIT_PASS, ["부합 조건 6을 지났다: 짝 %d건(바뀜 %d건), 더함 %d건, 뺌 %d건"
                                % (len(pairs), changed, len(added), len(removed))])
 
 
@@ -711,7 +723,7 @@ def cond5(rep, before, cqs):
     words = cqs.grade_words()  # 새 CQ 문서가 매긴 등급 말
     lost = [g for g in rule or () if g not in words]
     if lost:
-        return "새 CQ 문서에 기준 등급(%s) 없음" % ", ".join(lost)
+        return "새 CQ 문서에 기준 등급(%s)이 없다" % ", ".join(lost)
     return None
 
 
@@ -742,25 +754,25 @@ def cond9(rep, before, cqs):
     rels = set(before.rel_keys("7"))  # (관계, 출발, 도착)
     for cq, path in rep.paths(cqs.changed()):  # 5.1 경로: 사용 속성과 홉 (관계, 출발, 도착)
         if path is None:
-            return "%s의 5.1절 행이 없음" % cq
+            return "%s의 5.1절 행이 없다" % cq
         if [p for p in path.props if p not in props]:
             return "%s 경로에 기존에 없는 속성" % cq
         if [h for h in path.hops if h not in rels]:
-            return "%s 경로의 홉이 7절 관계와 다름" % cq
+            return "%s 경로의 홉이 7절 관계와 다르다" % cq
         written = dri.first_int(dri.pick(rep.cq_row(cq), "홉 수"))
         if written is not None and path.hop_counts and written != max(path.hop_counts):
-            return "%s 홉 수 칸이 응답 경로의 홉 수와 다름" % cq
+            return "%s 홉 수 칸이 응답 경로의 홉 수와 다르다" % cq
     for sec in ("6.1", "6.3", "7", "9.1", "9.2"):
         if rep.section_text(sec) != before.section_text(sec):
-            return "%s절이 증분 앞 사본과 다름" % sec
+            return "%s절이 증분 앞 사본과 다르다" % sec
     if [k for k, r in rep.keyed_rows("5.1") if k not in cqs.changed() and r != before.keyed_row("5.1", k)]:
-        return "바뀌지 않은 CQ의 5.1 행이 바뀜"
+        return "바뀌지 않은 CQ의 5.1 행이 바뀌었다"
     return None
 
 
 def cond10(rep, before, cqs):
     bad = [c for c in cqs.changed() if rep.is_required(c) and rep.path_of(c) == NO_PATH]
-    return ("필수 CQ %s가 경로 없음" % ", ".join(bad)) if bad else None
+    return ("필수 CQ %s가 '경로 없음'이다" % ", ".join(bad)) if bad else None
 
 
 def cond11(rep, before, cqs):
@@ -769,7 +781,7 @@ def cond11(rep, before, cqs):
             continue
         reason = rep.unanswered_reason(c)  # 5.1 행 사유
         if reason not in ("규격 제약",):
-            return "%s 경로 없음 사유(%s)가 '규격 제약'이 아님" % (c, reason)
+            return "%s 경로 없음 사유(%s)가 '규격 제약'이 아니다" % (c, reason)
     return None
 
 
@@ -802,7 +814,7 @@ def check(rep, before, cqs):
             return fail(no, meaning, why)
     lost = cond14(rep)
     return Outcome(EXIT_PASS, [json.dumps({"passed": True, "lost_basis": lost}, ensure_ascii=False)],
-                   {"lost_basis": lost}, message="부합 조건 5·8·9·10·11을 지남. 근거 CQ를 잃은 요소 %d건" % len(lost))
+                   {"lost_basis": lost}, message="부합 조건 5·8·9·10·11을 지났다. 근거 CQ를 잃은 요소는 %d건이다" % len(lost))
 
 
 # ── 실행 ─────────────────────────────────────────────────────────────────────
@@ -849,14 +861,18 @@ def emit(args, out):
     else:
         code, lines, data, message = out.code, out.lines, out.data, out.message
         hint = out.hint or NEXT[args.cmd]
+    extra = out.detail if isinstance(out, Outcome) else {}
     if args.json:
         body = {"code": STOP_CODE.get(code), "passed": code == EXIT_PASS, "message_ko": message, "model_hint": hint,
-                "detail": {"종료 코드": code, "하위 명령": args.cmd}}
+                "detail": {"종료 코드": code, "하위 명령": args.cmd, **extra}}
         body.update(data)
         if not write_stdout_json(body):
             return EXIT_ENV
     else:
         print("\n".join(lines))
+        sys.stdout.flush()
+        for name, value in extra.items():  # 표준 출력 첫 줄은 결과 보고 첫 줄이라 덧붙이는 줄은 표준 오류로 낸다
+            print("%s: %s" % (name, value), file=sys.stderr)
     return code
 
 
@@ -868,7 +884,7 @@ def write_stdout_json(body):
         print()
         sys.stdout.flush()
     except OSError as err:  # 읽는 쪽이 먼저 닫힌 파이프 → 종료 코드 4
-        print("증분 반영 결과를 내지 못함: %s" % (err.strerror or err), file=sys.stderr)
+        print("증분 반영 결과를 내지 못했다: %s" % (err.strerror or err), file=sys.stderr)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return False
     return True
@@ -893,11 +909,11 @@ if __name__ == "__main__":
         if isinstance(e, InputStop):
             msg = e.message
         elif isinstance(e, di.ReadError):
-            msg = "입력 사본이나 기록 파일을 읽지 못함(%s)" % e.problem
+            msg = "입력 사본이나 기록 파일을 읽지 못했다(%s)" % e.problem
         else:
-            msg = "입력 사본이나 기록 파일을 읽지 못함"
+            msg = "입력 사본이나 기록 파일을 읽지 못했다"
         sys.exit(fail_out(args, EXIT_INPUT, msg, getattr(e, "detail", "") or str(e)))
     except OutputFail as e:  # 출력 파일 쓰기 실패
         sys.exit(fail_out(args, EXIT_ENV, e.message, e.detail))
     except Exception as e:  # 처리하지 못한 예외
-        sys.exit(fail_out(args, EXIT_SKILL, "증분 반영 셈이 끝나지 못함", repr(e)))
+        sys.exit(fail_out(args, EXIT_SKILL, "증분 반영 셈이 끝나지 못했다", repr(e)))

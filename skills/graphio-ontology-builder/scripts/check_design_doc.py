@@ -39,7 +39,7 @@ message_ko·model_hint 가 더 붙는다.
 
 검사를 마친 --json({"읽힘": true, "통계", "걸린 것"})에도 멈춤 목록의 세 칸이 더 붙는다. Error 가 있으면 code 는
 DOC_ERRORS, message_ko 는 '정의 문서 검사에서 Error n건', model_hint 는 '⑧ 걸음 3에서 Error를 고친 뒤 다시 검사'다.
-Error 가 없으면 code·model_hint 는 null 이고 message_ko 는 '정의 문서 검사에서 Error 없음'이다.
+Error 가 없으면 code·model_hint 는 null 이고 message_ko 는 '정의 문서 검사에서 Error가 없다'이다.
 검사기가 예상하지 못한 오류로 멈추면 --json 은 {"읽힘": false} 에 code(SKILL_UNEXPECTED)·message_ko·model_hint 를
 붙여 낸다. 인자를 해석하기 전에 난 오류면 JSON 을 내지 않는다.
 
@@ -275,8 +275,8 @@ def check(lines, blocks, idx, mark):
         for ln, s in b["after"]:
             if STRANDED.match(s):
                 add("DOC-01", "오류", "%d줄" % ln,
-                    "설명 줄에서 분리된 줄: %s. 변환 시 누락됨" % s[:50],
-                    "앞 `- 설명:` 줄 끝에 이어 붙임", ln, clip(s), ln)
+                    "설명 줄에서 분리된 줄: %s. 변환 시 누락된다" % s[:50],
+                    "앞 `- 설명:` 줄 끝에 이어 붙인다", ln, clip(s), ln)
 
     # DOC-02 템플릿의 조사 괄호가 그대로 남았다
     for i, line in enumerate(lines):
@@ -284,7 +284,7 @@ def check(lines, blocks, idx, mark):
         if m:
             add("DOC-02", "오류", "%d줄" % (i + 1),
                 "조사 괄호 잔존: %s" % m.group(0),
-                "앞말 받침 유무에 맞는 조사 하나만 남김(받침 있음: 이/은/을/과, 없음: 가/는/를/와)",
+                "앞말 받침 유무에 맞는 조사 하나만 남긴다(받침 있음: 이/은/을/과, 없음: 가/는/를/와)",
                 i + 1, around(line, m.start(), m.end()), i + 1)
 
     # DOC-03 표 칸 안에 세로줄이 들어가 칸 수가 머리글과 어긋났다
@@ -296,8 +296,8 @@ def check(lines, blocks, idx, mark):
             for ln, row in table[1:]:
                 if len(di.split_row(row)) != ncol:
                     add("DOC-03", "오류", "%d줄" % ln,
-                        "표의 칸 수가 머리글과 다름. 설명 안의 세로줄이 칸을 분할함",
-                        "설명 안 세로줄을 쉼표나 가운뎃점으로 변경", ln, clip(row), ln)
+                        "표의 칸 수가 머리글과 다르다. 설명 안의 세로줄이 칸을 분할한다",
+                        "설명 안 세로줄을 쉼표나 가운뎃점으로 변경한다", ln, clip(row), ln)
 
     # DOC-04 대표 표시 속성이 정확히 1개가 아니다
     #      통계로만 세면 아무도 보지 않는다. 0개면 무엇으로 보여 줄지 정해지지 않고,
@@ -315,9 +315,9 @@ def check(lines, blocks, idx, mark):
         else:
             at, excerpt = c.header_line, lines[c.header_line - 1].strip()
         add("DOC-04", "오류", "%d줄(%s)" % (b["line"], b["name"]),
-            "대표 표시 속성 %d건. 개념마다 1건이어야 하며 0건이면 표시값 미정, 2건 이상이면 반입 불가"
+            "대표 표시 속성이 %d건이다. 개념마다 1건이어야 하며 0건이면 표시값이 정해지지 않고, 2건 이상이면 반입할 수 없다"
             % len(marked),
-            "서식 가이드의 대표 표시 속성 규칙에 따라 1건만 지정", b["line"], clip(excerpt), at,
+            "서식 가이드의 대표 표시 속성 규칙에 따라 1건만 지정한다", b["line"], clip(excerpt), at,
             case="2건 이상" if marked else "0건", tag="대표 표시 속성")
 
     # DOC-05 설명이 아예 없는 개념, 또는 설명 줄은 있으나 변환 스크립트가 설명을 읽지 않는 개념
@@ -331,7 +331,7 @@ def check(lines, blocks, idx, mark):
     for b in blocks:
         if not b["desc"]:
             add("DOC-05", "경고", "%d줄(%s)" % (b["line"], b["name"]),
-                "설명 없음. 설명은 임베딩되어 검색에 사용됨", "가이드 형식에 따라 설명 작성",
+                "설명이 없다. 설명은 임베딩되어 검색에 사용된다", "가이드 형식에 따라 설명을 작성한다",
                 b["line"], clip(lines[b["line"] - 1]), b["line"])
             continue
         c = idx.element_at(b["line"])
@@ -340,8 +340,8 @@ def check(lines, blocks, idx, mark):
                 continue
             ln = b["desc_line"]
             add("DOC-05", "경고", "%d줄(%s)" % (ln, b["name"]),
-                "설명 줄이 첫 표나 소제목 뒤에 있거나 '- desc:' 형식이라 변환 시 누락됨. 설명은 임베딩되어 검색에 사용됨",
-                "설명 줄을 '- 설명:' 형식으로 개념 제목 바로 아래에 둠", ln, clip(lines[ln - 1]), ln,
+                "설명 줄이 첫 표나 소제목 뒤에 있거나 '- desc:' 형식이라 변환 시 누락된다. 설명은 임베딩되어 검색에 사용된다",
+                "설명 줄을 '- 설명:' 형식으로 개념 제목 바로 아래에 둔다", ln, clip(lines[ln - 1]), ln,
                 case="읽히지 않는 설명")
 
     # DOC-06·07 경고문이 한쪽에만 있거나 가리키는 개념을 알 수 없다
@@ -372,15 +372,15 @@ def check(lines, blocks, idx, mark):
                 if b["name"] in points_to.get(t["line"], set()):
                     continue
                 add("DOC-06", "경고", "개념 '%s'" % tgt,
-                    "경고문 단방향: %s → %s 경고는 있으나 %s → %s 경고 없음. 반대 방향 질의에서 오답 발생"
+                    "경고문 단방향: %s → %s 경고는 있으나 %s → %s 경고는 없다. 반대 방향 질의에서 오답이 발생한다"
                     % (b["name"], tgt, tgt, b["name"]),
-                    "%s 설명에 경고 추가 또는 미추가 근거를 설계 리포트에 기재" % tgt, t["line"],
+                    "%s 설명에 경고를 추가하거나, 추가하지 않는 근거를 설계 리포트에 기재한다" % tgt, t["line"],
                     sentence(d, max(d.rfind(mark, 0, found[tgt]), base), found[tgt]),
                     b["desc_line"])
         if not found:
             add("DOC-07", "경고", "개념 '%s'" % b["name"],
-                "경고 기호는 있으나 가리키는 개념 식별 불가. 가이드 경고문 형식과 다르게 작성된 경우일 수 있음",
-                "경고문에 상대 개념 이름 포함 여부 확인", b["line"], sentence(d, base, base),
+                "경고 기호는 있으나 가리키는 개념을 식별할 수 없다. 가이드 경고문 형식과 다르게 작성된 경우일 수 있다",
+                "경고문에 상대 개념 이름이 포함되어 있는지 확인한다", b["line"], sentence(d, base, base),
                 b["desc_line"])
 
     # DOC-18 이 스킬 범위 밖 표기가 두 절(Object Type·Link Type) 안에 남은 줄. 셀 수 있는 패턴 둘만 잡고 지우지 않는다.
@@ -406,9 +406,9 @@ def check(lines, blocks, idx, mark):
             case, excerpt = "원천 괄호", clip(around(line, m.start(), m.end()))
         else:
             continue
-        add("DOC-18", "경고", "%d줄" % ln, "이 스킬 범위 밖 표기가 남아 있음(%s). 지우지 않고 알림" % case,
-            "범위 밖 표기를 지움. 이 스킬이 만든 정의 문서는 관문 3 검사기가 되돌려 스킬이 다시 쓰므로 이 지적은 "
-            "사람이 준 정의 문서(검증만 모드)에서만 남음", ln, excerpt, ln, case=case)
+        add("DOC-18", "경고", "%d줄" % ln, "이 스킬 범위 밖 표기가 남아 있다(%s). 지우지 않고 알린다" % case,
+            "범위 밖 표기를 지운다. 이 스킬이 만든 정의 문서는 관문 3 검사기가 되돌려 스킬이 다시 쓰므로 이 지적은 "
+            "사람이 준 정의 문서(검증만 모드)에서만 남는다", ln, excerpt, ln, case=case)
 
     # DOC-11 변환되지 않는 표 — 변환 스크립트는 블록마다 첫 표만 읽고(Link Type 은 첫 절의 첫 표만)
     #      첫 표 앞에서 제목 줄(#)을 만나면 그 블록의 표를 하나도 읽지 않는다.
@@ -417,10 +417,10 @@ def check(lines, blocks, idx, mark):
     for ln, case, _ in unread:
         heading = case == "소제목 뒤 표"
         add("DOC-11", "오류", "%d줄" % ln,
-            "블록 제목과 첫 표 사이의 소제목. 변환 스크립트가 여기서 표 읽기를 멈춰 블록의 표 전체가 누락됨"
-            if heading else "블록 안 둘째 표. 변환 스크립트가 첫 표만 읽어 표 전체가 누락됨",
-            "블록 제목과 첫 표 사이의 소제목 줄을 지움" if heading
-            else "표 내용을 블록의 첫 표나 설명 줄로 옮기고 둘째 표를 지움",
+            "블록 제목과 첫 표 사이의 소제목이다. 변환 스크립트가 여기서 표 읽기를 멈춰 블록의 표 전체가 누락된다"
+            if heading else "블록 안 둘째 표다. 변환 스크립트가 첫 표만 읽어 표 전체가 누락된다",
+            "블록 제목과 첫 표 사이의 소제목 줄을 지운다" if heading
+            else "표 내용을 블록의 첫 표나 설명 줄로 옮기고 둘째 표를 지운다",
             ln, clip(lines[ln - 1]), ln, case="소제목 뒤 표" if heading else "둘째 표")
 
     findings.sort(key=lambda f: (f["규칙"], f["줄"], f["발췌"], f["무엇"]))
@@ -445,7 +445,7 @@ def write_json(body):
         print()
         sys.stdout.flush()
     except OSError as err:      # 읽는 쪽이 먼저 닫힌 파이프 → 종료 코드 4
-        print("정의 문서 검사 결과를 내지 못함: %s" % (err.strerror or err), file=sys.stderr)
+        print("정의 문서 검사 결과를 내지 못했다: %s" % (err.strerror or err), file=sys.stderr)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return False
     return True
@@ -456,7 +456,7 @@ def unreadable(args, doc, path, problem, detail=""):
     기존 다섯 칸(읽힘·까닭·문서·경로·문제)은 수집 스크립트가 읽으므로 그대로 두고, 멈춤 목록의 세 칸
     (code·message_ko·model_hint)을 더한다. model_hint 는 읽지 못한 문서 이름을 넣어 그 문서를 고치라고 안내한다."""
     if args.json:
-        why = "%s를 읽지 못함: %s (%s)" % (doc, path, problem)
+        why = "%s를 읽지 못했다: %s (%s)" % (doc, path, problem)
         if not write_json({"읽힘": False, "까닭": why, "문서": doc, "경로": path, "문제": problem,
                            "code": "DOC_INPUT", "message_ko": why,
                            "model_hint": "%s 경로나 인코딩을 고친 뒤 다시 수행" % doc}):
@@ -490,7 +490,7 @@ def main():
 
     if not blocks:
         if args.json:  # 기존 다섯 칸은 그대로 두고 읽기 실패 JSON 과 같은 멈춤 목록의 세 칸을 더한다
-            why = "Object Type 절에서 개념을 찾지 못함"
+            why = "Object Type 절에서 개념을 찾지 못했다"
             if not write_json({"읽힘": False, "까닭": why, "문서": "정의 문서", "경로": args.path, "문제": "개념 없음",
                                "code": "DOC_INPUT", "message_ko": why,
                                "model_hint": "정의 문서에 개념 블록이 있는지 확인한 뒤 다시 수행"}):
@@ -522,7 +522,7 @@ def main():
         why = (["정의 문서 검사에서 Error %d건" % len(errors)] if errors else []) + ([made] if made else [])
         if not write_json({"읽힘": True, "통계": st, "걸린 것": findings,
                            "code": "DOC_ERRORS" if failed else None,
-                           "message_ko": ". ".join(why) if why else "정의 문서 검사에서 Error 없음",
+                           "message_ko": ". ".join(why) if why else "정의 문서 검사에서 Error가 없다",
                            "model_hint": "⑧ 걸음 3에서 Error를 고친 뒤 다시 검사" if failed else None}):
             return EXIT_ENV
         return 1 if failed else 0
@@ -556,7 +556,7 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as e:      # 처리하지 못한 예외가 종료 코드 1(Error 있음)로 읽히지 않게 3 으로 끝낸다
-        why = "검사하지 않음: 정의 문서 검사기가 예상하지 못한 오류로 멈춤(%s: %s)" % (type(e).__name__, e)
+        why = "검사하지 않았다: 정의 문서 검사기가 예상하지 못한 오류로 멈췄다(%s: %s)" % (type(e).__name__, e)
         print(why, file=sys.stderr)
         if JSON_OUT:    # 인자 해석이 끝난 뒤의 오류만. 옵션 오류는 argparse 가 2로 끝내고, 인자 해석 전의 예외는 JSON 없이 3
             write_json({"읽힘": False, "code": "SKILL_UNEXPECTED", "message_ko": why,

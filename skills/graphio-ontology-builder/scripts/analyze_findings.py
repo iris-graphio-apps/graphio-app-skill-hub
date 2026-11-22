@@ -133,7 +133,7 @@ class RegenerateError(InputError):
     code = "OLD_OUTPUT_REGENERATE"      # stop-catalog.md 1장 표의 재생성 멈춤 코드
 
     def __init__(self, message, fix=None):
-        super().__init__(message, fix or "0.4.0 이하 산출물이라 새 폴더에서 생성부터 다시 함")
+        super().__init__(message, fix or "0.4.0 이하 산출물이라 새 폴더에서 생성부터 다시 한다")
 
 
 # ── 검증 리포트 읽기 ─────────────────────────────────────────────────────────
@@ -223,13 +223,13 @@ def only_table(lines, span, where):
     starts = [i for i in range(span[0], span[1]) if lines[i].strip().startswith("|")
               and (i == span[0] or not lines[i - 1].strip().startswith("|"))]
     if len(starts) > 1:
-        raise InputError("%s에 표가 %d개임(빈 줄로 갈린 표 조각 포함). 판정 표는 하나만 두고 행을 한 표에 이어 적음"
+        raise InputError("%s에 표가 %d개다(빈 줄로 갈린 표 조각 포함). 판정 표는 하나만 두고 행을 한 표에 이어 적는다"
                          % (where, len(starts)), where)
     if starts:
         i = starts[0] + 1
         if i >= span[1] or not all(re.fullmatch(r":?-+:?", c) for c in split_row(lines[i])) \
                 or not lines[i].strip().startswith("|"):
-            raise InputError("%s 표 머리글 아래 구분 줄이 없음(검증 리포트 %d줄)" % (where, starts[0] + 1), where)
+            raise InputError("%s 표 머리글 아래 구분 줄이 없다(검증 리포트 %d줄)" % (where, starts[0] + 1), where)
     return tables(lines, span)
 
 
@@ -237,7 +237,7 @@ def row_number(row, ni, where):
     """5·6절 행의 No.. 양의 정수가 아니면 멈춘다. 검증 분석 결과 참고 자료가 이 번호로 행을 가리킨다."""
     text = cell(row, ni)
     if not re.fullmatch(r"[1-9]\d*", text):
-        raise InputError("%s No. 칸이 양의 정수가 아님: '%s'" % (where, text), where)
+        raise InputError("%s No. 칸이 양의 정수가 아니다: '%s'" % (where, text), where)
     return int(text)
 
 
@@ -259,7 +259,7 @@ def need(head, where, *names):
     idx = [column(head, n) for n in names]
     missing = [n for n, i in zip(names, idx) if i is None]
     if missing:
-        raise InputError("%s 표에 %s 열이 없음" % (where, ", ".join("'%s'" % m for m in missing)), where)
+        raise InputError("%s 표에 %s 열이 없다" % (where, ", ".join("'%s'" % m for m in missing)), where)
     return idx
 
 
@@ -283,14 +283,14 @@ def check_part(idx, head, values, where, part):
     if head in FINDERS:
         lines = sorted({e.line for e in FINDERS[head](idx, values)})
         if not lines:
-            raise InputError("%s 위치의 요소를 정의 문서에서 찾지 못함: %s" % (where, part), fix)
+            raise InputError("%s 위치의 요소를 정의 문서에서 찾지 못했다: %s" % (where, part), fix)
         if values["line"] is None:
             if len(lines) > 1:
-                raise InputError("%s 위치의 요소가 정의 문서 %s줄에 여럿이라 줄 번호를 적어야 함: %s"
+                raise InputError("%s 위치의 요소가 정의 문서 %s줄에 여럿이라 줄 번호를 적어야 한다: %s"
                                  % (where, "·".join(map(str, lines)), part), fix)
             values = dict(values, line=lines[0])
         elif values["line"] not in lines:
-            raise InputError("%s 위치의 줄 번호가 정의 문서와 다름: %s(정의 문서 %s줄)"
+            raise InputError("%s 위치의 줄 번호가 정의 문서와 다르다: %s(정의 문서 %s줄)"
                              % (where, part, "·".join(map(str, lines))), fix)
         return di.location(head, **values)
     # '(없음)' 형식은 상위 요소가 있는지와 그 요소가 없는지를 본다
@@ -298,12 +298,12 @@ def check_part(idx, head, values, where, part):
         present = idx.find_concepts(values["name"])
     elif head == "개념 › 속성(없음)":
         if not idx.find_concepts(values["concept"]):
-            raise InputError("%s 위치의 개념을 정의 문서에서 찾지 못함: %s" % (where, part), fix)
+            raise InputError("%s 위치의 개념을 정의 문서에서 찾지 못했다: %s" % (where, part), fix)
         present = idx.find_properties(values["concept"], values["name"])
     elif head == "관계(없음)":
         for name in (values["source"], values["target"]):
             if not idx.find_concepts(name):
-                raise InputError("%s 위치의 개념을 정의 문서에서 찾지 못함: %s" % (where, part), fix)
+                raise InputError("%s 위치의 개념을 정의 문서에서 찾지 못했다: %s" % (where, part), fix)
         present = idx.find_relations(source=values["source"], target=values["target"])
         if values.get("join"):
             present = [r for r in present if values["join"] in (r.source_prop, r.target_prop)]
@@ -313,12 +313,12 @@ def check_part(idx, head, values, where, part):
         present = idx.find_mappings(values["concept"], values["structure"])
     elif head == "정의 문서":
         if not 1 <= values["line"] <= len(idx.lines):
-            raise InputError("%s 위치의 줄이 정의 문서에 없음: %s(전체 %d줄)" % (where, part, len(idx.lines)), fix)
+            raise InputError("%s 위치의 줄이 정의 문서에 없다: %s(전체 %d줄)" % (where, part, len(idx.lines)), fix)
         present = []
     else:                               # CQ·입력 문서는 정의 문서 밖이라 형식만 본다
         present = []
     if present:
-        raise InputError("%s 위치는 없다고 적었으나 정의 문서 %s줄에 있음: %s"
+        raise InputError("%s 위치는 없다고 적었으나 정의 문서 %s줄에 있다: %s"
                          % (where, "·".join(str(e.line) for e in present), part), fix)
     return di.location(head, **values)
 
@@ -334,14 +334,14 @@ def place(idx, text, where, cq=False):
             head, values = di.parse_location(part)
         except di.LocationError as e:
             if "공백뿐" in str(e):
-                raise InputError("%s 위치의 이름이 공백뿐임: %s" % (where, part), "%s 위치 칸" % where)
-            raise InputError("%s 위치가 위치 머리말 목록 밖임: %s" % (where, part), "%s 위치 칸" % where)
+                raise InputError("%s 위치의 이름이 공백뿐이다: %s" % (where, part), "%s 위치 칸" % where)
+            raise InputError("%s 위치가 위치 머리말 목록 밖이다: %s" % (where, part), "%s 위치 칸" % where)
         if cq and k == 0 and head != "CQ":
-            raise InputError("%s 위치가 'CQ 번호'로 시작하지 않음: %s" % (where, text), "%s 위치 칸" % where)
+            raise InputError("%s 위치가 'CQ 번호'로 시작하지 않는다: %s" % (where, text), "%s 위치 칸" % where)
         try:
             out.append(check_part(idx, head, values, where, part))
         except ValueError as e:     # di.location() 이 형식을 받지 않음. 예상 밖 예외로 끝나지 않게 멈춤으로 바꾼다
-            raise InputError("%s 위치를 다시 적지 못함: %s (%s)" % (where, part, e), "%s 위치 칸" % where)
+            raise InputError("%s 위치를 다시 적지 못했다: %s (%s)" % (where, part, e), "%s 위치 칸" % where)
     return "; ".join(out)
 
 
@@ -367,18 +367,18 @@ def expand_solutions(cell, rule, rules, where, fix):
     for part in cell.split(","):
         m = re.fullmatch(r"([1-9]\d*)(?::(.+))?", part.strip())
         if not m:
-            raise InputError("%s 해결 방안 칸이 방안 번호 형식(쉼표로 이음, '행마다 정함' 방안은 '번호:주체')이 아님: '%s'"
+            raise InputError("%s 해결 방안 칸이 방안 번호 형식(쉼표로 이음, '행마다 정함' 방안은 '번호:주체')이 아니다: '%s'"
                              % (where, cell), fix)
         number, actor = int(m.group(1)), (m.group(2) or "").strip()
         if number not in listed:
-            raise InputError("%s 해결 방안 칸에 %s 해결 방안 목록에 없는 번호가 있음: %d(있는 번호: %s)"
+            raise InputError("%s 해결 방안 칸에 %s 해결 방안 목록에 없는 번호가 있다: %d(있는 번호: %s)"
                              % (where, rule, number, ", ".join(str(n) for n in listed)), fix)
         text, default = listed[number]
         if not actor and default == rc.PER_ROW:
-            raise InputError("%s 해결 방안 칸에 조치 주체 없이 적은 '%s' 방안이 있음: %d. '번호:주체'로 적음"
+            raise InputError("%s 해결 방안 칸에 조치 주체 없이 적은 '%s' 방안이 있다: %d. '번호:주체'로 적는다"
                              % (where, rc.PER_ROW, number), fix)
         if actor and actor not in rc.ACTORS:
-            raise InputError("%s 해결 방안 칸의 조치 주체가 닫힌 값(%s)이 아님: '%s'"
+            raise InputError("%s 해결 방안 칸의 조치 주체가 닫힌 값(%s)이 아니다: '%s'"
                              % (where, "·".join(rc.ACTORS), actor), fix)
         out.append((number, text, actor or default))
     return tuple(sorted(out))
@@ -388,7 +388,7 @@ def load_rules():
     try:
         return rc.load()
     except rc.RuleError as e:
-        raise InputError("규칙 목록 문서를 읽지 못했거나 확인에 걸림: %s" % e, cf.MISMATCH_HINT)
+        raise InputError("규칙 목록 문서를 읽지 못했거나 확인에 걸렸다: %s" % e, cf.MISMATCH_HINT)
 
 
 def recollect(args, lines, heads):
@@ -398,50 +398,50 @@ def recollect(args, lines, heads):
     """
     span = find_section(heads, ("검사 항목별 결과",))
     if span is None:
-        raise InputError("검증 리포트 4.1절(검사 항목별 결과)을 찾지 못함", "검증 리포트 4.1절")
+        raise InputError("검증 리포트 4.1절(검사 항목별 결과)을 찾지 못했다", "검증 리포트 4.1절")
     head, rows = pick_table(lines, span, "검사 항목")
     if rows is None:
-        raise InputError("검증 리포트 4.1절에 검사 항목 표가 없음", "검증 리포트 4.1절")
+        raise InputError("검증 리포트 4.1절에 검사 항목 표가 없다", "검증 리포트 4.1절")
     ni, ri, ti = need(head, "검증 리포트 4.1절", "No.", "결과", "지적 내용")
     results = {cell(r, ni): {"결과": cell(r, ri), "지적 내용": cell(r, ti)} for r in rows}
     # 수집 스크립트가 낸 주석만 대조해 본다. 스킬이 쓰는 ※ No.1·※ No.2 Warning 확인 주석은 보지 않는다
     filled = [ln.strip() for ln in lines[span[0]:span[1]] if ln.strip().startswith("※ No.2 자동 채움:")]
     missing = [n for n in ("1", "2", "3", "4", "5", "6") if n not in results]
     if missing:
-        raise InputError("검증 리포트 4.1절 표에 No.%s 행이 없음" % "·".join(missing), "검증 리포트 4.1절")
+        raise InputError("검증 리포트 4.1절 표에 No.%s 행이 없다" % "·".join(missing), "검증 리포트 4.1절")
     bad = ["No.%s '%s'" % (n, results[n]["결과"]) for n in CHECKS if not RESULT_RE.fullmatch(results[n]["결과"])]
     if bad:
-        raise InputError("검증 리포트 4.1절 결과값이 정해진 값(통과·지적 n건·미수행)이 아님: %s" % ", ".join(bad),
+        raise InputError("검증 리포트 4.1절 결과값이 정해진 값(통과·지적 n건·미수행)이 아니다: %s" % ", ".join(bad),
                          "검증 리포트 4.1절")
 
     span = find_section(heads, ("지적 목록",))
     if span is None:
-        raise InputError("검증 리포트 4.2절(지적 목록)을 찾지 못함", "검증 리포트 4.2절")
+        raise InputError("검증 리포트 4.2절(지적 목록)을 찾지 못했다", "검증 리포트 4.2절")
     found = tables(lines, span)
     body = [ln.strip() for ln in lines[span[0]:span[1]]]
     if len(found) > 1:
-        raise InputError("검증 리포트 4.2절에 표가 %d개임. 표는 하나만 둠" % len(found), "검증 리포트 4.2절")
+        raise InputError("검증 리포트 4.2절에 표가 %d개다. 표는 하나만 둔다" % len(found), "검증 리포트 4.2절")
     listed = []
     if found:
         head, table = found[0]
         if head != [norm(c) for c in cf.COLUMNS]:
-            raise InputError("검증 리포트 4.2절 표 머리글이 정해진 칸과 다름. 머리글: %s" % " | ".join(cf.COLUMNS),
+            raise InputError("검증 리포트 4.2절 표 머리글이 정해진 칸과 다르다. 머리글: %s" % " | ".join(cf.COLUMNS),
                              "검증 리포트 4.2절")
         for row in table:
             if len(row) != len(cf.COLUMNS) or not re.fullmatch(r"[1-9]\d*", row[0]):
-                raise InputError("검증 리포트 4.2절 행의 칸 수나 No.가 머리글과 맞지 않음: No.%s" % row[0],
+                raise InputError("검증 리포트 4.2절 행의 칸 수나 No.가 머리글과 맞지 않는다: No.%s" % row[0],
                                  "검증 리포트 4.2절")
             listed.append(dict(zip(cf.COLUMNS, row)))
     elif NONE not in body:
-        raise InputError("검증 리포트 4.2절에 지적 목록 표도 '해당 없음'도 없음", "검증 리포트 4.2절")
+        raise InputError("검증 리포트 4.2절에 지적 목록 표도 '해당 없음'도 없다", "검증 리포트 4.2절")
     notes = [ln for ln in body if ln.startswith(("※", cf.CONDITION_MARK))]
     if not notes or not notes[0].startswith(cf.CONDITION_MARK):
-        raise InputError("검증 리포트 4.2절 표 아래 첫 주석에 수집 조건 줄이 없음",
-                         "수집 스크립트 출력을 4.2절에 다시 붙임")
+        raise InputError("검증 리포트 4.2절 표 아래 첫 주석에 수집 조건 줄이 없다",
+                         "수집 스크립트 출력을 4.2절에 다시 붙인다")
     written = cf.parse_condition(notes[0])
     if written is None:
-        raise InputError("검증 리포트 4.2절 수집 조건 줄의 형식이 수집 스크립트가 낸 형식과 다름",
-                         "수집 스크립트 출력을 4.2절에 다시 붙임")
+        raise InputError("검증 리포트 4.2절 수집 조건 줄의 형식이 수집 스크립트가 낸 형식과 다르다",
+                         "수집 스크립트 출력을 4.2절에 다시 붙인다")
 
     # 다시 수집하기 전에 수집 조건부터 대조해 본다. 수집 뒤 정의 문서가 바뀌어 다시 수집이 실패해도
     # 원인(정의 문서가 바뀜)으로 알리기 위해서다.
@@ -449,44 +449,44 @@ def recollect(args, lines, heads):
         now = cf.condition(args.definition, converter=args.converter, spec_skipped=args.spec_skipped,
                            warn_mark=args.warn_mark, cq=args.cq)
     except cf.CollectError as e:
-        raise InputError("수집 조건을 다시 만들지 못함: %s" % e, "정의 문서 또는 옵션")
+        raise InputError("수집 조건을 다시 만들지 못했다: %s" % e, "정의 문서 또는 옵션")
     causes = []
     if written["정의 문서"] != now["정의 문서"]:
-        causes.append("수집 뒤 정의 문서가 바뀜(정의 문서 해시 %s → %s). 수집 스크립트를 다시 수행해 4.1·4.2절을 "
-                      "바꿔 붙임. 고친 내용에 맞춰 5·6절과 스킬 행도 다시 봄" % (written["정의 문서"], now["정의 문서"]))
+        causes.append("수집 뒤 정의 문서가 바뀌었다(정의 문서 해시 %s → %s). 수집 스크립트를 다시 수행해 4.1·4.2절을 "
+                      "바꿔 붙인다. 고친 내용에 맞춰 5·6절과 스킬 행도 다시 본다" % (written["정의 문서"], now["정의 문서"]))
     if written["경고 기호"] != now["경고 기호"]:
-        causes.append("경고 기호가 수집 때와 다름(수집 %s, 판정 %s). --warn-mark 를 수집 때와 같게 줌"
+        causes.append("경고 기호가 수집 때와 다르다(수집 %s, 판정 %s). --warn-mark 를 수집 때와 같게 준다"
                       % (written["경고 기호"], now["경고 기호"]))
     if written["규격 검사"] != now["규격 검사"]:
-        causes.append("규격 검사 수행 여부가 수집 때와 다름(수집 %s, 판정 %s). --converter·--spec-skipped 를 "
-                      "수집 때와 같게 줌" % (written["규격 검사"], now["규격 검사"]))
+        causes.append("규격 검사 수행 여부가 수집 때와 다르다(수집 %s, 판정 %s). --converter·--spec-skipped 를 "
+                      "수집 때와 같게 준다" % (written["규격 검사"], now["규격 검사"]))
     elif written["converter"] != now["converter"]:
-        causes.append("converter 판본이 수집 때와 다름(converter 해시 %s → %s). 수집 때의 converter 스킬로 "
-                      "판정하거나 다시 수집함" % (written["converter"], now["converter"]))
+        causes.append("converter 판본이 수집 때와 다르다(converter 해시 %s → %s). 수집 때의 converter 스킬로 "
+                      "판정하거나 다시 수집한다" % (written["converter"], now["converter"]))
     if written["CQ 문서"] != now["CQ 문서"]:
-        causes.append("CQ 문서가 수집 때와 다름(CQ 문서 해시 %s → %s). --cq 를 수집 때와 같은 파일로 주거나, "
-                      "CQ 문서를 고쳤으면 다시 수집함" % (written["CQ 문서"] or cf.NO_CQ, now["CQ 문서"] or cf.NO_CQ))
+        causes.append("CQ 문서가 수집 때와 다르다(CQ 문서 해시 %s → %s). --cq 를 수집 때와 같은 파일로 주거나, "
+                      "CQ 문서를 고쳤으면 다시 수집한다" % (written["CQ 문서"] or cf.NO_CQ, now["CQ 문서"] or cf.NO_CQ))
     if written["빌더"] != now["빌더"]:
-        causes.append("수집 뒤 스킬이 바뀜(빌더 판본 해시 %s → %s). 수집 스크립트를 다시 수행해 4.1·4.2절을 바꿔 붙임"
+        causes.append("수집 뒤 스킬이 바뀌었다(빌더 판본 해시 %s → %s). 수집 스크립트를 다시 수행해 4.1·4.2절을 바꿔 붙인다"
                       % (written["빌더"], now["빌더"]))
     if causes:
-        raise InputError("수집 조건이 판정할 때의 조건과 다름. %s" % " / ".join(causes),
-                         "다시 수집하거나 옵션을 수집 때와 맞춤")
+        raise InputError("수집 조건이 판정할 때의 조건과 다르다. %s" % " / ".join(causes),
+                         "다시 수집하거나 옵션을 수집 때와 맞춘다")
     try:
         res = cf.collect(args.definition, converter=args.converter, spec_skipped=args.spec_skipped,
                          warn_mark=args.warn_mark, cq=args.cq)
     except cf.MismatchError as e:
-        raise InputError("수집 스크립트를 다시 수행하지 못함: %s" % e, cf.MISMATCH_HINT)
+        raise InputError("수집 스크립트를 다시 수행하지 못했다: %s" % e, cf.MISMATCH_HINT)
     except cf.CollectError as e:
-        raise InputError("수집 스크립트를 다시 수행하지 못함: %s" % e, "정의 문서 또는 옵션")
+        raise InputError("수집 스크립트를 다시 수행하지 못했다: %s" % e, "정의 문서 또는 옵션")
 
     for exp in res["검사 결과"]:
         got = results[str(exp["No."])]
         for key in ("결과", "지적 내용"):
             if got[key] != exp[key]:
-                raise InputError("검증 리포트 4.1 No.%d의 %s 칸이 다시 수행한 결과와 다름(적힌 값 '%s', 다시 수행 '%s')"
+                raise InputError("검증 리포트 4.1 No.%d의 %s 칸이 다시 수행한 결과와 다르다(적힌 값 '%s', 다시 수행 '%s')"
                                  % (exp["No."], key, got[key], exp[key]),
-                                 "수집 스크립트 출력을 4.1절에 다시 붙임")
+                                 "수집 스크립트 출력을 4.1절에 다시 붙인다")
     keys = cf.COLUMNS[1:]
     mine = [tuple(r[k] for k in keys) for r in listed if r["규칙"] in rc.COLLECTED]
     theirs = [tuple(str(r[k]) for k in keys) for r in res["지적 목록"]]
@@ -494,23 +494,23 @@ def recollect(args, lines, heads):
         extra = [r for r in mine if r not in theirs]
         lack = [r for r in theirs if r not in mine]
         sample = (extra or lack)[0]
-        raise InputError("검증 리포트 4.2절 스크립트 행이 다시 수행한 결과와 다름(남는 행 %d건, 빠진 행 %d건. "
-                         "첫 차이: %s %s). 손으로 적거나 고친 스크립트 행도 여기에 걸림"
-                         % (len(extra), len(lack), sample[0], sample[2]), "수집 스크립트 출력을 4.2절에 다시 붙임")
+        raise InputError("검증 리포트 4.2절 스크립트 행이 다시 수행한 결과와 다르다(남는 행 %d건, 빠진 행 %d건. "
+                         "첫 차이: %s %s). 손으로 적거나 고친 스크립트 행도 여기에 걸린다"
+                         % (len(extra), len(lack), sample[0], sample[2]), "수집 스크립트 출력을 4.2절에 다시 붙인다")
     # 4.1 No.1·No.2 지적 내용과 검증 분석 결과 참고 자료가 '4.2절 No.n' 으로 행을 가리키므로 차례와 번호도 본다.
     for k, r in enumerate(listed, 1):
         if int(r["No."]) != k:
-            raise InputError("검증 리포트 4.2절 No.가 1부터 이어지지 않음(%d번째 행이 No.%s)" % (k, r["No."]),
+            raise InputError("검증 리포트 4.2절 No.가 1부터 이어지지 않는다(%d번째 행이 No.%s)" % (k, r["No."]),
                              "검증 리포트 4.2절")
     # 스크립트 행은 표 앞에 수집 차례대로 두고, No.는 1부터 이어 매김
     head_rows = [tuple(r[k] for k in keys) for r in listed[:len(theirs)]]
     if head_rows != theirs:
-        raise InputError("검증 리포트 4.2절 스크립트 행이 표 앞에 수집 스크립트 출력 차례대로 있지 않음. "
-                         "스킬 행은 스크립트 행 뒤에 둠", "수집 스크립트 출력을 4.2절에 다시 붙이고 스킬 행을 뒤에 이어 적음")
+        raise InputError("검증 리포트 4.2절 스크립트 행이 표 앞에 수집 스크립트 출력 차례대로 있지 않다. "
+                         "스킬 행은 스크립트 행 뒤에 둔다", "수집 스크립트 출력을 4.2절에 다시 붙이고 스킬 행을 뒤에 이어 적는다")
     if filled != res["자동 채움 주석"]:
-        raise InputError("검증 리포트 4.1절 표 아래 '※ No.2 자동 채움:' 주석이 다시 수행한 결과와 다름"
+        raise InputError("검증 리포트 4.1절 표 아래 '※ No.2 자동 채움:' 주석이 다시 수행한 결과와 다르다"
                          "(적힌 주석 %d줄, 다시 수행 %d줄)" % (len(filled), len(res["자동 채움 주석"])),
-                         "수집 스크립트 출력을 4.1절에 다시 붙임")
+                         "수집 스크립트 출력을 4.1절에 다시 붙인다")
     return res, results, listed
 
 
@@ -522,21 +522,21 @@ def model_findings(listed, idx, rules):
         rule, no = r["규칙"], int(r["No."])
         where = "검증 리포트 4.2절 No.%d" % no
         if rule not in rules:
-            raise InputError("%s 규칙 번호가 규칙 목록에 없음: %s" % (where, rule), "검증 리포트 4.2절")
+            raise InputError("%s 규칙 번호가 규칙 목록에 없다: %s" % (where, rule), "검증 리포트 4.2절")
         if rules.get(rule)["상태"] != "사용":
-            raise InputError("%s 규칙이 '사용하지 않음' 규칙임: %s" % (where, rule), "검증 리포트 4.2절")
+            raise InputError("%s 규칙이 '사용하지 않음' 규칙이다: %s" % (where, rule), "검증 리포트 4.2절")
         if rule in rc.JUDGED:
-            raise InputError("%s 규칙은 5절이나 2절에서 검증 분석 스크립트가 정함: %s. 4.2절에서 지움" % (where, rule),
+            raise InputError("%s 규칙은 5절이나 2절에서 검증 분석 스크립트가 정한다: %s. 4.2절에서 지운다" % (where, rule),
                              "검증 리포트 4.2절")
         if rule in rc.COLLECTED:
             location = r["위치"]
         elif rule not in skill:
-            raise InputError("%s 규칙은 스킬이 4.2절에 적는 규칙이 아님: %s. 적을 수 있는 규칙: %s"
+            raise InputError("%s 규칙은 스킬이 4.2절에 적는 규칙이 아니다: %s. 적을 수 있는 규칙: %s"
                              % (where, rule, "·".join(skill)), "검증 리포트 4.2절")
         else:
             empty = [k for k in cf.COLUMNS if not r[k].strip()]
             if empty:
-                raise InputError("%s 스킬 행에 빈 칸이 있음: %s" % (where, ", ".join(empty)), "검증 리포트 4.2절")
+                raise InputError("%s 스킬 행에 빈 칸이 있다: %s" % (where, ", ".join(empty)), "검증 리포트 4.2절")
             location = place(idx, r["위치"], where)
         # 스크립트 행의 방안 번호는 수집 스크립트 변환표 값이라 어긋나면 스킬 쪽 문제다
         fix = expand_solutions(r["해결 방안"], rule, rules, where,
@@ -566,7 +566,7 @@ def required_basis(lines, heads, grades, present):
         return expected
     quoted = {norm(q) for q in re.findall(r"'([^']+)'", written)}
     if {norm(g) for g in grades} != quoted:
-        raise InputError("검증 리포트 2절 '필수 CQ 기준'(%s)과 --required-grade(%s)가 다름. 이 옵션이면 받는 형식: %s"
+        raise InputError("검증 리포트 2절 '필수 CQ 기준'(%s)과 --required-grade(%s)가 다르다. 이 옵션이면 받는 형식: %s"
                          "(스킬이 정한 기준이면 뒤에 '(스킬 판단)', 사람이 ①에서 정했으면 '사람이 정한 등급 …(① 정정)')"
                          % (written, ", ".join(grades) or "지정 없음", expected), "옵션 또는 검증 리포트 2절")
     return written
@@ -579,23 +579,23 @@ def cq_findings(args, lines, heads, idx, rules):
     """
     span = find_section(heads, ("CQ별", "판정표"), ("CQ별", "판정"))
     if span is None:
-        raise InputError("검증 리포트 5절(CQ별 판정)을 찾지 못함", "검증 리포트 5절")
+        raise InputError("검증 리포트 5절(CQ별 판정)을 찾지 못했다", "검증 리포트 5절")
     found = only_table(lines, span, "검증 리포트 5절")
     if not found:
-        raise InputError("검증 리포트 5절(CQ별 판정)에 표가 없음", "검증 리포트 5절")
+        raise InputError("검증 리포트 5절(CQ별 판정)에 표가 없다", "검증 리포트 5절")
     head, rows = found[0]
     if column(head, "판정") is None:
-        raise InputError("검증 리포트 5절 표에 '판정' 열이 없음", "검증 리포트 5절")
+        raise InputError("검증 리포트 5절 표에 '판정' 열이 없다", "검증 리포트 5절")
     if not rows:
-        raise InputError("검증 리포트 5절 표에 행이 없음", "검증 리포트 5절")
+        raise InputError("검증 리포트 5절 표에 행이 없다", "검증 리포트 5절")
     ni, qi, vi, mi, wi, bi, fi = need(head, "검증 리포트 5절", "No.", "CQ", "판정", "누락 항목", "위치", "근거", "해결 방안")
     ri = need(head, "검증 리포트 5절", "미응답 사유")[0]
     gi = column(head, "등급")
     if args.required_grade and gi is None:
-        raise InputError("--required-grade 를 받았으나 검증 리포트 5절 표에 '등급' 열이 없음", "옵션 또는 검증 리포트 5절")
+        raise InputError("--required-grade 를 받았으나 검증 리포트 5절 표에 '등급' 열이 없다", "옵션 또는 검증 리포트 5절")
     bad = ["%s: '%s'" % (cell(r, qi) or "(CQ 이름 없음)", cell(r, vi)) for r in rows if cell(r, vi) not in CQ_VERDICTS]
     if bad:
-        raise InputError("검증 리포트 5절 판정값이 정해진 값(%s)이 아님: %s" % ("·".join(CQ_VERDICTS), ", ".join(bad)),
+        raise InputError("검증 리포트 5절 판정값이 정해진 값(%s)이 아니다: %s" % ("·".join(CQ_VERDICTS), ", ".join(bad)),
                          "검증 리포트 5절. 말은 report-conventions.md 4장")
     bad = []
     for r in rows:
@@ -607,7 +607,7 @@ def cq_findings(args, lines, heads, idx, rules):
         if wrong:
             bad.append("%s: '%s'" % (cell(r, qi) or "(CQ 이름 없음)", cell(r, ri)))
     if bad:
-        raise InputError("검증 리포트 5절 미응답 사유가 정해진 값(%s)이 아님: %s" % ("·".join(CQ_REASONS), ", ".join(bad)),
+        raise InputError("검증 리포트 5절 미응답 사유가 정해진 값(%s)이 아니다: %s" % ("·".join(CQ_REASONS), ", ".join(bad)),
                          "검증 리포트 5절. 말은 report-conventions.md 4장")
     present = {norm(cell(r, gi)) for r in rows} if gi is not None else set()
     basis = required_basis(lines, heads, args.required_grade, present)
@@ -626,11 +626,11 @@ def cq_findings(args, lines, heads, idx, rules):
         location, fix = cell(r, wi), cell(r, fi)
         if verdict == "응답 가능":
             if norm(location) != norm(NONE) or norm(fix) != norm(NONE):
-                raise InputError("%s 판정이 응답 가능인데 위치나 해결 방안에 '해당 없음' 밖의 값이 있음" % where,
+                raise InputError("%s 판정이 응답 가능인데 위치나 해결 방안에 '해당 없음' 밖의 값이 있다" % where,
                                  "검증 리포트 5절")
             continue
         if norm(location) in ("", norm(NONE)) or norm(fix) in ("", norm(NONE)):
-            raise InputError("%s 판정이 %s인데 위치나 해결 방안이 비어 있음" % (where, verdict), "검증 리포트 5절")
+            raise InputError("%s 판정이 %s인데 위치나 해결 방안이 비어 있다" % (where, verdict), "검증 리포트 5절")
         reasons = set(re.split(r"\s*·\s*", cell(r, ri)))
         rule = CQ_RULE[(is_req, verdict)] if "설계 누락" in reasons else OUTSIDE_RULE[is_req]
         gap = cell(r, mi)
@@ -645,10 +645,11 @@ def cq_findings(args, lines, heads, idx, rules):
         if rule in OUTSIDE_RULE.values() and cell(r, ri):
             parts.append("미응답 사유: %s" % cell(r, ri))
         paren = "(%s)" % "; ".join(parts) if parts else ""
-        problem = "'%s' %s%s. %s" % (text, verdict, paren,
-                                     "정의 문서를 고쳐서는 풀리지 않는 설계 밖 사유라 확정을 막지 않음"
-                                     if rule in OUTSIDE_RULE.values()
-                                     else ("필수 CQ라 확정을 막음" if is_req else "필수 CQ가 아니므로 확정을 막지 않음"))
+        answer = {"응답 불가": "에 답할 수 없다", "부분 응답": "에 일부만 답할 수 있다"}[verdict]
+        problem = "'%s'%s%s. %s" % (text, answer, paren,
+                                    "정의 문서를 고쳐서는 풀리지 않는 설계 밖 사유라 확정을 막지 않는다."
+                                    if rule in OUTSIDE_RULE.values()
+                                    else ("필수 CQ라 확정을 막는다." if is_req else "필수 CQ가 아니므로 확정을 막지 않는다."))
         out.append(finding(rule, NONE, located, problem, cell(r, bi),
                            expand_solutions(fix, rule, rules, where, "검증 리포트 5절"),
                            rules.get(rule)["기본 참고 자료"], "5", row_number(r, ni, where)))
@@ -665,11 +666,11 @@ def contract_findings(lines, heads, listed):
     """
     span = find_section(heads, ("인계 조건",))
     if span is None:
-        raise InputError("검증 리포트 6절(인계 조건 충족)을 찾지 못함", "검증 리포트 6절")
+        raise InputError("검증 리포트 6절(인계 조건 충족)을 찾지 못했다", "검증 리포트 6절")
     found = only_table(lines, span, "검증 리포트 6절")
     head, rows = found[0] if found else (None, None)
     if head is not None and column(head, "충족 여부") is None:
-        raise InputError("검증 리포트 6절 표에 '충족 여부' 열이 없음", "검증 리포트 6절")
+        raise InputError("검증 리포트 6절 표에 '충족 여부' 열이 없다", "검증 리포트 6절")
     if not rows:
         why = next((re.sub(r"^[-*]\s*", "", ln.strip()) for ln in lines[span[0]:span[1]] if "미수행" in ln), "")
         return None, why or "검증 리포트 6절 표에 행 없음"
@@ -677,7 +678,7 @@ def contract_findings(lines, heads, listed):
                                      "조인 근거", "충족 여부", "해결 방안")
     bad = ["%s: '%s'" % (cell(r, ei) or "(요소 이름 없음)", cell(r, si)) for r in rows if cell(r, si) not in CONTRACT_STATES]
     if bad:
-        raise InputError("검증 리포트 6절 충족 여부가 정해진 값(%s)이 아님: %s" % ("·".join(CONTRACT_STATES), ", ".join(bad)),
+        raise InputError("검증 리포트 6절 충족 여부가 정해진 값(%s)이 아니다: %s" % ("·".join(CONTRACT_STATES), ", ".join(bad)),
                          "검증 리포트 6절. 말은 report-conventions.md 4장")
     # 미충족 행과 대조할 4.2절 규칙 행의 요소. 줄 번호를 뺀 요소 열쇠로 대조한다
     hosts = set()
@@ -700,9 +701,9 @@ def contract_findings(lines, heads, listed):
         try:
             key = di.element_key(target)
         except di.LocationError:
-            raise InputError("%s 요소가 위치 표기 형식(줄 번호를 뺀 것)이 아님: %s" % (where, target), "검증 리포트 6절 요소 칸")
+            raise InputError("%s 요소가 위치 표기 형식(줄 번호를 뺀 것)이 아니다: %s" % (where, target), "검증 리포트 6절 요소 칸")
         if key not in hosts:
-            raise InputError("%s 충족 여부가 %s인데 같은 요소의 규칙 행이 4.2절에 없음: %s" % (where, state, target),
+            raise InputError("%s 충족 여부가 %s인데 같은 요소의 규칙 행이 4.2절에 없다: %s" % (where, state, target),
                              "검증 리포트 4.2절 또는 6절")
     return counts, None
 
@@ -715,7 +716,7 @@ def summary_table(lines, heads):
     """검증 리포트 2절 표를 {항목: 결과} 로 읽는다."""
     span = find_section(heads, ("검증 결과 요약",))
     if span is None:
-        raise InputError("검증 리포트 2절(검증 결과 요약)을 찾지 못함", "검증 리포트 2절")
+        raise InputError("검증 리포트 2절(검증 결과 요약)을 찾지 못했다", "검증 리포트 2절")
     return {cell(row, 0): cell(row, 1) for _, rows in tables(lines, span) for row in rows}
 
 
@@ -761,7 +762,7 @@ def recount(lines, heads, results, res, listed, counted, map_counts):
     gde = sum(1 for r in listed if r["규칙"] in ("GDE-01", "GDE-02"))
     non_match = None if states is None else sum(v for k, v in states.items() if k != "충족")
     for n, count, basis, idle in (("3", gde, "4.2절 GDE-01·02 행 수", ("통과", "미수행")),
-                                  ("6", non_match, "6절에서 충족이 아닌 행 수. 6절에 표가 없으면 미수행",
+                                  ("6", non_match, "6절에서 충족이 아닌 행 수. 6절에 표가 없으면 미수행이다",
                                    ("통과",))):
         value = results[n]["결과"]
         if count is None:
@@ -771,16 +772,16 @@ def recount(lines, heads, results, res, listed, counted, map_counts):
         else:
             want = ("지적 %d건" % count,)
         if value not in want:
-            raise InputError("검증 리포트 4.1 No.%s 결과가 다시 센 값과 다름(적힌 값 '%s', 다시 센 값 '%s'). %s"
+            raise InputError("검증 리포트 4.1 No.%s 결과가 다시 센 값과 다르다(적힌 값 '%s', 다시 센 값 '%s'). %s"
                              % (n, value, "' 또는 '".join(want), basis), "검증 리포트 4.1절")
     written = summary_table(lines, heads)
     for key in RECOUNTED:
         if key not in expected:
             continue
         if key not in written:
-            raise InputError("검증 리포트 2절에 '%s' 행이 없음" % key, "검증 리포트 2절")
+            raise InputError("검증 리포트 2절에 '%s' 행이 없다" % key, "검증 리포트 2절")
         if norm(written[key]) != norm(expected[key]):
-            raise InputError("검증 리포트 2절 '%s' 칸이 다시 센 값과 다름(적힌 값 '%s', 다시 센 값 '%s')"
+            raise InputError("검증 리포트 2절 '%s' 칸이 다시 센 값과 다르다(적힌 값 '%s', 다시 센 값 '%s')"
                              % (key, written[key], expected[key]), "검증 리포트 2절")
 
 
@@ -792,11 +793,11 @@ def basis_finding(basis, pending, rules):
     cases = []
     if any(w in basis for w in SKILL_DECIDED):
         cases.append(("입력 문서 'CQ 문서' 등급 표기",
-                      "필수 등급 표기가 없어 필수 CQ 기준을 스킬이 정함. 필수 CQ 범위가 바뀌면 CQ 지적의 등급이 달라질 수 있음",
+                      "필수 등급 표기가 없어 필수 CQ 기준을 스킬이 정했다. 필수 CQ 범위가 바뀌면 CQ 지적의 등급이 달라질 수 있다.",
                       "CQ 문서 등급 → 필수 등급 표기 없음 → 스킬이 정한 기준: %s" % basis, "2", 0))
     for number, no in pending:
         cases.append((di.location("CQ", number=number),
-                      "CQ 문서에 이 CQ의 등급 표기가 없어 필수 CQ로 셈. 등급이 정해지면 필수 여부가 바뀔 수 있음",
+                      "CQ 문서에 이 CQ의 등급 표기가 없어 필수 CQ로 셌다. 등급이 정해지면 필수 여부가 바뀔 수 있다.",
                       "CQ 문서 등급 → %s 등급 표기 없음(검증 리포트 5절 등급 칸 '확인 필요') → 필수 CQ로 셈" % number,
                       "5", no))
     # 이 스크립트가 정한 방안 번호라 규칙 목록과 어긋나면 스킬 쪽 문제다
@@ -808,22 +809,22 @@ def basis_finding(basis, pending, rules):
 def judge(args, lines, rules):
     """지적을 모아 등급별로 가른다."""
     if args.converter and args.spec_skipped:
-        raise InputError("--converter 와 --spec-skipped 를 함께 줌. 둘 가운데 하나만 줌", "옵션")
+        raise InputError("--converter 와 --spec-skipped 를 함께 줬다. 둘 가운데 하나만 준다", "옵션")
     if not args.converter and not args.spec_skipped:
-        raise InputError("--converter 와 --spec-skipped 가운데 하나를 주지 않음", "옵션")
+        raise InputError("--converter 와 --spec-skipped 가운데 하나를 주지 않았다", "옵션")
     heads = headings(lines)
     info = info_table(lines)
     try:
         idx = di.load(args.definition)
     except di.ReadError as e:
-        raise InputError("정의 문서를 읽지 못함: %s (%s)" % (e.path, e.problem), "정의 문서")
+        raise InputError("정의 문서를 읽지 못했다: %s (%s)" % (e.path, e.problem), "정의 문서")
 
     res, results, listed = recollect(args, lines, heads)
     found = model_findings(listed, idx, rules)
     cq, counted = cq_findings(args, lines, heads, idx, rules)
     map_counts, map_skip = contract_findings(lines, heads, listed)
     if (results["6"]["결과"] == "미수행") != (map_counts is None):
-        raise InputError("검증 리포트 4.1 No.6 결과(%s)와 6절 표 유무가 맞지 않음" % results["6"]["결과"],
+        raise InputError("검증 리포트 4.1 No.6 결과(%s)와 6절 표 유무가 맞지 않는다" % results["6"]["결과"],
                          "검증 리포트 4.1절·6절")
     found += cq + basis_finding(counted["기준"], counted["등급 확인 필요"], rules)
     recount(lines, heads, results, res, listed, counted, map_counts)
@@ -906,15 +907,15 @@ def previous_findings(lines, span, grade):
     if not found:
         if NONE in body:
             return []
-        raise PreviousError("%s 소절에 요약표도 '해당 없음'도 없음" % grade)
+        raise PreviousError("%s 소절에 요약표도 '해당 없음'도 없다" % grade)
     head, rows = found[0]
     if head != [norm(c) for c in SUMMARY_HEAD]:
-        raise PreviousError("%s 요약표 머리글이 %s 이 아님" % (grade, " | ".join(SUMMARY_HEAD)))
+        raise PreviousError("%s 요약표 머리글이 %s 이 아니다" % (grade, " | ".join(SUMMARY_HEAD)))
     summary = {}
     for k, row in enumerate(rows, 1):
         r = dict(zip(SUMMARY_HEAD, row))
         if len(row) != len(SUMMARY_HEAD) or r["No."] != str(k) or not rc.RULE_RE.fullmatch(r["규칙"]):
-            raise PreviousError("%s 요약표 %d번째 행의 형식이 다름" % (grade, k))
+            raise PreviousError("%s 요약표 %d번째 행의 형식이 다르다" % (grade, k))
         summary[k] = {"식별자": r["지적 식별자"], "규칙": r["규칙"], "위치": r["위치"], "문제 설명": r["문제 설명"],
                       "등급": grade, "번호": "%s-%d" % (grade, k)}
     notes = {}
@@ -930,14 +931,14 @@ def previous_findings(lines, span, grade):
         detail = {cell(r, 0): cell(r, 1) for r in rows}
         m = re.fullmatch(r"%s-(\d+)(?:~(\d+))?" % grade, detail.get("지적 번호", ""))
         if not m:
-            raise PreviousError("%s 상세표 지적 번호 '%s'의 형식이 다름" % (grade, detail.get("지적 번호", "")))
+            raise PreviousError("%s 상세표 지적 번호 '%s'의 형식이 다르다" % (grade, detail.get("지적 번호", "")))
         a = int(m.group(1))
         b = int(m.group(2) or a)
         group = list(range(a, b + 1))
         if any(n not in summary or n in covered for n in group):
-            raise PreviousError("%s 상세표 %s가 요약표 No.와 맞지 않음" % (grade, detail["지적 번호"]))
+            raise PreviousError("%s 상세표 %s가 요약표 No.와 맞지 않는다" % (grade, detail["지적 번호"]))
         if not all(detail.get("규칙", "").startswith(summary[n]["규칙"]) for n in group):
-            raise PreviousError("%s 상세표 %s의 규칙이 요약표와 다름" % (grade, detail["지적 번호"]))
+            raise PreviousError("%s 상세표 %s의 규칙이 요약표와 다르다" % (grade, detail["지적 번호"]))
         refs = detail.get("참고 자료", "")
         # 묶인 INP-01 은 참고 자료의 설계 리포트 11절 No.가 행 수만큼 있어야 행마다 나눠 준다
         numbers = re.findall(r"설계 리포트 11절 No\.[1-9]\d*", refs)
@@ -946,14 +947,14 @@ def previous_findings(lines, span, grade):
             if route in (NOTE_SAME, NOTE_EACH):     # 원문 발췌에 '※ 주석' 글자가 든 경로는 주석을 찾지 않는다
                 route = notes.get((a, b), notes.get((n, n)))
                 if route is None:
-                    raise PreviousError("%s 요약표 No.%d의 발생 경로 주석이 없음" % (grade, n))
+                    raise PreviousError("%s 요약표 No.%d의 발생 경로 주석이 없다" % (grade, n))
             summary[n].update({"외부 코드": detail.get("외부 코드", NONE), "발생 경로": route,
                                "해결 방안": detail.get("해결 방안", ""),
                                "참고 자료": refs if len(group) == 1 or len(numbers) != len(group) else numbers[k]})
             covered.add(n)
     missing = sorted(set(summary) - covered)
     if missing:
-        raise PreviousError("%s 요약표 No.%d의 상세표가 없음" % (grade, missing[0]))
+        raise PreviousError("%s 요약표 No.%d의 상세표가 없다" % (grade, missing[0]))
     return [summary[n] for n in sorted(summary)]
 
 
@@ -983,24 +984,24 @@ def read_previous(path):
     except OSError as e:
         raise PreviousError("읽기 실패: %s" % (e.strerror or e), unreadable=True)
     if not lines or not (re.fullmatch(r"# .+ 온톨로지 검증 분석 결과\s*", lines[0]) or OLD_TITLE.fullmatch(lines[0])):
-        raise PreviousError("첫 줄이 '# <이름> 온톨로지 검증 분석 결과'가 아님")
+        raise PreviousError("첫 줄이 '# <이름> 온톨로지 검증 분석 결과'가 아니다")
     version = info_table(lines).get("스킬 판본", OLDEST)
     if old_output(lines):
-        raise RegenerateError("앞 검증 분석 결과가 0.4.0 이하 판의 산출물이라 읽지 않음: %s" % cf.shown_path(path))
+        raise RegenerateError("앞 검증 분석 결과가 0.4.0 이하 판의 산출물이라 읽지 않았다: %s" % cf.shown_path(path))
     if not rc.VERSION_RE.fullmatch(version):
-        raise PreviousError("문서 정보 표의 스킬 판본 '%s'이 판본 형식이 아님" % version)
+        raise PreviousError("문서 정보 표의 스킬 판본 '%s'이 판본 형식이 아니다" % version)
     heads = headings(lines)
 
     def section_of(words, label):
         span = find_section(heads, words)
         if span is None:
-            raise PreviousError("'%s' 절이 없음" % label)
+            raise PreviousError("'%s' 절이 없다" % label)
         return span
 
     basis = next((cell(r, 1) for _, rows in tables(lines, section_of(("결과 요약",), "결과 요약")) for r in rows
                   if cell(r, 0) == "필수 CQ 기준"), None)
     if basis is None:
-        raise PreviousError("결과 요약 절에 '필수 CQ 기준' 행이 없음")
+        raise PreviousError("결과 요약 절에 '필수 CQ 기준' 행이 없다")
     found = []
     for grade in ("Error", "Warning"):
         found += previous_findings(lines, section_of((grade,), grade), grade)
@@ -1010,7 +1011,7 @@ def read_previous(path):
         for r in rows:
             m = re.fullmatch(r"(\d+)건", cell(r, ci))
             if not m:
-                raise PreviousError("조치 대상 외 항목 표의 건수 '%s'의 형식이 다름" % cell(r, ci))
+                raise PreviousError("조치 대상 외 항목 표의 건수 '%s'의 형식이 다르다" % cell(r, ci))
             counts[cell(r, ri)] = int(m.group(1))
     skipped = {}
     for head, rows in tables(lines, section_of(("미수행 검사",), "미수행 검사")):
@@ -1346,7 +1347,7 @@ def name_map(args):
     m = OUT_NAME.fullmatch(dri.nfc(os.path.basename(args.out)))
     if not m:
         raise NameMapSkipped("검증 분석 결과 파일 이름이 '<이름>-온톨로지-검증-분석-결과[-N차].md' 형식이 아니라 대응표 이름을 "
-                             "정하지 못함: %s" % args.out)
+                             "정하지 못했다: %s" % args.out)
     folder, name, n = os.path.dirname(args.out), m.group(1), round_of(args)
     path = os.path.join(folder, "%s-이름-대응표-%d차.json" % (name, n))
     if n == 1:
@@ -1357,13 +1358,13 @@ def name_map(args):
         with open(kept_path, encoding="utf-8") as f:
             kept = json.load(f)
     except FileNotFoundError:
-        raise NameMapSkipped("앞 차수 누적 이름 대응표가 없음: %s" % kept_path)
+        raise NameMapSkipped("앞 차수 누적 이름 대응표가 없다: %s" % kept_path)
     except (OSError, ValueError) as e:      # UnicodeDecodeError 와 JSON 문법 오류는 ValueError 다
-        raise NameMapSkipped("앞 차수 누적 이름 대응표를 읽지 못함: %s (%s)" % (kept_path, e))
+        raise NameMapSkipped("앞 차수 누적 이름 대응표를 읽지 못했다: %s (%s)" % (kept_path, e))
     if not (isinstance(kept, list) and all(isinstance(r, dict) and set(r) == set(MAP_FIELDS) for r in kept)):
-        raise NameMapSkipped("앞 차수 누적 이름 대응표의 칸이 %s 이 아님: %s" % ("·".join(MAP_FIELDS), kept_path))
+        raise NameMapSkipped("앞 차수 누적 이름 대응표의 칸이 %s 이 아니다: %s" % ("·".join(MAP_FIELDS), kept_path))
     if not os.path.isfile(before_path):
-        raise NameMapSkipped("앞 차수 정의 문서가 없음: %s" % before_path)
+        raise NameMapSkipped("앞 차수 정의 문서가 없다: %s" % before_path)
     try:
         rows = cd.this_round_rows(args.design)
         pairs = cd.rename_pairs(rows, cd.read_definition(before_path, "앞 차수 정의 문서"),
@@ -1411,8 +1412,8 @@ def graded(label, items, rules, ids):
     if not items:
         return [NONE]
     groups = arrange(items, rules)
-    out = ["- 지적 한 건마다 요약표에 한 행을 둠",
-           "- 규칙·외부 코드·문제 설명·해결 방안 번호가 같은 지적은 상세표 하나로 묶음", "",
+    out = ["- 지적 한 건마다 요약표에 한 행을 둔다.",
+           "- 규칙·외부 코드·문제 설명·해결 방안 번호가 같은 지적은 상세표 하나로 묶는다.", "",
            "| %s |" % " | ".join(SUMMARY_HEAD), "|%s|" % "|".join(["---"] * len(SUMMARY_HEAD))]
     n = 0
     spans = []
@@ -1489,20 +1490,20 @@ def report(args, rules, critical, major, leave, unchecked, counted, info, cmp):
     applied = {f["규칙"] for f in critical + major} | {r[0] for r in leave}
     p += ["", "## 1. 개요", "",
           "### 1.1 목적", "",
-          "- 검증 리포트의 검사 결과에 규칙의 등급을 붙여 등급별로 보고함",
-          "- 조치가 필요한 항목과 조치 대상 외 항목을 구분함", "",
+          "- 검증 리포트의 검사 결과에 규칙의 등급을 붙여 등급별로 보고한다.",
+          "- 조치가 필요한 항목과 조치 대상 외 항목을 구분한다.", "",
           "### 1.2 등급 기준", "",
-          "- 등급은 규칙마다 정해져 있음(1.3 참조)", "",
+          "- 등급은 규칙마다 정해져 있다(1.3 참조).", "",
           "| 등급 | 정의 |", "|---|---|",
           "| Error | 필수 CQ에 응답하지 못하거나 반입을 막는 항목 |",
           "| Warning | 받는 쪽이 알아야 할 항목 |",
           "| Info | 참고 항목. 규칙에 따라 만들지 않았거나 대상 환경에서 이어서 할 항목 |", "",
-          "- Info 항목은 3절에 올리지 않고 4절에 건수만 기재함",
-          "- 5절에 미수행 검사가 있으면 이 결과는 수행한 검사 범위 내에서만 유효함", "",
+          "- Info 항목은 3절에 올리지 않고 4절에 건수만 적는다.",
+          "- 5절에 미수행 검사가 있으면 이 결과는 수행한 검사 범위 안에서만 유효하다.", "",
           "### 1.3 적용 규칙", ""]
     if applied:
-        p += ["- 이 검증 분석 결과의 3·4절에 나온 규칙임", "- 설명은 규칙이 무엇을 찾고 왜 그 등급인지를 적음",
-              "- '스킬'은 이 설계를 수행한 도구를 가리킴. 탐지 방식의 '스킬 검사'는 스킬이 문서를 읽고 판단한 검사임", "",
+        p += ["- 이 검증 분석 결과의 3·4절에 나온 규칙이다.", "- 설명은 규칙이 무엇을 찾고 왜 그 등급인지를 적는다.",
+              "- '스킬'은 이 설계를 수행한 도구를 가리킨다. 탐지 방식의 '스킬 검사'는 스킬이 문서를 읽고 판단한 검사다.", "",
               "| 규칙 | 이름 | 등급 | 탐지 방식 | 설명 |", "|---|---|---|---|---|"]
         for rule in rules.rules:
             if rule in applied:
@@ -1521,7 +1522,7 @@ def report(args, rules, critical, major, leave, unchecked, counted, info, cmp):
           "| 필수 CQ 기준 | %s |" % esc(counted["기준"]),
           "| 앞 검증 분석 결과 대비 | %s |" % versus(cmp)]
     if unchecked:
-        p += ["", "- 미수행 검사 %d건이 있어 이 결과는 수행한 검사 범위 내에서만 유효함(5절 참조)" % len(unchecked)]
+        p += ["", "- 미수행 검사가 %d건 있어 이 결과는 수행한 검사 범위 안에서만 유효하다(5절 참조)." % len(unchecked)]
 
     ids = summary_ids(critical, major, rules)
     p += ["", "## 3. 지적 사항", "", "### 3.1 Error", ""]
@@ -1531,14 +1532,14 @@ def report(args, rules, critical, major, leave, unchecked, counted, info, cmp):
 
     p += ["", "## 4. 조치 대상 외 항목", ""]
     if leave:
-        p += ["- 규칙에 따라 비워 두었거나 다음 단계로 넘긴 항목임",
-              "- 건수를 줄이기 위해 값을 임의로 채우지 않음",
-              "- 할 일은 참조 위치의 규칙 목록 3절 해결 방안 목록에 있음", ""]
+        p += ["- 규칙에 따라 비워 두었거나 다음 단계로 넘긴 항목이다.",
+              "- 건수를 줄이기 위해 값을 임의로 채우지 않는다.",
+              "- 할 일은 참조 위치의 규칙 목록 3절 해결 방안 목록에 있다.", ""]
     p += table(["규칙", "항목", "건수", "참조 위치"], [list(r) for r in leave])
 
     p += ["", "## 5. 미수행 검사", ""]
     if unchecked:
-        p += ["- 미수행 검사 항목은 검증 분석에 반영되지 않았으므로 해당 범위의 지적 사항이 있을 수 있음", ""]
+        p += ["- 미수행 검사 항목은 검증 분석에 반영되지 않았으므로 해당 범위의 지적 사항이 있을 수 있다.", ""]
     p += table(["검사 항목", "미수행 사유"], [list(u) for u in unchecked])
 
     p += ["", "## 6. 앞 검증 분석 결과 대조", ""]
@@ -1554,7 +1555,7 @@ def write_json(body):
         print()
         sys.stdout.flush()
     except OSError as err:      # 읽는 쪽이 먼저 닫힌 파이프 → 종료 코드 4
-        print("검증 분석 결과를 내지 못함: %s" % (err.strerror or err), file=sys.stderr)
+        print("검증 분석 결과를 내지 못했다: %s" % (err.strerror or err), file=sys.stderr)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return False
     return True
@@ -1589,41 +1590,41 @@ def main():
 
     try:
         if args.out and not os.path.isdir(os.path.dirname(os.path.abspath(args.out))):
-            raise InputError("검증 분석 결과를 쓸 폴더가 없음: %s" % os.path.dirname(os.path.abspath(args.out)), "-o 경로")
+            raise InputError("검증 분석 결과를 쓸 폴더가 없다: %s" % os.path.dirname(os.path.abspath(args.out)), "-o 경로")
         rules = load_rules()
         if not os.path.isfile(args.definition):
-            raise InputError("정의 문서가 없음: %s" % args.definition, "정의 문서 경로")
+            raise InputError("정의 문서가 없다: %s" % args.definition, "정의 문서 경로")
         try:
             with open(args.report, encoding="utf-8") as f:
                 lines = f.read().splitlines()
         except (OSError, UnicodeDecodeError) as e:
-            raise InputError("검증 리포트를 읽지 못함: %s (%s)" % (args.report, e), "검증 리포트 경로")
+            raise InputError("검증 리포트를 읽지 못했다: %s (%s)" % (args.report, e), "검증 리포트 경로")
         args.design = None
         if args.design_report:
             try:
                 design = args.design = dri.read_report(args.design_report)        # 파일 읽기·UTF-8 확인은 모듈 한 곳
             except dri.ReportError as e:
-                raise InputError("설계 리포트를 읽지 못함: %s" % e, "--design-report 경로")        # e 에 경로가 있다
+                raise InputError("설계 리포트를 읽지 못했다: %s" % e, "--design-report 경로")        # e 에 경로가 있다
             stage = design.info.get("리포트 판", "")
             if not stage:
-                raise InputError("설계 리포트 문서 정보 표에 '리포트 판' 행이 없음", "설계 리포트 문서 정보 표")
+                raise InputError("설계 리포트 문서 정보 표에 '리포트 판' 행이 없다", "설계 리포트 문서 정보 표")
             if norm(stage) != norm("검증 뒤"):
-                raise InputError("설계 리포트 리포트 판이 '검증 뒤'가 아님: %s" % stage,
+                raise InputError("설계 리포트 리포트 판이 '검증 뒤'가 아니다: %s" % stage,
                                  "설계 리포트 문서 정보 표. 검증 뒤 판을 준다")
             listed = os.path.basename(info_table(lines).get("설계 리포트", "").replace(chr(96), "").strip())
             if listed != os.path.basename(args.design_report):
-                raise InputError("검증 리포트의 설계 리포트(%s)와 받은 설계 리포트(%s)가 다름"
+                raise InputError("검증 리포트의 설계 리포트(%s)와 받은 설계 리포트(%s)가 다르다"
                                  % (listed or "행 없음", args.design_report), "--design-report 경로")
             if not dri.has_cq_hash(design):        # 관문 1을 거치지 않은 설계 리포트
-                raise InputError("설계 리포트 4절 CQ 명세 표 아래 CQ 확인 값 묶음이 없음",
+                raise InputError("설계 리포트 4절 CQ 명세 표 아래 CQ 확인 값 묶음이 없다",
                                  "관문 1(check_design_report.py --stage 설계)을 거친 설계 리포트를 준다")
             try:
                 bad = [no for no, *_ in dri.cq_hash_diff(design)]        # 관문 5
             except dri.ReportError as e:
-                raise InputError("설계 리포트 CQ 명세를 읽지 못함: %s" % e, "--design-report 경로")        # e 에 설계 리포트 경로와 빠진 절·칸이 있다
+                raise InputError("설계 리포트 CQ 명세를 읽지 못했다: %s" % e, "--design-report 경로")        # e 에 설계 리포트 경로와 빠진 절·칸이 있다
             if bad:
-                raise GateError("설계 리포트 4절 CQ 명세 표 아래 CQ 확인 값 묶음이 명세와 다름: %s" % ", ".join(bad),
-                                "CQ 문서를 바꿨으면 --fix 로 설계 수정 차수에서 반영", code="ANALYSIS_CQ_HASH")
+                raise GateError("설계 리포트 4절 CQ 명세 표 아래 CQ 확인 값 묶음이 명세와 다르다: %s" % ", ".join(bad),
+                                "CQ 문서를 바꿨으면 --fix 로 설계 수정 차수에서 반영한다", code="ANALYSIS_CQ_HASH")
             basis = dri.required_cq_basis(design)        # 4절 필수 CQ 기준 줄. 읽지 못하면 None
             if basis is None:        # 앞 차수 줄을 읽으면 새 판 폴더의 표기 실수(GATE_FAILED), 못 읽으면 이번 판 전 폴더(재생성)
                 prev_path, prev_basis = design.info_path("앞 차수 설계 리포트"), None
@@ -1631,16 +1632,16 @@ def main():
                     try:
                         prev_basis = dri.required_cq_basis(dri.read_report(design.resolve(prev_path)))
                     except dri.ReportError as e:
-                        raise InputError("설계 리포트 문서 정보 표 '앞 차수 설계 리포트' 행이 가리키는 파일을 읽지 못함: %s" % e,
+                        raise InputError("설계 리포트 문서 정보 표 '앞 차수 설계 리포트' 행이 가리키는 파일을 읽지 못했다: %s" % e,
                                          "설계 리포트 문서 정보 표 '앞 차수 설계 리포트' 행")
                 if prev_basis is not None:
-                    raise GateError("설계 리포트 4절 필수 CQ 기준 줄을 읽지 못함(앞 차수 설계 리포트에는 있음)",
-                                    "설계 리포트 4절 필수 CQ 기준 줄을 정한 표기로 고친 뒤 ⑧ 걸음 4부터 다시 수행", code="GATE_FAILED")
-                raise RegenerateError("설계 리포트 4절에 필수 CQ 기준 줄이 없음",
-                                      "이번 판 전에 만든 폴더이면 새 폴더에서 처음부터 다시 생성")
+                    raise GateError("설계 리포트 4절 필수 CQ 기준 줄을 읽지 못했다(앞 차수 설계 리포트에는 있다)",
+                                    "설계 리포트 4절 필수 CQ 기준 줄을 정한 표기로 고친 뒤 ⑧ 걸음 4부터 다시 수행한다", code="GATE_FAILED")
+                raise RegenerateError("설계 리포트 4절에 필수 CQ 기준 줄이 없다",
+                                      "이번 판 전에 만든 폴더이면 새 폴더에서 처음부터 다시 생성한다")
             label, words = basis
             if {norm(w) for w in words} != {norm(g) for g in args.required_grade}:        # 「전체 CQ」 면 옵션이 없어야 같음
-                raise InputError("설계 리포트 4절 '필수 CQ 기준'(%s)과 --required-grade(%s)가 다름"
+                raise InputError("설계 리포트 4절 '필수 CQ 기준'(%s)과 --required-grade(%s)가 다르다"
                                  % (label, ", ".join(args.required_grade) or "지정 없음"), "옵션 또는 설계 리포트 4절 필수 CQ 기준 줄")
         critical, major, leave, unchecked, counted, info = judge(args, lines, rules)
         cmp = previous_comparison(args, rules, critical, major, leave, unchecked, counted["기준"])
@@ -1655,17 +1656,17 @@ def main():
                 with open(args.out, "w", encoding="utf-8") as f:
                     f.write(text + "\n")
             except OSError as e:
-                raise OutputError("검증 분석 결과를 쓰지 못함: %s (%s)" % (args.out, e.strerror or e), "-o 경로")
+                raise OutputError("검증 분석 결과를 쓰지 못했다: %s (%s)" % (args.out, e.strerror or e), "-o 경로")
             if name_map_plan:
                 try:
                     with open(name_map_plan[0], "w", encoding="utf-8") as f:
                         f.write(json.dumps(name_map_plan[1], ensure_ascii=False, indent=2) + "\n")
                 except OSError as e:
-                    name_map_why = "누적 이름 대응표를 쓰지 못함: %s (%s)" % (name_map_plan[0], e.strerror or e)
+                    name_map_why = "누적 이름 대응표를 쓰지 못했다: %s (%s)" % (name_map_plan[0], e.strerror or e)
                     name_map_plan = None
     except Exception as e:      # 관문 어긋남 1, 입력 쪽 멈춤 2, 스킬 쪽 실패 3, 출력 쓰기 실패 4 로 끝낸다.
         if isinstance(e, InputError):
-            print("검증 분석을 하지 않음: %s" % e, file=sys.stderr)
+            print("검증 분석을 하지 않았다: %s" % e, file=sys.stderr)
             print("고칠 곳: %s" % e.fix, file=sys.stderr)
             if e.fix == cf.MISMATCH_HINT or isinstance(e, RegenerateError):      # 재생성 멈춤은 검증 리포트·옵션으로 풀리지 않는다
                 print("검증 분석 결과는 쓰지 않았다.", file=sys.stderr)
@@ -1674,11 +1675,11 @@ def main():
             else:
                 print("검증 리포트나 옵션을 고친 뒤 다시 수행한다. 검증 분석 결과는 쓰지 않았다.", file=sys.stderr)
         else:
-            print("검증 분석을 하지 않음: 검증 분석 스크립트가 예상하지 못한 오류로 멈춤(%s: %s)" % (type(e).__name__, e),
+            print("검증 분석을 하지 않았다: 검증 분석 스크립트가 예상하지 못한 오류로 멈췄다(%s: %s)" % (type(e).__name__, e),
                   file=sys.stderr)
-            print("고칠 곳: 스크립트를 고치지 말고 사용자에게 알림. 검증 분석 결과는 쓰지 않았다.", file=sys.stderr)
+            print("고칠 곳: 스크립트를 고치지 말고 사용자에게 알린다. 검증 분석 결과는 쓰지 않았다.", file=sys.stderr)
         if args.out and os.path.exists(args.out):
-            print("경고: -o 파일이 이미 있음: %s. 이전 실행의 검증 분석 결과이며 이번 검증 분석 결과가 아니다" % args.out,
+            print("경고: -o 파일이 이미 있다: %s. 이전 실행의 검증 분석 결과이며 이번 검증 분석 결과가 아니다" % args.out,
                   file=sys.stderr)
         code = (4 if isinstance(e, OutputError) else 1 if isinstance(e, GateError)
                 else 2 if isinstance(e, InputError) and e.fix != cf.MISMATCH_HINT else 3)
@@ -1695,7 +1696,7 @@ def main():
     code = 0
     name_map_path = name_map_plan[0] if name_map_plan else None
     if name_map_why:
-        print("경고: 누적 이름 대응표를 쓰지 않음: %s. 검증 분석 결과는 썼다" % name_map_why, file=sys.stderr)
+        print("경고: 누적 이름 대응표를 쓰지 않았다: %s. 검증 분석 결과는 썼다" % name_map_why, file=sys.stderr)
     summary = "검증 분석: Error %d건 · Warning %d건 · 미수행 검사 %d건" % (len(critical), len(major), len(unchecked))
     if args.json:       # 요약 줄과 검증 분석 결과 본문 대신 멈춤 JSON 과 같은 네 칸 JSON 하나를 낸다
         detail = {"Error": len(critical), "Warning": len(major), "미수행 검사": len(unchecked),

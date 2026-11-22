@@ -134,18 +134,18 @@ def read_report(text):
     lines = text.splitlines()
     start = next((i for i, line in enumerate(lines) if HEADING.match(line)), None)
     if start is None:
-        raise InputError("설계 리포트에 4.2절 제목이 없음")
+        raise InputError("설계 리포트에 4.2절 제목이 없다")
     level = len(HEADING.match(lines[start]).group(1))
     end = next((i for i in range(start + 1, len(lines))
                 if re.match(r"^#{1,%d}\s" % level, lines[i])), len(lines))
     found = tables(lines, start + 1, end)
     if not found:
-        raise InputError("설계 리포트 4.2절에 원천 대조표가 없음", 줄=start + 1)
+        raise InputError("설계 리포트 4.2절에 원천 대조표가 없다", 줄=start + 1)
     header_line, head, rows = found[0]
     keys = [c.replace(" ", "") for c in head]
     missing = [c for c, k in zip(COLUMNS, KEYS) if k not in keys]
     if missing:
-        raise InputError("설계 리포트 4.2절 원천 대조표에 칸 이름이 없음: %s" % "·".join(missing),
+        raise InputError("설계 리포트 4.2절 원천 대조표에 칸 이름이 없다: %s" % "·".join(missing),
                          줄=header_line, 빠진_칸=missing)
     out = []
     for line, cells in rows:
@@ -254,7 +254,7 @@ def read(path, what):
     try:
         return di.read_text(path)
     except di.ReadError as e:
-        raise InputError("%s를 읽지 못함: %s (%s)" % (what, e.path, e.problem), 문서=what, 경로=e.path, 문제=e.problem)
+        raise InputError("%s를 읽지 못했다: %s (%s)" % (what, e.path, e.problem), 문서=what, 경로=e.path, 문제=e.problem)
 
 
 def run(report, sources, definition=None):
@@ -268,11 +268,11 @@ def run(report, sources, definition=None):
               "대조 ③": "수행" if definition else "미수행(정의 문서 미제공)",
               "4.2절 행": len(rows), "결과 행": len(found), "확인 필요": unsure}
     if found:
-        message = "설계 리포트 4.2절 근거 위치가 원천 문서 글자와 맞지 않음(%d건, 확인 필요 %d건)" % (len(found), unsure)
+        message = "설계 리포트 4.2절 근거 위치가 원천 문서 글자와 맞지 않는다(%d건, 확인 필요 %d건)" % (len(found), unsure)
         hint = ("결과 행의 4.2절 No.마다 근거 위치·판정·처리를 원천 문서와 다시 대조해 고친다. "
                 "'확인 필요' 행은 판정이나 근거 위치를 가를 수 없는 행이라 사람에게 보인다")
     else:
-        message = "설계 리포트 4.2절 %d행이 원천 문서 글자와 모두 맞음" % len(rows)
+        message = "설계 리포트 4.2절 %d행이 원천 문서 글자와 모두 맞는다" % len(rows)
         hint = "다음 걸음으로 간다"
     return {"code": None if not found else CODES[1], "passed": not found,
             "rows": [dict(zip(("No.", "대조 종류", "결과", "원천 위치", "답 요소"), f)) for f in found],
@@ -292,7 +292,7 @@ def emit(args, res):
             json.dump(res, sys.stdout, ensure_ascii=False, indent=1)
             print()
         elif res["code"] in (CODES[2], CODES[3]):
-            print("대조하지 않음: %s" % res["message_ko"], file=sys.stderr)
+            print("대조하지 않았다: %s" % res["message_ko"], file=sys.stderr)
             print(res["model_hint"], file=sys.stderr)
         else:
             print(res["message_ko"])
@@ -305,7 +305,7 @@ def emit(args, res):
                                                 for k in ("No.", "대조 종류", "결과", "원천 위치")))
         sys.stdout.flush()
     except OSError as err:      # 읽는 쪽이 먼저 닫힌 파이프 → 종료 코드 4
-        print("원천 대조 결과를 내지 못함: %s" % (err.strerror or err), file=sys.stderr)
+        print("원천 대조 결과를 내지 못했다: %s" % (err.strerror or err), file=sys.stderr)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return False
     return True
@@ -330,7 +330,7 @@ def main():
                       e.detail)
         code = 2
     except Exception as e:      # 처리하지 못한 예외가 종료 코드 1(어긋난 행 있음)로 읽히지 않게 3 으로 끝낸다
-        res = stopped(3, "원천 대조 스크립트가 예상하지 못한 오류로 멈춤(%s: %s)" % (type(e).__name__, e),
+        res = stopped(3, "원천 대조 스크립트가 예상하지 못한 오류로 멈췄다(%s: %s)" % (type(e).__name__, e),
                       "입력이나 옵션으로 풀리지 않는다. 스크립트를 고치지 말고 사용자에게 알린다",
                       {"예외": type(e).__name__})
         code = 3

@@ -83,57 +83,57 @@ DEFERRED = "deferred"       # 규격 검사기의 보류 단계. 행으로 적�
 
 # 정의 문서 검사기. (규칙, 경우) → (문제 설명, 해결 방안 번호)
 DOC_TEXT = {
-    ("DOC-01", ""): ("개념 설명에서 떨어진 줄이 있음. 변환 스크립트가 오류 없이 이 줄을 정의 파일에 옮기지 않아 설명 내용이 누락됨",
+    ("DOC-01", ""): ("개념 설명에서 떨어진 줄이 있다. 변환 스크립트가 오류 없이 이 줄을 정의 파일에 옮기지 않아 설명 내용이 누락된다.",
                      "1"),
-    ("DOC-02", ""): ("조사 괄호가 남아 있음. 읽히지 않는 문장이 설명으로 반입되어 검색에 쓰임", "1"),
-    ("DOC-03", ""): ("표 행의 칸 수가 머리글과 다름. 설명 안의 세로줄이 칸을 나눠 값이 다른 칸으로 밀림", "1"),
-    ("DOC-04", "0건"): ("대표 표시 속성이 없음. 개체를 화면에 보일 값이 정해지지 않아 반입할 수 없음", "1"),
-    ("DOC-04", "2건 이상"): ("대표 표시 속성이 2건 이상임. 개념마다 1건만 허용되어 반입할 수 없음", "1"),
-    ("DOC-05", ""): ("개념 설명 줄이 없음. 설명이 검색에 쓰이므로 질의가 이 개념을 찾지 못할 수 있음", "1"),
+    ("DOC-02", ""): ("조사 괄호가 남아 있다. 읽히지 않는 문장이 설명으로 반입되어 검색에 쓰인다.", "1"),
+    ("DOC-03", ""): ("표 행의 칸 수가 머리글과 다르다. 설명 안의 세로줄이 칸을 나눠 값이 다른 칸으로 밀린다.", "1"),
+    ("DOC-04", "0건"): ("대표 표시 속성이 없다. 개체를 화면에 보일 값이 정해지지 않아 반입할 수 없다.", "1"),
+    ("DOC-04", "2건 이상"): ("대표 표시 속성이 2건 이상이다. 개념마다 1건만 허용되어 반입할 수 없다.", "1"),
+    ("DOC-05", ""): ("개념 설명 줄이 없다. 설명이 검색에 쓰이므로 질의가 이 개념을 찾지 못할 수 있다.", "1"),
     ("DOC-05", "읽히지 않는 설명"): (
-        "개념 설명 줄이 변환할 때 읽히지 않음(첫 표나 소제목 뒤에 있거나 '- desc:' 형식임). 변환된 개념에 설명이 "
-        "없어 질의가 이 개념을 찾지 못할 수 있음", "2"),
-    ("DOC-06", ""): ("헷갈리지 말라는 경고문이 상대 개념에만 있음. 반대 방향 질의에서 개념을 잘못 고를 수 있음", "1, 2"),
-    ("DOC-07", ""): ("경고 기호는 있으나 가리키는 상대 개념을 알 수 없음. 헷갈리는 상대가 검색에 전달되지 않을 수 있음", "1"),
+        "개념 설명 줄이 변환할 때 읽히지 않는다(첫 표나 소제목 뒤에 있거나 '- desc:' 형식이다). 변환된 개념에 설명이 "
+        "없어 질의가 이 개념을 찾지 못할 수 있다.", "2"),
+    ("DOC-06", ""): ("헷갈리지 말라는 경고문이 상대 개념에만 있다. 반대 방향 질의에서 개념을 잘못 고를 수 있다.", "1, 2"),
+    ("DOC-07", ""): ("경고 기호는 있으나 가리키는 상대 개념을 알 수 없다. 헷갈리는 상대가 검색에 전달되지 않을 수 있다.", "1"),
     ("DOC-11", "둘째 표"): (
-        "블록 안의 둘째 표임. 변환 스크립트가 블록마다 첫 표만 읽어(Link Type은 첫 절의 첫 표만) 이 표의 내용이 "
-        "오류 없이 정의 파일에서 누락됨", "1"),
+        "블록 안의 둘째 표다. 변환 스크립트가 블록마다 첫 표만 읽어(Link Type은 첫 절의 첫 표만) 이 표의 내용이 "
+        "오류 없이 정의 파일에서 누락된다.", "1"),
     ("DOC-11", "소제목 뒤 표"): (
-        "블록 제목과 첫 표 사이에 소제목이 있음. 변환 스크립트가 소제목에서 표 읽기를 멈춰 이 블록의 표 내용이 "
-        "모두 누락됨", "2"),
-    ("DOC-18", "[SQL] 줄"): ("이 스킬 범위 밖 표기가 남아 있음([SQL] 줄). 지우지 않고 알림", "1"),
-    ("DOC-18", "원천 괄호"): ("이 스킬 범위 밖 표기가 남아 있음(원천 괄호). 지우지 않고 알림", "1"),
+        "블록 제목과 첫 표 사이에 소제목이 있다. 변환 스크립트가 소제목에서 표 읽기를 멈춰 이 블록의 표 내용이 "
+        "모두 누락된다.", "2"),
+    ("DOC-18", "[SQL] 줄"): ("이 스킬 범위 밖 표기가 남아 있다([SQL] 줄). 지우지 않고 알린다.", "1"),
+    ("DOC-18", "원천 괄호"): ("이 스킬 범위 밖 표기가 남아 있다(원천 괄호). 지우지 않고 알린다.", "1"),
 }
 
 # 변환 스크립트 오류. 메시지 형식 → (문제 설명, 해결 방안 번호, 짚은 내용). 문제 설명이 None 이면 멈춘다.
 CONVERT_TEXT = {
     "%s 칸의 값 %r 을 참·거짓으로 읽을 수 없다.": (
-        "참·거짓 칸의 값을 읽을 수 없어 변환이 실패함", "1", "{0} 칸 값 {1}"),
+        "참·거짓 칸의 값을 읽을 수 없어 변환이 실패했다.", "1", "{0} 칸 값 {1}"),
     "%s 칸의 값 %r 이 영문 O 인지 숫자 0 인지 가릴 수 없다.": (
-        "참·거짓 칸의 값이 영문 O인지 숫자 0인지 가릴 수 없어 변환이 실패함", "1", "{0} 칸 값 {1}"),
+        "참·거짓 칸의 값이 영문 O인지 숫자 0인지 가릴 수 없어 변환이 실패했다.", "1", "{0} 칸 값 {1}"),
     # '문서 전체' 를 짚는다. 개념이 없는 문서라 정의 문서 검사기가 먼저 멈추므로 나오면 멈춘다
     "'## Object Type' 절이 없다. 서식이 아닌 문서로 보인다.": (None, None, None),
     "Object Type 이름 %r 이 규격 형식을 어긴다.": (
-        "개념 이름이 규격 형식을 어겨 변환이 실패함. 영문·한글로 시작하고 영문·숫자·한글·밑줄만 50자까지 쓸 수 있음",
+        "개념 이름이 규격 형식을 어겨 변환이 실패했다. 영문·한글로 시작하고 영문·숫자·한글·밑줄만 50자까지 쓸 수 있다.",
         "1", "이름 {0}"),
-    "색 %r 이 #RRGGBB 형식이 아니다.": ("화면 색이 #RRGGBB 형식이 아니어서 변환이 실패함", "1", "색 {0}"),
+    "색 %r 이 #RRGGBB 형식이 아니다.": ("화면 색이 #RRGGBB 형식이 아니어서 변환이 실패했다.", "1", "색 {0}"),
     "속성 표가 없다. 규격이 속성을 1건 이상 요구한다.": (
-        "속성 표가 없어 변환이 실패함. 규격이 속성을 1건 이상 요구함", "1", "속성 표 없음"),
+        "속성 표가 없어 변환이 실패했다. 규격이 속성을 1건 이상 요구한다.", "1", "속성 표 없음"),
     "속성 표에 '속성' 또는 '데이터 타입' 머리글이 없다.": (
-        "속성 표에 '속성' 또는 '데이터 타입' 머리글이 없어 변환이 실패함", "1", "머리글 없음"),
-    "속성 이름이 비어 있다.": ("속성 이름 칸이 비어 있어 변환이 실패함", "1", "속성 이름 빈칸"),
-    "%s 의 데이터 타입 %r 이 7종에 없다.": ("데이터 타입이 7종에 없어 변환이 실패함", "1", "데이터 타입 {1}"),
+        "속성 표에 '속성' 또는 '데이터 타입' 머리글이 없어 변환이 실패했다.", "1", "머리글 없음"),
+    "속성 이름이 비어 있다.": ("속성 이름 칸이 비어 있어 변환이 실패했다.", "1", "속성 이름 빈칸"),
+    "%s 의 데이터 타입 %r 이 7종에 없다.": ("데이터 타입이 7종에 없어 변환이 실패했다.", "1", "데이터 타입 {1}"),
     "%s 칸이 비어 있어 이 관계를 만들 수 없다.": (
-        "관계 행에 빈 칸이 있어 변환이 실패함. 규격이 관계 이름, 양끝 개념과 조인 속성, 방향을 요구함", "1", "빈 칸 {0}"),
-    "방향 %r 을 3종 중 하나로 읽을 수 없다.": ("관계 방향을 3종 가운데 하나로 읽을 수 없어 변환이 실패함", "1", "방향 {0}"),
+        "관계 행에 빈 칸이 있어 변환이 실패했다. 규격이 관계 이름, 양끝 개념과 조인 속성, 방향을 요구한다.", "1", "빈 칸 {0}"),
+    "방향 %r 을 3종 중 하나로 읽을 수 없다.": ("관계 방향을 3종 가운데 하나로 읽을 수 없어 변환이 실패했다.", "1", "방향 {0}"),
     "종류 %r 이 3종에 없다.": (
-        "데이터 구조 종류가 3종(CUSTOM·PARSING·DOC_TYPE)에 없어 변환이 실패함", "1", "종류 {0}"),
-    "컬럼 이름이 비어 있다.": ("컬럼 이름 칸이 비어 있어 변환이 실패함", "1", "컬럼 이름 빈칸"),
+        "데이터 구조 종류가 3종(CUSTOM·PARSING·DOC_TYPE)에 없어 변환이 실패했다.", "1", "종류 {0}"),
+    "컬럼 이름이 비어 있다.": ("컬럼 이름 칸이 비어 있어 변환이 실패했다.", "1", "컬럼 이름 빈칸"),
     "제목이 'Object Type 이름 ← Meta Type 이름' 형식이 아니다.": (
-        "매핑 제목이 '개념 이름 ← 데이터 구조 이름' 형식이 아니어서 변환이 실패함", "1", "제목 {title}"),
+        "매핑 제목이 '개념 이름 ← 데이터 구조 이름' 형식이 아니어서 변환이 실패했다.", "1", "제목 {title}"),
     "속성 매핑 표가 없어 이 연결을 만들 수 없다.": (
-        "속성 매핑 표가 없어 변환이 실패함. 규격이 속성 매핑을 1건 이상 요구함", "1", "속성 매핑 표 없음"),
-    "속성 매핑의 한쪽이 비어 있다.": ("속성 매핑 행의 한쪽 칸이 비어 있어 변환이 실패함", "1", "한쪽 칸 빈칸"),
+        "속성 매핑 표가 없어 변환이 실패했다. 규격이 속성 매핑을 1건 이상 요구한다.", "1", "속성 매핑 표 없음"),
+    "속성 매핑의 한쪽이 비어 있다.": ("속성 매핑 행의 한쪽 칸이 비어 있어 변환이 실패했다.", "1", "한쪽 칸 빈칸"),
 }
 
 # 소제목 뒤 표(DOC-11) 때문에 개념·매핑 블록에서 나는 변환 오류. 같은 블록의 DOC-11 행에 합친다(rule-catalog.md 4절)
@@ -142,135 +142,135 @@ NO_TABLE = ("속성 표가 없다. 규격이 속성을 1건 이상 요구한다.
 # 변환 스크립트 자동 채움. 메시지 형식 → (설명, 짚은 내용). 4.1 표 아래 '※ No.2 자동 채움' 주석이 된다.
 FILLED_TEXT = {
     "문서에 색이 없어 규격 필수값을 채웠다 (%s). 뜻은 없고 다른 색과 겹치지 않는다.": (
-        "문서에 색이 없어 규격 필수값인 화면 색을 채움. 색에는 뜻이 없고 다른 색과 겹치지 않음", "`{0}`"),
+        "문서에 색이 없어 규격 필수값인 화면 색을 채웠다. 색에는 뜻이 없고 다른 색과 겹치지 않는다", "`{0}`"),
 }
 
 # 규격 검사기. (등급, 코드, 메시지 형식) → (문제 설명, 해결 방안 번호, 짚은 내용). 코드가 '-' 면 코드 없는 지적이다.
 # 경고(SPC-02)는 의도한 것일 수 있는 지적만 방안 2(확인 결과를 검증 리포트에 적음)를 함께 둔다.
 SPEC_TEXT = {
     # 정의 파일의 형식. 변환 스크립트가 만든 파일에서는 나오지 않는다
-    ("error", "GOS50001", "최상위가 객체가 아니다."): ("정의 파일의 최상위가 객체가 아님. 반입할 수 없음", "1", None),
+    ("error", "GOS50001", "최상위가 객체가 아니다."): ("정의 파일의 최상위가 객체가 아니다. 반입할 수 없다.", "1", None),
     ("error", "GOS50001", "허용되지 않는 최상위 키다. 이 키가 있으면 반입 자체가 거부된다."): (
-        "정의 파일에 허용되지 않는 최상위 키가 있음. 반입 자체가 거부됨", "1", None),
+        "정의 파일에 허용되지 않는 최상위 키가 있다. 반입 자체가 거부된다.", "1", None),
     ("error", "GOS50001", "필수 배열이 없거나 배열이 아니다."): (
-        "정의 파일에 필수 배열이 없거나 배열이 아님. 반입할 수 없음", "1", None),
-    ("error", "GOS50001", "배열이 아니다."): ("배열이어야 하는 값이 배열이 아님. 반입할 수 없음", "1", None),
-    ("error", "GOS50001", "Object Type 항목이 객체가 아니다."): ("개념 항목이 객체가 아님. 반입할 수 없음", "1", None),
-    ("error", "GOS50001", "속성 항목이 객체가 아니다."): ("속성 항목이 객체가 아님. 반입할 수 없음", "1", None),
-    ("error", "GOS50001", "Link Type 항목이 객체가 아니다."): ("관계 항목이 객체가 아님. 반입할 수 없음", "1", None),
-    ("error", "GOS50001", "Meta Type 항목이 객체가 아니다."): ("데이터 구조 항목이 객체가 아님. 반입할 수 없음", "1", None),
-    ("error", "GOS50001", "컬럼 항목이 객체가 아니다."): ("컬럼 항목이 객체가 아님. 반입할 수 없음", "1", None),
-    ("error", "GOS50001", "Object Mapping 항목이 객체가 아니다."): ("매핑 항목이 객체가 아님. 반입할 수 없음", "1", None),
-    ("error", "GOS50001", "속성 매핑 항목이 객체가 아니다."): ("속성 매핑 항목이 객체가 아님. 반입할 수 없음", "1", None),
+        "정의 파일에 필수 배열이 없거나 배열이 아니다. 반입할 수 없다.", "1", None),
+    ("error", "GOS50001", "배열이 아니다."): ("배열이어야 하는 값이 배열이 아니다. 반입할 수 없다.", "1", None),
+    ("error", "GOS50001", "Object Type 항목이 객체가 아니다."): ("개념 항목이 객체가 아니다. 반입할 수 없다.", "1", None),
+    ("error", "GOS50001", "속성 항목이 객체가 아니다."): ("속성 항목이 객체가 아니다. 반입할 수 없다.", "1", None),
+    ("error", "GOS50001", "Link Type 항목이 객체가 아니다."): ("관계 항목이 객체가 아니다. 반입할 수 없다.", "1", None),
+    ("error", "GOS50001", "Meta Type 항목이 객체가 아니다."): ("데이터 구조 항목이 객체가 아니다. 반입할 수 없다.", "1", None),
+    ("error", "GOS50001", "컬럼 항목이 객체가 아니다."): ("컬럼 항목이 객체가 아니다. 반입할 수 없다.", "1", None),
+    ("error", "GOS50001", "Object Mapping 항목이 객체가 아니다."): ("매핑 항목이 객체가 아니다. 반입할 수 없다.", "1", None),
+    ("error", "GOS50001", "속성 매핑 항목이 객체가 아니다."): ("속성 매핑 항목이 객체가 아니다. 반입할 수 없다.", "1", None),
     ("warning", "GOS61337", "내부 마커 키다. 반입 과정에서 제거된다."): (
-        "정의 파일에 내부 표시용 키가 있음. 반입 과정에서 제거됨", "1", None),
+        "정의 파일에 내부 표시용 키가 있다. 반입 과정에서 제거된다.", "1", None),
     ("error", "GOS61203", "objectTypes 와 linkTypes 가 모두 0건이다. 반입은 되지만 적용이 거부된다."): (
-        "개념과 관계가 모두 0건임. 반입은 되나 적용이 거부됨", "1", None),
+        "개념과 관계가 모두 0건이다. 반입은 되나 적용이 거부된다.", "1", None),
     ("warning", "-", "시스템 값이다. 파일에 넣어도 반입 과정에서 제거된다."): (
-        "시스템이 정하는 키가 들어 있음. 반입 과정에서 제거됨", "1", None),
+        "시스템이 정하는 키가 들어 있다. 반입 과정에서 제거된다.", "1", None),
     ("warning", "-", "반입이 읽어 주는 별칭이지만 규격 키가 아니다."): (
-        "규격 키가 아닌 별칭 키를 씀. 반입은 읽어 주나 규격과 다름", "1", None),
+        "규격 키가 아닌 별칭 키를 쓴다. 반입은 읽어 주나 규격과 다르다.", "1", None),
     # 개념과 속성
-    ("error", "GOS61002", "이름이 없다."): ("개념 이름이 없음. 반입할 수 없음", "1", None),
+    ("error", "GOS61002", "이름이 없다."): ("개념 이름이 없다. 반입할 수 없다.", "1", None),
     ("error", "GOS61002", "이름 형식 위반: %r. 영문·한글로 시작하고 영문·숫자·한글·밑줄만, 50자까지."): (
-        "개념 이름이 규격 형식을 어김. 영문·한글로 시작하고 영문·숫자·한글·밑줄만 50자까지 쓸 수 있음", "1", None),
+        "개념 이름이 규격 형식을 어긴다. 영문·한글로 시작하고 영문·숫자·한글·밑줄만 50자까지 쓸 수 있다.", "1", None),
     ("error", "GOS61003", "설명이 %d자다. 5000자를 넘을 수 없다."): (
-        "개념 설명이 5000자를 넘음. 반입할 수 없음", "1", "설명 {0}자"),
-    ("error", "GOS61004", "화면 색상이 없다."): ("화면 색이 없음. 반입할 수 없음", "1", None),
-    ("warning", "-", "색상이 #RRGGBB 형식이 아니다: %r"): ("화면 색이 #RRGGBB 형식이 아님", "1", "색 {0}"),
+        "개념 설명이 5000자를 넘는다. 반입할 수 없다.", "1", "설명 {0}자"),
+    ("error", "GOS61004", "화면 색상이 없다."): ("화면 색이 없다. 반입할 수 없다.", "1", None),
+    ("warning", "-", "색상이 #RRGGBB 형식이 아니다: %r"): ("화면 색이 #RRGGBB 형식이 아니다.", "1", "색 {0}"),
     ("error", "GOS61005", "속성이 0건이다. 1건 이상 있어야 한다."): (
-        "속성이 0건임. 개념마다 속성이 1건 이상 있어야 함", "1", None),
-    ("error", "-", "속성 이름이 없다."): ("속성 이름이 없음. 반입할 수 없음", "1", None),
+        "속성이 0건이다. 개념마다 속성이 1건 이상 있어야 한다.", "1", None),
+    ("error", "-", "속성 이름이 없다."): ("속성 이름이 없다. 반입할 수 없다.", "1", None),
     ("error", "-", "데이터 타입이 %r 이다. 7종 중 하나여야 한다."): (
-        "속성의 데이터 타입이 7종에 없음. 반입할 수 없음", "1", "데이터 타입 {0}"),
+        "속성의 데이터 타입이 7종에 없다. 반입할 수 없다.", "1", "데이터 타입 {0}"),
     ("error", "-", "표시 순서가 %r 이다. 1 이상의 정수여야 한다."): (
-        "속성의 표시 순서가 1 이상의 정수가 아님. 반입할 수 없음", "1", "표시 순서 {0}"),
+        "속성의 표시 순서가 1 이상의 정수가 아니다. 반입할 수 없다.", "1", "표시 순서 {0}"),
     ("warning", "-", "설명이 %d자다. 저장 한계인 5000자를 넘는다."): (
-        "설명이 저장 한계인 5000자를 넘음. 넘는 부분이 저장되지 않을 수 있음", "1", "설명 {0}자"),
+        "설명이 저장 한계인 5000자를 넘는다. 넘는 부분이 저장되지 않을 수 있다.", "1", "설명 {0}자"),
     ("error", "GOS61010", "속성 이름이 %d번 나온다. 한 Object Type 안에서 유일해야 한다."): (
-        "같은 이름의 속성이 둘 이상 있음. 속성 이름은 개념 안에서 유일해야 함", "1", "같은 이름 {0}건"),
+        "같은 이름의 속성이 둘 이상 있다. 속성 이름은 개념 안에서 유일해야 한다.", "1", "같은 이름 {0}건"),
     ("error", "-", "표시 순서가 겹친다: %s. 저장 단계의 유일 제약을 어긴다."): (
-        "속성의 표시 순서가 겹침. 저장 단계에서 거부됨", "1", "표시 순서 {0}"),
-    ("warning", "-", "표시 순서가 1부터 연속이 아니다: %s"): ("속성의 표시 순서가 1부터 연속이 아님", "1", "표시 순서 {0}"),
+        "속성의 표시 순서가 겹친다. 저장 단계에서 거부된다.", "1", "표시 순서 {0}"),
+    ("warning", "-", "표시 순서가 1부터 연속이 아니다: %s"): ("속성의 표시 순서가 1부터 연속이 아니다.", "1", "표시 순서 {0}"),
     ("error", "GOS61006", "대표 표시 속성(isTitleKey)이 없다. 정확히 1개 있어야 한다."): (
-        "대표 표시 속성이 없음. 개념마다 1건이 있어야 함", "1", None),
+        "대표 표시 속성이 없다. 개념마다 1건이 있어야 한다.", "1", None),
     ("error", "GOS61007", "대표 표시 속성이 %d개다(%s). 정확히 1개여야 한다."): (
-        "대표 표시 속성이 2건 이상임. 개념마다 1건만 허용됨", "1", "대표 표시 속성 {0}건: {1}"),
+        "대표 표시 속성이 2건 이상이다. 개념마다 1건만 허용된다.", "1", "대표 표시 속성 {0}건: {1}"),
     ("error", "GOS61008", "식별 속성(isPrimaryKey)이 %d개다(%s). 1개까지만 쓸 수 있다."): (
-        "식별 속성이 2건 이상임. 개념마다 1건까지만 쓸 수 있음", "1", "식별 속성 {0}건: {1}"),
+        "식별 속성이 2건 이상이다. 개념마다 1건까지만 쓸 수 있다.", "1", "식별 속성 {0}건: {1}"),
     ("error", "GOS61011", "Object Type 이름이 %d번 나온다. 파일 안에서 유일해야 한다."): (
-        "같은 이름의 개념이 둘 이상 있음. 개념 이름은 정의 문서 안에서 유일해야 함", "1", "같은 이름 {0}건"),
+        "같은 이름의 개념이 둘 이상 있다. 개념 이름은 정의 문서 안에서 유일해야 한다.", "1", "같은 이름 {0}건"),
     # 관계
-    ("error", "GOS61102", "관계 이름이 없다."): ("관계 이름이 없음. 반입할 수 없음", "1", None),
+    ("error", "GOS61102", "관계 이름이 없다."): ("관계 이름이 없다. 반입할 수 없다.", "1", None),
     ("warning", "-", "조인 속성의 데이터 타입이 다르다(%s.%s=%s, %s.%s=%s). 값이 맞지 않아 관계가 비어 있을 수 있다."): (
-        "양쪽 조인 속성의 데이터 타입이 다름. 값이 맞지 않아 관계가 비어 있을 수 있음", "1, 2",
+        "양쪽 조인 속성의 데이터 타입이 다르다. 값이 맞지 않아 관계가 비어 있을 수 있다.", "1, 2",
         "{0}.{1} {2}, {3}.{4} {5}"),
-    ("error", "GOS61103", "관계 방향이 없다."): ("관계 방향이 없음. 반입할 수 없음", "1", None),
-    ("error", "GOS61103", "관계 방향이 %r 이다."): ("관계 방향이 규격의 3종에 없음. 반입할 수 없음", "1", "방향 {0}"),
+    ("error", "GOS61103", "관계 방향이 없다."): ("관계 방향이 없다. 반입할 수 없다.", "1", None),
+    ("error", "GOS61103", "관계 방향이 %r 이다."): ("관계 방향이 규격의 3종에 없다. 반입할 수 없다.", "1", "방향 {0}"),
     ("error", "GOS61107", "%s Object Type 이 비어 있다."): (
-        "관계의 양끝 개념 가운데 한쪽이 비어 있음. 관계를 풀 수 없음", "1", "{0} 쪽"),
+        "관계의 양끝 개념 가운데 한쪽이 비어 있다. 관계를 풀 수 없다.", "1", "{0} 쪽"),
     ("error", "GOS61107", "%r 은 이 파일의 objectTypes 에 없다. 관계는 파일 안의 Object Type 으로만 풀린다."): (
-        "관계의 양끝 개념 가운데 정의 문서에 없는 개념이 있음. 관계를 풀 수 없음", "1", "개념 {0}"),
+        "관계의 양끝 개념 가운데 정의 문서에 없는 개념이 있다. 관계를 풀 수 없다.", "1", "개념 {0}"),
     ("error", "GOS61106", "자기 참조 관계다(%s → %s). 규격이 막는다."): (
-        "출발과 도착이 같은 개념인 자기 참조 관계임. 규격이 막음", "1", None),
+        "출발과 도착이 같은 개념인 자기 참조 관계다. 규격이 막는다.", "1", None),
     ("error", "GOS61108", "%s 쪽 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다."): (
-        "관계의 조인 속성이 없음. 관계 이름만으로는 링크가 성립하지 않음", "1", "{0} 쪽"),
+        "관계의 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다.", "1", "{0} 쪽"),
     ("error", "GOS61110", "%s 쪽 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다."): (
-        "관계의 조인 속성이 없음. 관계 이름만으로는 링크가 성립하지 않음", "1", "{0} 쪽"),
+        "관계의 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다.", "1", "{0} 쪽"),
     ("error", "GOS61109", "%r 은 %s 의 속성이 아니다."): (
-        "조인 속성이 양끝 개념의 속성에 없음. 관계가 이어지지 않음", "1", "조인 속성 {0}"),
+        "조인 속성이 양끝 개념의 속성에 없다. 관계가 이어지지 않는다.", "1", "조인 속성 {0}"),
     ("error", "GOS61111", "%r 은 %s 의 속성이 아니다."): (
-        "조인 속성이 양끝 개념의 속성에 없음. 관계가 이어지지 않음", "1", "조인 속성 {0}"),
+        "조인 속성이 양끝 개념의 속성에 없다. 관계가 이어지지 않는다.", "1", "조인 속성 {0}"),
     ("warning", "-", "%s 에 식별 속성이 없어 %r 값이 유일한지 알 수 없다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."): (
-        "도착 개념에 식별 속성이 없어 조인 값이 유일한지 알 수 없음. 값이 반복되면 관계가 의도보다 넓게 이어짐", "1, 2",
+        "도착 개념에 식별 속성이 없어 조인 값이 유일한지 알 수 없다. 값이 반복되면 관계가 의도보다 넓게 이어진다.", "1, 2",
         "조인 속성 {1}"),
     ("warning", "-", "%r 은 %s 의 식별 속성(%s)이 아니다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."): (
-        "도착 쪽 조인 속성이 식별 속성이 아님. 값이 반복되면 관계가 의도보다 넓게 이어짐", "1, 2",
+        "도착 쪽 조인 속성이 식별 속성이 아니다. 값이 반복되면 관계가 의도보다 넓게 이어진다.", "1, 2",
         "조인 속성 {0}, 식별 속성 '{2}'"),
     ("error", "GOS61105", "이름·양끝·조인 속성·방향이 모두 같은 Link Type 이 %d건이다."): (
-        "이름·양끝·조인 속성·방향이 모두 같은 관계가 둘 이상 있음", "1", "같은 관계 {0}건"),
+        "이름·양끝·조인 속성·방향이 모두 같은 관계가 둘 이상 있다.", "1", "같은 관계 {0}건"),
     ("warning", "GOS61330", "같은 이름으로 양끝이 다른 관계가 %d건이다. 허용되지만 화면에서 구분되지 않는다."): (
-        "같은 이름으로 양끝이 다른 관계가 있음. 허용되나 화면에서 구분되지 않음", "1, 2",
+        "같은 이름으로 양끝이 다른 관계가 있다. 허용되나 화면에서 구분되지 않는다.", "1, 2",
         None),     # 건수는 양끝 조합 수라 행 수와 달라 적지 않는다
     # 데이터 구조와 컬럼
-    ("error", "-", "Meta Type 이름이 없다."): ("데이터 구조 이름이 없음. 반입할 수 없음", "1", None),
+    ("error", "-", "Meta Type 이름이 없다."): ("데이터 구조 이름이 없다. 반입할 수 없다.", "1", None),
     ("error", "-", "종류가 %r 이다."): (
-        "데이터 구조 종류가 3종(CUSTOM·PARSING·DOC_TYPE)에 없음. 반입할 수 없음", "1", "종류 {0}"),
-    ("error", "-", "컬럼 이름이 없다."): ("컬럼 이름이 없음. 반입할 수 없음", "1", None),
-    ("error", "-", "데이터 타입이 %r 이다."): ("컬럼의 데이터 타입이 7종에 없음. 반입할 수 없음", "1", "데이터 타입 {0}"),
+        "데이터 구조 종류가 3종(CUSTOM·PARSING·DOC_TYPE)에 없다. 반입할 수 없다.", "1", "종류 {0}"),
+    ("error", "-", "컬럼 이름이 없다."): ("컬럼 이름이 없다. 반입할 수 없다.", "1", None),
+    ("error", "-", "데이터 타입이 %r 이다."): ("컬럼의 데이터 타입이 7종에 없다. 반입할 수 없다.", "1", "데이터 타입 {0}"),
     ("warning", "-", "설명이 %d자다. Meta Type 컬럼 설명은 1000자까지다."): (
-        "컬럼 설명이 1000자를 넘음. 넘는 부분이 저장되지 않을 수 있음", "1", "설명 {0}자"),
+        "컬럼 설명이 1000자를 넘는다. 넘는 부분이 저장되지 않을 수 있다.", "1", "설명 {0}자"),
     ("error", "-", "컬럼 이름이 %d번 나온다."): (
-        "같은 이름의 컬럼이 둘 이상 있음. 컬럼 이름은 데이터 구조 안에서 유일해야 함", "1", "같은 이름 {0}건"),
+        "같은 이름의 컬럼이 둘 이상 있다. 컬럼 이름은 데이터 구조 안에서 유일해야 한다.", "1", "같은 이름 {0}건"),
     ("error", "GOS61018", "Meta Type 이름이 %d번 나온다. 파일 안에서 유일해야 한다."): (
-        "같은 이름의 데이터 구조가 둘 이상 있음. 데이터 구조 이름은 정의 문서 안에서 유일해야 함", "1", "같은 이름 {0}건"),
+        "같은 이름의 데이터 구조가 둘 이상 있다. 데이터 구조 이름은 정의 문서 안에서 유일해야 한다.", "1", "같은 이름 {0}건"),
     # 매핑
-    ("error", "GOS61021", "연결할 Object Type 이름이 없다."): ("매핑할 개념 이름이 없음. 반입할 수 없음", "1", None),
+    ("error", "GOS61021", "연결할 Object Type 이름이 없다."): ("매핑할 개념 이름이 없다. 반입할 수 없다.", "1", None),
     ("error", "GOS61021", "%r 은 이 파일의 objectTypes 에 없다. 반입 시 이 항목은 조용히 버려진다."): (
-        "매핑한 개념이 정의 문서에 없음. 반입할 때 오류 없이 이 매핑이 반입되지 않음", "1", None),
-    ("error", "-", "연결할 Meta Type 이름이 없다."): ("매핑할 데이터 구조 이름이 없음. 반입할 수 없음", "1", None),
+        "매핑한 개념이 정의 문서에 없다. 반입할 때 오류 없이 이 매핑이 반입되지 않는다.", "1", None),
+    ("error", "-", "연결할 Meta Type 이름이 없다."): ("매핑할 데이터 구조 이름이 없다. 반입할 수 없다.", "1", None),
     ("error", "-", "%r 이 metaTypes 블록에 없다. 파일 안에서 대조할 수 없다."): (
-        "매핑한 데이터 구조가 Meta Type 절에 없음. 컬럼을 대조할 수 없음", "1", None),
+        "매핑한 데이터 구조가 Meta Type 절에 없다. 컬럼을 대조할 수 없다.", "1", None),
     ("error", "GOS61016", "속성 매핑이 0건이다. 반입은 되지만 적용이 막힌다."): (
-        "속성 매핑이 0건임. 반입은 되나 적용이 막힘", "1", None),
-    ("error", "-", "Object Type 속성 이름이 없다."): ("속성 매핑 행의 개념 속성 이름이 없음. 반입할 수 없음", "1", None),
-    ("error", "GOS61022", "%r 은 %s 의 속성이 아니다."): ("매핑한 속성이 개념의 속성에 없음. 반입할 수 없음", "1", None),
-    ("error", "-", "Meta Type 컬럼 이름이 없다."): ("속성 매핑 행의 컬럼 이름이 없음. 반입할 수 없음", "1", None),
+        "속성 매핑이 0건이다. 반입은 되나 적용이 막힌다.", "1", None),
+    ("error", "-", "Object Type 속성 이름이 없다."): ("속성 매핑 행의 개념 속성 이름이 없다. 반입할 수 없다.", "1", None),
+    ("error", "GOS61022", "%r 은 %s 의 속성이 아니다."): ("매핑한 속성이 개념의 속성에 없다. 반입할 수 없다.", "1", None),
+    ("error", "-", "Meta Type 컬럼 이름이 없다."): ("속성 매핑 행의 컬럼 이름이 없다. 반입할 수 없다.", "1", None),
     ("error", "GOS61015", "%r 은 %s 의 컬럼이 아니다."): (
-        "매핑한 컬럼이 데이터 구조의 컬럼에 없음. 반입할 수 없음", "1", "컬럼 {0}"),
+        "매핑한 컬럼이 데이터 구조의 컬럼에 없다. 반입할 수 없다.", "1", "컬럼 {0}"),
     ("warning", "-", "타입이 다르다(%s.%s=%s, %s.%s=%s)."): (
-        "속성과 매핑한 컬럼의 데이터 타입이 다름", "1, 2", "{0}.{1} {2}, {3}.{4} {5}"),
+        "속성과 매핑한 컬럼의 데이터 타입이 다르다.", "1, 2", "{0}.{1} {2}, {3}.{4} {5}"),
     ("error", "GOS61020", "%r 이 %d번 연결됐다. 한 Object Mapping 안에서 유일해야 한다."): (
-        "한 매핑 안에서 같은 속성을 둘 이상 매핑함. 속성은 매핑마다 한 번만 쓸 수 있음", "1", "같은 속성 {1}건"),
+        "한 매핑 안에서 같은 속성을 둘 이상 매핑한다. 속성은 매핑마다 한 번만 쓸 수 있다.", "1", "같은 속성 {1}건"),
     ("error", "GOS61019", "같은 (Object Type, Meta Type) 쌍이 %d건이다."): (
-        "같은 개념과 데이터 구조를 잇는 매핑이 둘 이상 있음", "1", "같은 매핑 {0}건"),
+        "같은 개념과 데이터 구조를 잇는 매핑이 둘 이상 있다.", "1", "같은 매핑 {0}건"),
     ("warning", "GOS61337", "objectMapping 에서 참조되지 않는다. 반입 과정에서 제거된다."): (
-        "어느 매핑도 쓰지 않는 데이터 구조임. 반입 과정에서 제거됨", "1", None),
+        "어느 매핑도 쓰지 않는 데이터 구조다. 반입 과정에서 제거된다.", "1", None),
     # 보류. 수집하지 않는 행이다. 행으로 적지 않고 4.1 No.2 결과에 보류 건수로만 센다(이 스킬 범위 밖)
     ("deferred", "GOS61017", "데이터 연결이 없는 Object Type %d건: %s"): (
-        "데이터가 연결되지 않은 개념임. 적용하려면 대상 환경에서 데이터 구조를 연결해야 함", NONE, None),
+        "데이터가 연결되지 않은 개념이다. 적용하려면 대상 환경에서 데이터 구조를 연결해야 한다.", NONE, None),
     ("deferred", "GOS61014", "Meta Type %d건은 반입으로 만들어지지 않는다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다."): (
-        "반입으로 만들어지지 않는 데이터 구조임. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 함", NONE, None),
+        "반입으로 만들어지지 않는 데이터 구조다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다.", NONE, None),
 }
 
 # %r 로 적힌 값: 따옴표로 싼 문자열, 또는 None·숫자 같은 한 낱말
@@ -287,7 +287,7 @@ class MismatchError(CollectError):
 
 
 # MismatchError 로 멈췄을 때 할 일. 수집·검증 분석 스크립트가 함께 쓴다.
-MISMATCH_HINT = "스킬 스크립트·규칙 목록 문서·converter 쪽 문제라 입력이나 옵션으로 풀리지 않음. 스크립트를 고치지 말고 사용자에게 알림"
+MISMATCH_HINT = "스킬 스크립트·규칙 목록 문서·converter 쪽 문제라 입력이나 옵션으로 풀리지 않는다. 스크립트를 고치지 말고 사용자에게 알린다"
 # 멈춤 JSON 의 code. stop-catalog.md 1장 표의 코드 이름이다
 STOP_CODE = {2: "COLLECT_INPUT", 3: "SKILL_VERSION_MISMATCH"}
 
@@ -425,9 +425,9 @@ def cq_hash(paths):
             with open(p, "rb") as f:
                 hashes.append(hashlib.sha256(f.read()).hexdigest())
         except FileNotFoundError:
-            raise CollectError("CQ 문서가 없음: %s" % p)
+            raise CollectError("CQ 문서가 없다: %s" % p)
         except OSError as e:
-            raise CollectError("CQ 문서를 읽지 못함: %s (%s)" % (p, e.strerror or e))
+            raise CollectError("CQ 문서를 읽지 못했다: %s (%s)" % (p, e.strerror or e))
     if not hashes:
         return None
     if len(hashes) == 1:
@@ -476,19 +476,19 @@ def run_json(args, who, codes=(0, 1)):
         p = subprocess.run([sys.executable] + args, capture_output=True, text=True,
                            encoding="utf-8", timeout=TIMEOUT, env=env)
     except subprocess.TimeoutExpired:
-        raise MismatchError("%s가 %d초 안에 끝나지 않음" % (who, TIMEOUT))
+        raise MismatchError("%s가 %d초 안에 끝나지 않았다" % (who, TIMEOUT))
     except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as e:
-        raise MismatchError("%s를 수행하지 못함: %s" % (who, e))
+        raise MismatchError("%s를 수행하지 못했다: %s" % (who, e))
     err = (p.stderr or "").strip().splitlines()
     if p.returncode not in codes:
-        raise MismatchError("%s가 종료 코드 %d로 끝남%s"
+        raise MismatchError("%s가 종료 코드 %d로 끝났다%s"
                            % (who, p.returncode, ": " + err[-1] if err else ""))
     try:
         data = json.loads(p.stdout)
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        raise MismatchError("%s가 JSON 을 내지 못함(종료 코드 %d)%s"
+        raise MismatchError("%s가 JSON 을 내지 못했다(종료 코드 %d)%s"
                            % (who, p.returncode, ": " + err[-1] if err else ""))
     return data, p.returncode
 
@@ -498,7 +498,7 @@ def converter_scripts(folder):
     paths = [os.path.join(folder, "scripts", n) for n in CONVERTER_FILES]
     missing = [p for p in paths if not os.path.isfile(p)]
     if missing:
-        raise CollectError("--converter 폴더에 스크립트가 없음: %s" % ", ".join(missing))
+        raise CollectError("--converter 폴더에 스크립트가 없다: %s" % ", ".join(missing))
     return paths
 
 
@@ -518,18 +518,18 @@ def doc_rows(rules, checked):
     rows, counts = [], {g: 0 for g in rc.GRADES}
     found = checked.get("걸린 것")
     if not isinstance(found, list):
-        raise MismatchError("정의 문서 검사기 출력에 '걸린 것' 칸이 없음")
+        raise MismatchError("정의 문서 검사기 출력에 '걸린 것' 칸이 없다")
     for f in found:
         try:
             rule, case = f["규칙"], f["경우"]
             where, line, excerpt, at = f["위치"], f["줄"], f["발췌"], f["발췌 줄"]
         except (KeyError, TypeError):
-            raise MismatchError("정의 문서 검사기 출력에 규칙·위치·발췌 칸이 없음. 검사기 판본을 확인함")
+            raise MismatchError("정의 문서 검사기 출력에 규칙·위치·발췌 칸이 없다. 검사기 판본을 확인한다")
         texts = DOC_TEXT.get((rule, case))
         if texts is None:
             raise MismatchError("변환표에 없는 정의 문서 검사 지적: %s %s" % (rule, case or "(경우 없음)"))
         if rule not in rules or rule not in rc.COLLECTED:
-            raise MismatchError("정의 문서 검사기가 낸 규칙이 규칙 목록에 없음: %s" % rule)
+            raise MismatchError("정의 문서 검사기가 낸 규칙이 규칙 목록에 없다: %s" % rule)
         counts[rules.get(rule)["등급"]] += 1
         rows.append(dict(make_row(rules, rule, NONE, where, line, texts[0],
                                   "정의 문서 %d줄: %s" % (at, excerpt), texts[1]), 경우=case))
@@ -544,18 +544,18 @@ def converter_where(idx, where):
         el = idx.element_at(n) if 1 <= n <= len(idx.lines) else None
         if (el is None or el.line != n or el.kind not in ("개념", "데이터 구조", "매핑")
                 or not re.fullmatch(r"###\s+%s\s*" % re.escape(title), idx.lines[n - 1])):
-            raise MismatchError("변환 스크립트가 짚은 제목 줄을 색인이 찾지 못함: %s" % where)
+            raise MismatchError("변환 스크립트가 짚은 제목 줄을 색인이 찾지 못했다: %s" % where)
         return idx.locate_line(n), n, "'%s'" % title
     m = re.fullmatch(r"(\d+)줄", where or "")
     if m:
         n = int(m.group(1))
         el = idx.element_at(n) if 1 <= n <= len(idx.lines) else None
         if el is None or el.line != n or el.kind not in ("속성", "관계", "컬럼", "매핑 속성"):
-            raise MismatchError("변환 스크립트가 짚은 표 행을 색인이 찾지 못함: %s" % where)
+            raise MismatchError("변환 스크립트가 짚은 표 행을 색인이 찾지 못했다: %s" % where)
         return idx.locate_line(n), n, ""
     if where == "문서 전체":
-        raise CollectError("변환 스크립트가 문서 전체를 짚음. 서식 네 절을 갖춘 정의 문서인지 확인함")
-    raise MismatchError("변환 스크립트의 위치 형식을 읽지 못함: %s" % where)
+        raise CollectError("변환 스크립트가 문서 전체를 짚었다. 서식 네 절을 갖춘 정의 문서인지 확인한다")
+    raise MismatchError("변환 스크립트의 위치 형식을 읽지 못했다: %s" % where)
 
 
 def convert_rows(rules, idx, built):
@@ -564,13 +564,13 @@ def convert_rows(rules, idx, built):
     for f in built.get("findings", []):
         level, message = f.get("level"), f.get("message")
         if level not in ("error", "filled"):
-            raise MismatchError("변환 스크립트 지적의 단계가 정해진 값이 아님: %r" % (level,))
+            raise MismatchError("변환 스크립트 지적의 단계가 정해진 값이 아니다: %r" % (level,))
         table = _CONVERT if level == "error" else _FILLED
         texts, values = lookup(table, None, message)
         if texts is None:
             raise MismatchError("변환표에 없는 변환 스크립트 메시지: %s" % message)
         if texts[0] is None:
-            raise CollectError("변환 스크립트가 서식이 아닌 문서로 봄: %s" % message)
+            raise CollectError("변환 스크립트가 서식이 아닌 문서로 봤다: %s" % message)
         where, line, title = converter_where(idx, f.get("where"))
         if level == "error":
             rows.append(dict(make_row(rules, "CNV-01", NONE, where, line, texts[0],
@@ -607,7 +607,7 @@ def split_check(code, values, names):
     if same and code == "GOS61017":
         same = values[1] == ", ".join(unique)
     if not same:
-        raise MismatchError("규격 검사기가 짚은 대상이 색인과 다름: %s(규격 검사기 %s건, 색인 %d건%s)"
+        raise MismatchError("규격 검사기가 짚은 대상이 색인과 다르다: %s(규격 검사기 %s건, 색인 %d건%s)"
                             % (code, values[0], len(unique), ": " + ", ".join(unique) if unique else ""))
 
 
@@ -628,17 +628,17 @@ def spec_elements(idx, document, code, path, values=()):
         split_check(code, values, [e.name for e in found])
         els = [(e, "objectTypes[%d]" % e.json) for e in found]
     elif path in di.TOP_KEYS:
-        raise MismatchError("배열 전체를 짚은 규격 검사기 지적이라 요소로 나눌 수 없음: %s %s" % (code, path))
+        raise MismatchError("배열 전체를 짚은 규격 검사기 지적이라 요소로 나눌 수 없다: %s %s" % (code, path))
     else:
         try:
             found = idx.resolve(path, row_names=code in NAME_PATH_CODES)
         except di.PathError as e:
-            raise MismatchError("규격 검사기 경로를 정의 문서 위치로 되돌리지 못함: %s" % e)
+            raise MismatchError("규격 검사기 경로를 정의 문서 위치로 되돌리지 못했다: %s" % e)
         if code == "GOS61105":
             found = duplicated_links(found, document)
         els = [(e, path) for e in found]
     if not els:
-        raise MismatchError("규격 검사기가 짚은 요소를 정의 문서에서 찾지 못함: %s %s" % (code, path))
+        raise MismatchError("규격 검사기가 짚은 요소를 정의 문서에서 찾지 못했다: %s %s" % (code, path))
     return els
 
 
@@ -723,17 +723,17 @@ def condition(definition, converter=None, spec_skipped=False, warn_mark=None, cq
     다시 수집이 실패해도 '정의 문서가 바뀜' 으로 알리기 위해서다.
     """
     if converter and spec_skipped:
-        raise CollectError("--converter 와 --spec-skipped 를 함께 줌. 둘 가운데 하나만 줌")
+        raise CollectError("--converter 와 --spec-skipped 를 함께 줬다. 둘 가운데 하나만 준다")
     if not converter and not spec_skipped:
-        raise CollectError("--converter 와 --spec-skipped 가운데 하나를 주지 않음")
+        raise CollectError("--converter 와 --spec-skipped 가운데 하나를 주지 않았다")
     mark = MARK if warn_mark is None else warn_mark
     if not mark:
-        raise CollectError("--warn-mark 가 비었음")
+        raise CollectError("--warn-mark 가 비었다")
     scripts = converter_scripts(converter) if converter else None
     try:
         di.read_text(definition)
     except di.ReadError as e:
-        raise CollectError("정의 문서를 읽지 못함: %s (%s)" % (e.path, e.problem))
+        raise CollectError("정의 문서를 읽지 못했다: %s (%s)" % (e.path, e.problem))
     cond = {"정의 문서": file_hash(definition), "CQ 문서": cq_hash(cq), "경고 기호": mark,
             "규격 검사": "수행" if scripts else "미수행",
             "converter": version_hash(scripts) if scripts else None,
@@ -750,7 +750,7 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
     try:
         rules = rc.load()
     except rc.RuleError as e:
-        raise MismatchError("규칙 목록 문서 확인에 걸림: %s" % e)
+        raise MismatchError("규칙 목록 문서 확인에 걸렸다: %s" % e)
     scripts = converter_scripts(converter) if converter else None
     mark = cond["경고 기호"]
     text = di.read_text(definition)
@@ -775,7 +775,7 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
         args = [CHECKER, "--json", "--warn-mark=" + mark]
         checked, _ = run_json(args + ["--", target], "정의 문서 검사기", codes=(0, 1, 2))
         if not checked.get("읽힘"):
-            raise CollectError("정의 문서 검사기가 정의 문서를 읽지 못함: %s" % checked.get("까닭", "까닭 없음"))
+            raise CollectError("정의 문서 검사기가 정의 문서를 읽지 못했다: %s" % checked.get("까닭", "까닭 없음"))
         idx = di.DefinitionIndex(text.splitlines())
         doc, no1 = doc_rows(rules, checked)
 
@@ -783,20 +783,20 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
             out = os.path.join(tmp, "definition.json")
             built, _ = run_json([scripts[0], "-o", out, "--json", "--", target], "변환 스크립트")
             if not isinstance(built.get("findings"), list) or not isinstance(built.get("document"), dict):
-                raise MismatchError("변환 스크립트 출력에 findings·document 가 없음")
+                raise MismatchError("변환 스크립트 출력에 findings·document 가 없다")
             gaps = idx.mismatches(built["document"])
             if gaps:
-                raise MismatchError("색인과 변환 스크립트가 정의 문서를 다르게 읽음: %s" % "; ".join(gaps[:3]))
+                raise MismatchError("색인과 변환 스크립트가 정의 문서를 다르게 읽었다: %s" % "; ".join(gaps[:3]))
             cnv, filled = convert_rows(rules, idx, built)
             if cnv:
                 no2.update({"결과": "실패", "변환 Error": len(cnv)})
                 filled = {}     # 정의 파일이 만들어지지 않았으므로 채운 값도 남지 않는다
             else:
                 if not os.path.isfile(out):
-                    raise MismatchError("변환 스크립트가 오류 없이 끝났으나 정의 파일을 쓰지 않음")
+                    raise MismatchError("변환 스크립트가 오류 없이 끝났으나 정의 파일을 쓰지 않았다")
                 checked_spec, _ = run_json([scripts[1], "--json", "--", out], "규격 검사기")
                 if not isinstance(checked_spec.get("findings"), list):
-                    raise MismatchError("규격 검사기 출력에 findings 가 없음")
+                    raise MismatchError("규격 검사기 출력에 findings 가 없다")
                 spc, deferred = spec_rows(rules, idx, built["document"], checked_spec)
                 no2.update({"결과": "성공",
                             "규격 Error": sum(r["규칙"] == "SPC-01" for r in spc),
@@ -911,7 +911,7 @@ def main():
                          warn_mark=args.warn_mark, cq=args.cq)
     except Exception as e:      # 입력이나 옵션 문제는 종료 코드 2, 스킬 판본 문제와 예상하지 못한 오류는 3, 출력 쓰기 실패는 4 로 멈춘다. 1 은 쓰지 않는 값이다
         mismatch = isinstance(e, MismatchError) or not isinstance(e, CollectError)
-        why = str(e) if isinstance(e, CollectError) else "수집 스크립트가 예상하지 못한 오류로 멈춤(%s: %s)" % (
+        why = str(e) if isinstance(e, CollectError) else "수집 스크립트가 예상하지 못한 오류로 멈췄다(%s: %s)" % (
             type(e).__name__, e)
         if args.json:
             try:
@@ -923,11 +923,11 @@ def main():
                 print()
                 sys.stdout.flush()
             except OSError as err:
-                print("수집 결과를 내지 못함: %s" % (err.strerror or err), file=sys.stderr)
+                print("수집 결과를 내지 못했다: %s" % (err.strerror or err), file=sys.stderr)
                 os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
                 return 4
         else:
-            print("수집하지 않음: %s" % why, file=sys.stderr)
+            print("수집하지 않았다: %s" % why, file=sys.stderr)
             if mismatch:
                 print("스킬 스크립트·규칙 목록 문서·converter 쪽 문제라 입력이나 옵션으로 풀리지 않는다. "
                       "스크립트를 고치지 말고 사용자에게 알린다. 지적 목록 행은 내지 않았다.", file=sys.stderr)
@@ -942,7 +942,7 @@ def main():
             print(render(result))
         sys.stdout.flush()
     except OSError as e:
-        print("수집 결과를 내지 못함: %s" % (e.strerror or e), file=sys.stderr)
+        print("수집 결과를 내지 못했다: %s" % (e.strerror or e), file=sys.stderr)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 4
     return 0

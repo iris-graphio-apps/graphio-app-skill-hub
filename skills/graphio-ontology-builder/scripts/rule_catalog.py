@@ -27,7 +27,7 @@ DEFAULT_PATH = os.path.normpath(os.path.join(HERE, "..", "references", "rule-cat
 
 # 스킬 판본. 설치된 스킬은 저장소의 registry.json 을 읽지 못하므로 스킬 폴더 안 이 한 곳에 둔다.
 # registry.json 의 version 과 같아야 한다(작업 폴더 precommit_check.py 가 대조해 본다).
-SKILL_VERSION = "0.5.0"
+SKILL_VERSION = "0.5.2"
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
 
 LIST_HEAD = ("규칙", "이름", "등급", "탐지 방식", "외부 코드", "상태", "바뀐 판본")
@@ -52,7 +52,7 @@ RULE_RE = re.compile(r"[A-Z]{3}-\d{2}")
 def version_key(text):
     """판본 '0.3.0' 을 대조해 볼 수 있는 (0, 3, 0) 으로. 형식이 아니면 ValueError."""
     if not VERSION_RE.fullmatch(text or ""):
-        raise ValueError("판본 형식이 아님: %r" % (text,))
+        raise ValueError("판본 형식이 아니다: %r" % (text,))
     return tuple(int(n) for n in text.split("."))
 
 
@@ -71,19 +71,19 @@ def solutions(cell):
         number, text, actor = int(m.group(1)), m.group(2), m.group(3)
         # 앞 방안이 조치 주체 없이 끝나면 다음 방안 번호가 글 안에 남는다
         if re.search(r"\[\d+\] ", text):
-            raise ValueError("[%d] 방안에 조치 주체가 없음" % number)
+            raise ValueError("[%d] 방안에 조치 주체가 없다" % number)
         if actor != PER_ROW:
             if not (actor.startswith("「") and actor.endswith("」") and actor[1:-1] in ACTORS):
-                raise ValueError("[%d] 방안의 조치 주체 값이 닫힌 값(%s)도 표지 '%s'도 아님: '%s'"
+                raise ValueError("[%d] 방안의 조치 주체 값이 닫힌 값(%s)도 표지 '%s'도 아니다: '%s'"
                                  % (number, "·".join("「%s」" % a for a in ACTORS), PER_ROW, actor))
             actor = actor[1:-1]
         out.append((number, text, actor))
         pos = m.end()
     if not out:
-        raise ValueError("방안이 없음. 방안이 없는 칸은 '해당 없음'으로 시작함")
+        raise ValueError("방안이 없다. 방안이 없는 칸은 '해당 없음'으로 시작한다")
     numbers = [n for n, _, _ in out]
     if numbers != list(range(1, len(out) + 1)):
-        raise ValueError("방안 번호가 1부터 차례가 아님: %s" % ", ".join(str(n) for n in numbers))
+        raise ValueError("방안 번호가 1부터 차례가 아니다: %s" % ", ".join(str(n) for n in numbers))
     return out
 
 
@@ -130,7 +130,7 @@ def _table(lines, word, head):
     marks = [i for i, ln in enumerate(lines) if re.match(r"^##\s+(?!#)", ln)]
     found = [i for i in marks if word in lines[i]]
     if len(found) != 1:
-        raise RuleError("제목에 '%s'가 든 절이 %d개임. 하나여야 함" % (word, len(found)))
+        raise RuleError("제목에 '%s'가 든 절이 %d개다. 하나여야 한다" % (word, len(found)))
     start = found[0] + 1
     end = next((i for i in marks if i > found[0]), len(lines))
     tables, cur = [], None
@@ -143,18 +143,18 @@ def _table(lines, word, head):
         else:
             cur = None
     if len(tables) != 1:
-        raise RuleError("'%s' 절에 표가 %d개임. 하나여야 함" % (word, len(tables)))
+        raise RuleError("'%s' 절에 표가 %d개다. 하나여야 한다" % (word, len(tables)))
     rows = tables[0]
     if tuple(split_row(lines[rows[0]])) != head:
-        raise RuleError("'%s' 표 머리글이 정해진 형식과 다름(%d줄). 머리글: %s"
+        raise RuleError("'%s' 표 머리글이 정해진 형식과 다르다(%d줄). 머리글: %s"
                         % (word, rows[0] + 1, " | ".join(head)))
     if len(rows) < 2 or not all(re.fullmatch(r":?-+:?", c) for c in split_row(lines[rows[1]])):
-        raise RuleError("'%s' 표 머리글 아래 구분 줄이 없음(%d줄)" % (word, rows[0] + 2))
+        raise RuleError("'%s' 표 머리글 아래 구분 줄이 없다(%d줄)" % (word, rows[0] + 2))
     out = []
     for i in rows[2:]:
         cells = split_row(lines[i])
         if len(cells) != len(head):
-            raise RuleError("'%s' 표 %d줄의 칸 수가 머리글과 다름(칸 %d개, 머리글 %d개)"
+            raise RuleError("'%s' 표 %d줄의 칸 수가 머리글과 다르다(칸 %d개, 머리글 %d개)"
                             % (word, i + 1, len(cells), len(head)))
         out.append((i + 1, dict(zip(head, cells))))
     return out
@@ -166,9 +166,9 @@ def load(path=DEFAULT_PATH):
         with open(path, encoding="utf-8") as f:
             lines = f.read().splitlines()
     except FileNotFoundError:
-        raise RuleError("규칙 목록 문서가 없음: %s" % path)
+        raise RuleError("규칙 목록 문서가 없다: %s" % path)
     except (OSError, UnicodeDecodeError) as e:
-        raise RuleError("규칙 목록 문서를 읽지 못함: %s (%s)" % (path, e))
+        raise RuleError("규칙 목록 문서를 읽지 못했다: %s (%s)" % (path, e))
 
     listed = _table(lines, "규칙 목록", LIST_HEAD)
     described = _table(lines, "규칙 설명", DESC_HEAD)
@@ -177,36 +177,36 @@ def load(path=DEFAULT_PATH):
     for ln, row in listed:
         rule = row["규칙"]
         if not RULE_RE.fullmatch(rule):
-            raise RuleError("규칙 번호가 'ABC-01' 형식이 아님: '%s'(%d줄)" % (rule, ln))
+            raise RuleError("규칙 번호가 'ABC-01' 형식이 아니다: '%s'(%d줄)" % (rule, ln))
         if rule in seen:
-            raise RuleError("규칙 번호가 겹침: %s(%d줄)" % (rule, ln))
+            raise RuleError("규칙 번호가 겹친다: %s(%d줄)" % (rule, ln))
         seen.add(rule)
         if row["등급"] not in GRADES:
-            raise RuleError("%s 등급 값이 %s 가운데 하나가 아님: '%s'(%d줄)"
+            raise RuleError("%s 등급 값이 %s 가운데 하나가 아니다: '%s'(%d줄)"
                             % (rule, "·".join(GRADES), row["등급"], ln))
         if row["상태"] not in STATES:
-            raise RuleError("%s 상태 값이 %s 가운데 하나가 아님: '%s'(%d줄)"
+            raise RuleError("%s 상태 값이 %s 가운데 하나가 아니다: '%s'(%d줄)"
                             % (rule, "·".join(STATES), row["상태"], ln))
         # 바뀐 판본은 앞 검증 분석 결과 대조가 '기준 변경' 을 가를 때 쓴다. 스킬 판본보다 뒤이면 가를 수 없다
         if not VERSION_RE.fullmatch(row["바뀐 판본"]):
-            raise RuleError("%s 바뀐 판본 값이 판본 형식(%s)이 아님: '%s'(%d줄)"
+            raise RuleError("%s 바뀐 판본 값이 판본 형식(%s)이 아니다: '%s'(%d줄)"
                             % (rule, SKILL_VERSION, row["바뀐 판본"], ln))
         if version_key(row["바뀐 판본"]) > version_key(SKILL_VERSION):
-            raise RuleError("%s 바뀐 판본이 스킬 판본(%s)보다 뒤임: '%s'(%d줄)"
+            raise RuleError("%s 바뀐 판본이 스킬 판본(%s)보다 뒤다: '%s'(%d줄)"
                             % (rule, SKILL_VERSION, row["바뀐 판본"], ln))
     state = {row["규칙"]: row["상태"] for _, row in listed}
     missing = [r for r in SCRIPT_RULES if state.get(r) != "사용"]
     if missing:
-        raise RuleError("스크립트가 내는 규칙이 없거나 상태가 '사용'이 아님: %s" % ", ".join(missing))
+        raise RuleError("스크립트가 내는 규칙이 없거나 상태가 '사용'이 아니다: %s" % ", ".join(missing))
     if [row["규칙"] for _, row in listed] != [row["규칙"] for _, row in described]:
-        raise RuleError("2절과 3절의 규칙 번호가 같은 차례로 같지 않음")
+        raise RuleError("2절과 3절의 규칙 번호가 같은 차례로 같지 않다")
     for ln, row in described:
         if state[row["규칙"]] != "사용":
             continue
         try:
             solutions(row["해결 방안"])
         except ValueError as e:
-            raise RuleError("%s 해결 방안 칸이 정해진 형식이 아님(%d줄): %s" % (row["규칙"], ln, e))
+            raise RuleError("%s 해결 방안 칸이 정해진 형식이 아니다(%d줄): %s" % (row["규칙"], ln, e))
 
     rows = []
     for k, ((_, a), (_, b)) in enumerate(zip(listed, described)):
