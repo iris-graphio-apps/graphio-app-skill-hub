@@ -69,14 +69,21 @@ def as_flag(node, key, aliases=()):
 
 
 def suggest_name(raw):
-    """이름 형식을 어긴 문자열에서 쓸 수 있는 이름 후보를 만든다."""
+    """이름 형식을 어긴 문자열에서 쓸 수 있는 이름 후보를 만든다.
+
+    이름은 규격상 50자까지라 후보가 길면 앞 50자만 남긴다. 그때는 자른 사실과 자르기 전 길이를 후보 뒤에 적는다.
+    """
     if not isinstance(raw, str) or not raw.strip():
         return None
     cleaned = re.sub(r"[^a-zA-Z0-9가-힣_]", "_", raw.strip())
-    cleaned = re.sub(r"_+", "_", cleaned).strip("_")[:50]
+    cleaned = re.sub(r"_+", "_", cleaned).strip("_")
     if not cleaned:
         return None
-    return cleaned if NAME_RE.match(cleaned) else cleaned + " (앞에 영문·한글 한 자를 더 붙여야 한다)"
+    notes = [] if len(cleaned) <= 50 else ["이름은 50자까지라 %d자 후보의 앞 50자만 남겼다" % len(cleaned)]
+    name = cleaned[:50]
+    if not NAME_RE.match(name):
+        notes.append("앞에 영문·한글 한 자를 더 붙여야 한다")
+    return name + (" (%s)" % ". ".join(notes) if notes else "")
 
 
 # ---------------------------------------------------------------- 최상위 구조
