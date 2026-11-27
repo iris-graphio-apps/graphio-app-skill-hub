@@ -153,7 +153,7 @@ Meta Type 항목과 그 컬럼은 **§4 의 두 필드 표에 적은 필드로 �
 
 | 필드 | 타입 | 필수 | 제약 |
 |---|---|---|---|
-| `objectTypeName` | string | 필수 | `objectTypes[].name` 중 하나 (없으면 `GOS61021`) |
+| `objectTypeName` | string | 필수 | `objectTypes[].name` 중 하나 (파일의 `objectTypes` 에 없으면 반입이 그 항목을 지우고 경고 `GOS61337` 을 남긴다. 오류가 아니다) |
 | `metaTypeName` | string | 필수 | `metaTypes[].name` 중 하나이자 대상 환경에 있어야 한다 |
 | `propertyMappings` | array | 필수 | 1건 이상 (0건이면 `GOS61016` 이 붙어 적용이 막힌다) |
 
@@ -333,7 +333,7 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 | 16 | Object Type `description` 이 5000자 이하 | `GOS61003` |
 | 17 | 이름이 같고 양끝이 다른 관계 | 경고 `GOS61330` (허용) |
 
-12·13·14 는 대상 환경을 봐야 확정된다. 그래서 이 스킬의 검증기는 14(`GOS61017`)를 "보류"로 보고하고, 파일에 `metaTypes` 가 있으면 12·13을 "보류" 한 건(`GOS61014`)으로 묶어 보고한다. 다만 파일의 `metaTypes` 에 적힌 컬럼 목록에 없는 `metaTypePropertyName` 은 오류 `GOS61015` 로 보고한다.
+12·13·14 는 대상 환경을 봐야 확정된다. 그래서 이 스킬의 검증기는 14(`GOS61017`)를 "보류"로 보고하고, 12·13은 파일의 `metaTypes` 에 적힌 Meta Type 마다 "보류" 한 건(`GOS61014`)씩 이름을 붙여 보고한다. 다만 파일의 `metaTypes` 에 적힌 컬럼 목록에 없는 `metaTypePropertyName` 은 오류 `GOS61015` 로 보고한다.
 
 ---
 
@@ -380,6 +380,8 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 | `GOS61107` | Link Type | source 나 target 의 Object Type 이 비었거나 파일에 없음 |
 | `GOS61108` / `GOS61109` | Link Type | source 조인 속성이 비었음 / source Object Type 에 그 속성이 없음 |
 | `GOS61110` / `GOS61111` | Link Type | target 조인 속성이 비었음 / target Object Type 에 그 속성이 없음 |
+
+`GOS61021` 은 원문 코드표에 있다. 다만 반입은 `objectTypeName` 이 파일의 `objectTypes` 에 없는 objectMapping 을 검증 전에 지우고 경고 `GOS61337` 을 남긴다(원문 `docs/ExportImport.md` 2.5절·4.3절). 그래서 이 스킬의 검증기는 그런 항목을 오류 `GOS61021` 이 아니라 경고 `GOS61337` 로 알린다.
 
 ### 경고 (적용을 막지 않는다)
 

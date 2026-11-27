@@ -3,7 +3,8 @@
 
 표준 라이브러리만 쓴다. 판단하지 않는다 — 서식이 적은 것만 옮기고, 문서가 적지 않은
 칸은 만들지 않는다. 규격이 요구하는데 문서에 없는 칸은 정해진 규칙으로 채우고 그 사실을
-알린다. 규격을 어기는 자리는 고치지 않고 어느 줄인지 짚어 알린다.
+알린다. 규격을 어기는 자리는 고치지 않고 어느 줄인지 짚어 알린다. 서식이 받지 않는 표 칸과
+'- 키:' 줄, 읽지 않는 표도 그 줄을 짚어 알린다.
 
     python3 build_graphio_json.py 정의.md -o 산출물.json
     python3 build_graphio_json.py 정의.md -o 산출물.json --json   # 결과를 JSON 으로
@@ -116,6 +117,12 @@ BULLET = {
     "kind": ("종류", "metatypekind", "kind"),
 }
 
+# 읽지 않은 표를 알리는 글. 문서 오류가 아니므로 파일은 쓴다.
+BLOCK_TABLE_UNREAD = ("### %s 항목의 이 표를 읽지 않았다. 항목마다 제목 아래 다른 제목 줄보다 앞에 놓인 첫 표 하나만 읽는다. "
+                      "이 표의 내용은 파일에 담기지 않는다.")
+LINK_TABLE_UNREAD = ("Link Type 절의 이 표를 읽지 않았다. 첫 Link Type 절에서 제목 아래 다른 제목 줄보다 앞에 놓인 첫 표 하나만 읽는다. "
+                     "이 표의 관계는 파일에 담기지 않는다.")
+
 
 def norm(text):
     return re.sub(r"[\s\-_·.]", "", (text or "")).lower()
@@ -124,12 +131,17 @@ def norm(text):
 class Findings:
     def __init__(self):
         self.items = []
+        # 문서에 있지만 스크립트가 읽지 않아 파일에 담기지 않는 것. 리포트 5절 재료라 items(4절·3절 재료)와 따로 둔다.
+        self.unread_items = []
 
     def error(self, where, message, fix=None):
         self.items.append({"level": "error", "where": where, "message": message, "fix": fix})
 
     def filled(self, where, message):
         self.items.append({"level": "filled", "where": where, "message": message, "fix": None})
+
+    def unread(self, where, message):
+        self.unread_items.append({"where": where, "message": message})
 
     def count(self, level):
         return sum(1 for f in self.items if f["level"] == level)
@@ -151,15 +163,15 @@ def split_row(line):
 
 
 def read_table(lines, start):
-    """start 줄부터 표 하나를 읽는다. (머리글, 데이터행, 다음 줄번호) 를 돌려준다."""
+    """start 줄부터 표 하나를 읽는다. (머리글, 머리글 줄번호, 데이터행, 다음 줄번호) 를 돌려준다."""
     i = start
     while i < len(lines) and not lines[i].strip().startswith("|"):
         if lines[i].strip().startswith("#"):
-            return None, [], i
+            return None, None, [], i
         i += 1
     if i >= len(lines):
-        return None, [], i
-    header = split_row(lines[i])
+        return None, None, [], i
+    header, header_line = split_row(lines[i]), i + 1
     i += 1
     if i < len(lines) and lines[i].strip().startswith("|") and is_separator(split_row(lines[i])):
         i += 1
@@ -169,7 +181,43 @@ def read_table(lines, start):
         if not is_separator(cells) and any(c for c in cells):
             rows.append((i + 1, cells))
         i += 1
-    return header, rows, i
+    return header, header_line, rows, i
+
+
+def table_starts(lines, start, end):
+    """start~end 사이에서 표가 시작하는 줄의 번호(0부터 셈)를 모두 돌려준다."""
+    return [i for i in range(start, min(end, len(lines)))
+            if lines[i].strip().startswith("|") and (i == 0 or not lines[i - 1].strip().startswith("|"))]
+
+
+def note_unread_tables(lines, start, end, read_line, message, find):
+    """읽은 표(머리글 줄 read_line) 밖의 표를 줄 번호로 알린다."""
+    for i in table_starts(lines, start, end):
+        if i + 1 != read_line:
+            find.unread("%d줄" % (i + 1), message)
+
+
+def note_unread_cells(header, header_line, rows, ci, label, find):
+    """읽은 표에서 옮기지 않는 칸을 알린다. ci 는 COL 키 -> 칸 번호다."""
+    used = {idx for idx in ci.values() if idx is not None}
+    for idx, name in enumerate(header):
+        if idx in used:
+            continue
+        same = [k for k in ci if norm(name) in {norm(a) for a in COL[k]}]
+        if name and same:
+            find.unread("%d줄" % header_line, "%s 표의 %r 칸은 앞의 %r 칸과 뜻이 같아 읽지 않았다. 이 칸의 값은 파일에 담기지 않는다."
+                        % (label, name, header[ci[same[0]]]))
+        elif name:
+            find.unread("%d줄" % header_line, "%s 표의 %r 칸은 머리글 별칭에 없어 읽지 않았다. 이 칸의 값은 파일에 담기지 않는다."
+                        % (label, name))
+        elif any(cell(cells, idx) for _, cells in rows):
+            find.unread("%d줄" % header_line, "%s 표의 %d번째 칸은 머리글이 비어 있어 읽지 않았다. 이 칸의 값은 파일에 담기지 않는다."
+                        % (label, idx + 1))
+    for lineno, cells in rows:
+        for idx in range(len(header), len(cells)):
+            if cells[idx]:
+                find.unread("%d줄" % lineno, "%s 표의 이 행은 머리글보다 칸이 많아 %d번째 칸의 값 %r 을 읽지 않았다."
+                            % (label, idx + 1, cells[idx]))
 
 
 def column_index(header, keys):
@@ -211,19 +259,30 @@ def read_direct(value):
     return DIRECT_ALIASES.get(re.sub(r"\s", "", raw))
 
 
-def read_bullets(lines, start):
-    """### 제목 아래의 '- 키: 값' 줄을 모은다."""
-    out, i = {}, start
+def read_bullets(lines, start, find=None, title=None, accepted=tuple(BULLET)):
+    """### 제목 아래의 '- 키: 값' 줄을 모은다.
+
+    find 를 주면 accepted 에 없는 키의 줄과, 같은 키가 뒤에 다시 나와 값을 읽지 않은 앞 줄을 알린다.
+    """
+    out, seen, i = {}, {}, start
     while i < len(lines):
         s = lines[i].strip()
         if s.startswith("#") or s.startswith("|"):
             break
         m = re.match(r"^[-*]\s*([^:：]+)[:：]\s*(.*)$", s)
         if m:
-            key, value = norm(m.group(1)), m.group(2).strip()
-            for canon, aliases in BULLET.items():
-                if key in {norm(a) for a in aliases}:
-                    out[canon] = value
+            raw, value = m.group(1).strip(), m.group(2).strip()
+            canon = next((c for c, aliases in BULLET.items() if norm(raw) in {norm(a) for a in aliases}), None)
+            if canon is None or canon not in accepted:
+                if find:
+                    find.unread("%d줄" % (i + 1), "### %s 의 '- %s:' 줄은 이 절에서 받는 키가 아니어서 읽지 않았다. "
+                                "이 줄의 값은 파일에 담기지 않는다." % (title, raw))
+            else:
+                if find and canon in seen:
+                    find.unread("%d줄" % seen[canon][0], "### %s 의 '- %s:' 줄은 %d줄에 같은 뜻의 줄이 다시 나와 읽지 않았다. "
+                                "뒤에 적은 줄의 값을 쓴다." % (title, seen[canon][1], i + 1))
+                out[canon] = value
+                seen[canon] = (i + 1, raw)
         i += 1
     return out
 
@@ -247,6 +306,12 @@ def split_sections(lines, find):
     return sections
 
 
+def section_title(line):
+    """'## 제목' 줄이면 제목을, 아니면 None 을 돌려준다."""
+    m = re.match(r"^##\s+(?!#)(.+?)\s*$", line)
+    return m.group(1) if m else None
+
+
 def section_bounds(lines, start):
     """### 항목 하나가 끝나는 줄을 찾는다."""
     i = start
@@ -259,14 +324,16 @@ def section_bounds(lines, start):
 
 def build_object_types(lines, entries, find):
     out = []
-    used_colors = {c for c in (read_bullets(lines, e["start"]).get("color", "") for e in entries)
+    # 색이 같은지는 대소문자를 가리지 않고 본다. 스크립트가 주는 색은 대문자다.
+    used_colors = {c.upper() for c in (read_bullets(lines, e["start"]).get("color", "") for e in entries)
                    if COLOR_RE.match(c or "")}
     for entry in entries:
         name, where = entry["title"], "%d줄 (### %s)" % (entry["line"], entry["title"])
         end = section_bounds(lines, entry["start"])
         body = lines[:end]
-        bullets = read_bullets(lines, entry["start"])
-        header, rows, _ = read_table(body, entry["start"])
+        bullets = read_bullets(lines, entry["start"], find, name, ("desc", "color", "public"))
+        header, header_line, rows, _ = read_table(body, entry["start"])
+        note_unread_tables(lines, entry["start"], end, header_line, BLOCK_TABLE_UNREAD % name, find)
 
         if not NAME_RE.match(name):
             find.error(where, "Object Type 이름 %r 이 규격 형식을 어긴다." % name,
@@ -305,6 +372,7 @@ def build_object_types(lines, entries, find):
         if ci["prop_name"] is None or ci["prop_type"] is None:
             find.error(where, "속성 표에 '속성' 또는 '데이터 타입' 머리글이 없다.",
                        "서식의 표 머리글을 그대로 쓴다.")
+        note_unread_cells(header, header_line, rows, ci, "### %s 속성" % name, find)
 
         props = []
         for lineno, cells in rows:
@@ -338,22 +406,21 @@ def build_object_types(lines, entries, find):
 
 
 def build_link_types(lines, sections, find):
-    """Link Type 절의 표 하나를 읽는다."""
+    """첫 Link Type 절의 첫 표 하나를 읽는다. 그 밖의 Link Type 절에 있는 표는 줄 번호로 알린다."""
     out = []
-    start = None
-    for i, line in enumerate(lines):
-        m = re.match(r"^##\s+(?!#)(.+?)\s*$", line)
-        if m and SECTIONS.get(norm(m.group(1))) == "linkTypes":
-            start = i + 1
-            break
-    if start is None:
+    heads = [i for i, line in enumerate(lines) if SECTIONS.get(norm(section_title(line))) == "linkTypes"]
+    if not heads:
         return out
-    header, rows, _ = read_table(lines, start)
+    header, header_line, rows, _ = read_table(lines, heads[0] + 1)
+    for h in heads:
+        end = next((i for i in range(h + 1, len(lines)) if section_title(lines[i]) is not None), len(lines))
+        note_unread_tables(lines, h + 1, end, header_line, LINK_TABLE_UNREAD, find)
     if not rows:
         return out
 
     ci = {k: column_index(header, COL[k]) for k in
           ("lt_name", "lt_src", "lt_srcp", "lt_tgt", "lt_tgtp", "lt_direct", "lt_desc")}
+    note_unread_cells(header, header_line, rows, ci, "Link Type", find)
     for lineno, cells in rows:
         where = "%d줄" % lineno
         name = cell(cells, ci["lt_name"])
@@ -389,8 +456,9 @@ def build_meta_types(lines, entries, find):
     for entry in entries:
         name, where = entry["title"], "%d줄 (### %s)" % (entry["line"], entry["title"])
         end = section_bounds(lines, entry["start"])
-        bullets = read_bullets(lines, entry["start"])
-        header, rows, _ = read_table(lines[:end], entry["start"])
+        bullets = read_bullets(lines, entry["start"], find, name, ("desc", "kind"))
+        header, header_line, rows, _ = read_table(lines[:end], entry["start"])
+        note_unread_tables(lines, entry["start"], end, header_line, BLOCK_TABLE_UNREAD % name, find)
 
         mt = {"name": name}
         if bullets.get("desc"):
@@ -407,6 +475,7 @@ def build_meta_types(lines, entries, find):
         if rows:
             ci = {k: column_index(header, COL[k]) for k in
                   ("mt_name", "mt_type", "mt_raw", "mt_desc")}
+            note_unread_cells(header, header_line, rows, ci, "### %s 컬럼" % name, find)
             for lineno, cells in rows:
                 cname = cell(cells, ci["mt_name"])
                 if not cname:
@@ -443,18 +512,23 @@ def build_object_mapping(lines, entries, find):
             continue
         ot_name, mt_name = parts[0].strip(), parts[1].strip()
         end = section_bounds(lines, entry["start"])
-        header, rows, _ = read_table(lines[:end], entry["start"])
+        read_bullets(lines, entry["start"], find, title, ())
+        header, header_line, rows, _ = read_table(lines[:end], entry["start"])
+        note_unread_tables(lines, entry["start"], end, header_line, BLOCK_TABLE_UNREAD % title, find)
         if not rows:
             find.error(where, "속성 매핑 표가 없어 이 연결을 만들 수 없다.",
                        "규격이 속성 매핑을 1건 이상 요구한다. 문서에 표를 적는다.")
             continue
 
-        ci = {"otp": column_index(header, COL["om_otp"]), "mtp": column_index(header, COL["om_mtp"])}
-        if ci["otp"] is None or ci["mtp"] is None:
-            ci["otp"], ci["mtp"] = 0, 1
+        ci = {k: column_index(header, COL[k]) for k in ("om_otp", "om_mtp")}
+        if ci["om_otp"] is None or ci["om_mtp"] is None:
+            find.error(where, "속성 매핑 표에 'Object Type 속성' 또는 'Meta Type 컬럼' 머리글이 없어 이 연결을 만들 수 없다.",
+                       "서식의 표 머리글을 그대로 쓴다.")
+            continue
+        note_unread_cells(header, header_line, rows, ci, "### %s 속성 매핑" % title, find)
         pms = []
         for lineno, cells in rows:
-            a, b = cell(cells, ci["otp"]), cell(cells, ci["mtp"])
+            a, b = cell(cells, ci["om_otp"]), cell(cells, ci["om_mtp"])
             if not a or not b:
                 find.error("%d줄" % lineno, "속성 매핑의 한쪽이 비어 있다.", "문서에서 채운다.")
                 continue
@@ -476,6 +550,7 @@ def render(doc, find, md_path, out_path):
 
     errors = [f for f in find.items if f["level"] == "error"]
     filled = [f for f in find.items if f["level"] == "filled"]
+    unread = find.unread_items
 
     if errors:
         lines.append("문서 오류 %d건 — 문서를 고쳐야 한다" % len(errors))
@@ -487,6 +562,11 @@ def render(doc, find, md_path, out_path):
     if filled:
         lines.append("규격 필수값을 채운 곳 %d건 — 리포트에 적는다" % len(filled))
         for f in filled:
+            lines.append("  %s  %s" % (f["where"], f["message"]))
+        lines.append("")
+    if unread:
+        lines.append("스크립트가 읽지 않은 곳 %d건 (문서 오류가 아니다. 리포트 5절에 적는다)" % len(unread))
+        for f in unread:
             lines.append("  %s  %s" % (f["where"], f["message"]))
         lines.append("")
 
@@ -539,7 +619,7 @@ def main():
     if args.as_json:
         print(json.dumps({"source": args.md, "out": out_path,
                           "counts": {k: len(v) for k, v in doc.items()},
-                          "findings": find.items, "document": doc},
+                          "findings": find.items, "unread": find.unread_items, "document": doc},
                          ensure_ascii=False, indent=2))
     else:
         print(render(doc, find, args.md, out_path))

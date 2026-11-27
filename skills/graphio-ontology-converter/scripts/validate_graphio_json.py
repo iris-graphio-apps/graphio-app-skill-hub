@@ -452,12 +452,15 @@ def check_object_mapping(mappings, ot_catalog, mt_catalog, has_meta_block, rep):
         mt_name = as_text(om.get("metaTypeName"))
         label = "%s ← %s" % (ot_name or "?", mt_name or "?")
 
+        # 원문(ExportImport.md 2.5·4.3)은 objectTypes 에 없는 Object Type 을 가리킨 항목을 반입이 지우고
+        # 경고 GOS61337 을 남긴다고 정한다. 오류가 아니다.
         if not ot_name:
-            rep.add(ERROR, "GOS61021", path + ".objectTypeName", "연결할 Object Type 이름이 없다.",
+            rep.add(WARNING, "GOS61337", path + ".objectTypeName",
+                    "연결할 Object Type 이름이 없다. 반입 과정에서 이 항목은 제거된다.",
                     "이 파일의 objectTypes 에 있는 이름을 넣는다.")
         elif ot_name not in ot_catalog:
-            rep.add(ERROR, "GOS61021", path + ".objectTypeName",
-                    "%r 은 이 파일의 objectTypes 에 없다. 반입 시 이 항목은 조용히 버려진다." % ot_name,
+            rep.add(WARNING, "GOS61337", path + ".objectTypeName",
+                    "%r 은 이 파일의 objectTypes 에 없다. 반입 과정에서 이 항목은 제거된다." % ot_name,
                     "문서에서 이름을 맞추거나 그 절을 지운다.", label)
         else:
             mapped_ots.add(ot_name)
@@ -549,11 +552,10 @@ def check_deferred(ot_catalog, mt_catalog, mapped_ots, used_mts, rep):
                     "objectMapping 에서 참조되지 않는다. 반입 과정에서 제거된다.",
                     "문서에서 그 Meta Type 절을 지우거나 Object Mapping 절을 적는다.", name)
 
-    if mt_catalog:
-        rep.add(DEFERRED, "GOS61014", "metaTypes",
-                "Meta Type %d건은 반입으로 만들어지지 않는다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다."
-                % len(mt_catalog),
-                "이름이 없으면 GOS61014, 컬럼이 없으면 GOS61015, 같은 이름이 둘 이상이면 GOS61023 이 붙는다.")
+    for name in mt_catalog:
+        rep.add(DEFERRED, "GOS61014", "metaTypes[name=%s]" % name,
+                "이 Meta Type 은 반입으로 만들어지지 않는다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다.",
+                "이름이 없으면 GOS61014, 컬럼이 없으면 GOS61015, 같은 이름이 둘 이상이면 GOS61023 이 붙는다.", name)
 
 
 # --------------------------------------------------------------------- 출력
@@ -586,7 +588,7 @@ def render(path, doc, rep):
     if n_err:
         lines.append("결과: 오류 %d건. 고친 뒤 다시 돌린다." % n_err)
     else:
-        lines.append("결과: 오류 없음 (경고 %d건, 보류 %d건). 보류 항목은 설계 리포트에 옮겨 적는다."
+        lines.append("결과: 오류 없음 (경고 %d건, 보류 %d건). 보류 항목은 리포트 6절(반입 전에 할 일)에 옮겨 적는다."
                      % (n_warn, n_def))
     return "\n".join(lines)
 

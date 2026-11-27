@@ -138,7 +138,7 @@ python3 scripts/validate_graphio_json.py 정의-ontology.json
 |---|---|---|
 | 3. 스크립트가 채운 규격 필수값 | 파일에 있는데 문서에 없는 것은 무엇인가 | `build_graphio_json.py` 의 "규격 필수값을 채운 곳" |
 | 4. 문서에서 고칠 자리 | 문서의 무엇이 어긋났나 | `build_graphio_json.py` 의 "문서 오류" + `validate_graphio_json.py` 의 오류 |
-| 5. 서식 밖에 적힌 내용 | 문서에 있었는데 파일에 없는 것은 무엇인가 | 계산 값, 복합키, 조회 요구처럼 규격이 담지 못하는 것 ([`references/document-format.md`](references/document-format.md) 9절) |
+| 5. 서식 밖에 적힌 내용 | 문서에 있었는데 파일에 없는 것은 무엇인가 | `build_graphio_json.py` 의 "스크립트가 읽지 않은 곳" + 계산 값, 복합키, 조회 요구처럼 규격이 담지 못하는 것 ([`references/document-format.md`](references/document-format.md) 9절) |
 
 3절에 `colorCode` 가 아닌 항목이 생기면 문서에 없는 것을 만들고 있다는 뜻이다. 스크립트가 채우는 값은 `colorCode` 하나뿐이기 때문이다(4)).
 
@@ -161,7 +161,7 @@ python3 scripts/validate_graphio_json.py 정의-ontology.json
 
 **`colorCode`** 는 화면 표시 색이다. 온톨로지의 뜻에 관여하지 않지만 없으면 `GOS61004` 로 적용이 막힌다.
 
-문서에 `- 색:` 이 있으면 그 값을 쓰고, 없으면 스크립트가 **문서에 나온 순서대로 서로 겹치지 않게** 준다. 문서의 1~12번째 개념에는 색상환을 고르게 나눈 값을 주고, 13번째 개념부터는 황금각으로 색상을 돌려 만든다. 그래서 스크립트가 주는 색끼리는 개념이 몇 개가 되어도 같은 색이 두 번 나오지 않는다. 문서가 `- 색:` 에 적은 색과 같은 값도 주지 않는다. 색에는 뜻이 없다.
+문서에 `- 색:` 이 있으면 그 값을 쓰고, 없으면 스크립트가 **문서에 나온 순서대로 서로 겹치지 않게** 준다. 문서의 1~12번째 개념에는 색상환을 고르게 나눈 값을 주고, 13번째 개념부터는 황금각으로 색상을 돌려 만든다. 그래서 스크립트가 주는 색끼리는 개념이 몇 개가 되어도 같은 색이 두 번 나오지 않는다. 문서가 `- 색:` 에 적은 색과 같은 값도 주지 않는다. 같은 색인지는 대소문자를 가리지 않고 본다(`#4a90d9` 와 `#4A90D9` 는 같은 색이다). 색에는 뜻이 없다.
 
 그 밖에 스크립트가 정하는 것은 없다. `orderNo` 는 표의 행 순서를 읽는 것이고, `isPublic`·`description` 은 선택 항목이라 없으면 키를 넣지 않는다. `isPrimaryKey`·`isTitleKey` 는 `PK`·`Title` 칸이 비었거나 표에 그 칸이 없으면 `false` 로 둔다. 빈칸을 거짓으로 읽는 것이다([`references/document-format.md`](references/document-format.md) 6절).
 
