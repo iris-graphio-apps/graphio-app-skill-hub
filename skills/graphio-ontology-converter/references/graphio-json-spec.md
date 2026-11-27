@@ -2,6 +2,8 @@
 
 사내 문서 `docs/ExportImport.md`(교환 규격)와 `docs/OntologyConcept.md`(개념)에서 **파일을 만들 때 필요한 것만** 뽑았다. 원문과 어긋나면 원문이 맞다.
 
+이 문서에서 대상 환경은 파일을 반입하는 Graphio 환경이다. 반입은 파일을 대상 환경의 임시저장본(DRAFT)으로 올리는 단계이고, 적용은 그 임시저장본을 운영 온톨로지에 반영하는 단계다. 그래서 반입은 되었어도 적용이 막힐 수 있다.
+
 ## 목차
 
 1. [최상위 구조](#1-최상위-구조)
@@ -32,7 +34,7 @@
 
 | 규칙 | 내용 |
 |---|---|
-| 허용 키 | 위 네 개만. 다른 키가 있으면 반입이 `GOS50001` 로 거부된다 |
+| 허용 키 | 위 네 개만 쓴다. 그 밖의 키가 있으면 반입이 `GOS50001` 로 거부된다. 다만 `__` 로 시작하는 내부 마커 키는 반입이 받은 뒤 지운다(§7) |
 | 필수 | `objectTypes`·`linkTypes` 는 배열이어야 한다. `metaTypes`·`objectMapping` 은 생략해도 되지만 빈 배열로 남겨 두는 편이 낫다 |
 | 빈 파일 | `objectTypes` 와 `linkTypes` 가 모두 0건이면 반입은 되지만 적용이 `GOS61203` 으로 거부된다 |
 | 인코딩 | UTF-8 |
@@ -48,7 +50,7 @@
 |---|---|---|---|
 | `name` | string | 필수 | `^[a-zA-Z가-힣][a-zA-Z0-9가-힣_]{0,49}$` · 파일 안에서 유일 |
 | `description` | string, null | 선택 | 5000자 이하 (넘으면 `GOS61003`) |
-| `colorCode` | string | 필수 | `#RRGGBB` · 없으면 `GOS61004` |
+| `colorCode` | string | 필수 | `#RRGGBB` · 없으면 `GOS61004` (형식이 `#RRGGBB` 가 아니면 검증기가 경고로 알린다) |
 | `isPublic` | boolean | 선택 | 생략하면 `false` |
 | `properties` | array | 필수 | 1건 이상 (0건이면 `GOS61005`) |
 
@@ -58,12 +60,12 @@
 |---|---|---|---|
 | `name` | string | 필수 | Object Type 안에서 유일 (겹치면 `GOS61010`) |
 | `dataType` | enum | 필수 | 7종 중 하나 (§6) |
-| `orderNo` | integer | 필수 | 1 이상 · Object Type 안에서 유일 · 1부터 연속으로 붙인다 |
-| `description` | string, null | 선택 | 5000자 이하 |
-| `isTitleKey` | boolean | 사실상 필수 | Object Type 당 `true` 정확히 1개 (0개 `GOS61006`, 2개 이상 `GOS61007`) |
+| `orderNo` | integer | 필수 | 1 이상 · Object Type 안에서 유일(겹치면 검증기가 오류로 알린다) · 1부터 연속(연속이 아니면 검증기가 경고로 알린다). `build_graphio_json.py` 는 표의 행 순서대로 1부터 붙인다 |
+| `description` | string, null | 선택 | 5000자 이하 (넘으면 검증기가 경고로 알린다) |
+| `isTitleKey` | boolean | 사실상 필수 | 키가 빠지면 `false` 로 읽는다 · Object Type 당 `true` 정확히 1개 (0개 `GOS61006`, 2개 이상 `GOS61007`) |
 | `isPrimaryKey` | boolean | 선택 | Object Type 당 `true` 1개 이하 (2개 이상 `GOS61008`) |
 
-반입은 `isTitleKey` 대신 `title`, `isPrimaryKey` 대신 `pk`·`isPkKey` 도 읽어 준다. 새로 만드는 파일에서는 **규격 키만 쓴다** — 별칭을 쓰면 반출한 파일과 모양이 달라져 나중에 대조하기 어렵다.
+반입은 `isTitleKey` 대신 `title`, `isPrimaryKey` 대신 `pk`·`isPkKey` 도 읽어 준다. 새로 만드는 파일에서는 **규격 키만 쓴다.** 별칭을 쓰면 반출한 파일과 모양이 달라져 나중에 대조하기 어렵다.
 
 ### 식별 속성과 대표 표시 속성의 차이
 
@@ -87,13 +89,13 @@ Order.customer_id  ==  Customer.id
 
 | 필드 | 타입 | 필수 | 제약 |
 |---|---|---|---|
-| `name` | string | 필수 | 이름 중복이 허용된다 (양끝이 다르면 별개 관계) · 없으면 `GOS61102` |
-| `description` | string, null | 선택 | 5000자 이하 |
-| `sourceObjectTypeName` | string | 필수 | `objectTypes[].name` 중 하나 · 없으면 `GOS61107` |
-| `sourcePropertyName` | string | 필수 | source Object Type 의 속성 이름 (`GOS61108` 없음 / `GOS61109` 미존재) |
-| `targetObjectTypeName` | string | 필수 | source 와 달라야 한다 (같으면 `GOS61106`) |
-| `targetPropertyName` | string | 필수 | target Object Type 의 속성 이름 (`GOS61110` / `GOS61111`) |
-| `direct` | enum | 필수 | 아래 3종 · 없으면 `GOS61103` |
+| `name` | string | 필수 | 이름은 겹쳐도 된다. 양끝이 다르면 별개 관계이고 경고 `GOS61330` 이 붙는다. 이름·양끝·조인 속성·방향이 모두 같으면 `GOS61105` · 없으면 `GOS61102` |
+| `description` | string, null | 선택 | 5000자 이하 (넘으면 검증기가 경고로 알린다) |
+| `sourceObjectTypeName` | string | 필수 | `objectTypes[].name` 중 하나 · 비었거나 그 이름이 `objectTypes` 에 없으면 `GOS61107` |
+| `sourcePropertyName` | string | 필수 | source Object Type 의 속성 이름 (비었으면 `GOS61108`, source Object Type 에 그 속성이 없으면 `GOS61109`) |
+| `targetObjectTypeName` | string | 필수 | `objectTypes[].name` 중 하나이고 source 와 달라야 한다 (비었거나 `objectTypes` 에 없으면 `GOS61107`, source 와 같으면 `GOS61106`) |
+| `targetPropertyName` | string | 필수 | target Object Type 의 속성 이름 (비었으면 `GOS61110`, target Object Type 에 그 속성이 없으면 `GOS61111`) |
+| `direct` | enum | 필수 | 아래 3종 · 없으면 `GOS61103` (검증기는 3종이 아닌 값에도 `GOS61103` 을 낸다) |
 
 ### direct 3종
 
@@ -105,13 +107,13 @@ Order.customer_id  ==  Customer.id
 
 방향은 그래프 탐색과 화면 표시에 쓰는 뜻 정보다. 조인 자체는 방향과 무관하게 값이 같으면 성립한다.
 
-관계의 양끝은 **같은 파일 안의 `objectTypes` 에서만 풀린다.** 반입 환경에 이미 있는 Object Type 이름을 가리켜도 풀리지 않고 `GOS61107` 이 붙는다. 관계를 옮기려면 양끝 Object Type 도 같은 파일에 담는다.
+관계의 양끝은 **같은 파일 안의 `objectTypes` 에서만 풀린다.** 풀린다는 것은 이름으로 대상 Object Type 을 찾아 연결된다는 뜻이다. 대상 환경에 이미 있는 Object Type 이름을 가리켜도 풀리지 않고 `GOS61107` 이 붙는다. 관계를 옮기려면 양끝 Object Type 도 같은 파일에 담는다.
 
 ---
 
 ## 4. metaTypes
 
-**대상 환경에 이미 있는 데이터 구조를 이름으로 가리키는 참조다.** 반입이 Meta Type 을 만들어 주지 않는다 — 이름을 찾지 못하면 `GOS61014` 로 표시되고 새로 생기지 않는다.
+**대상 환경에 이미 있는 데이터 구조를 이름으로 가리키는 참조다.** 반입이 Meta Type 을 만들어 주지 않는다. 이름을 찾지 못하면 `GOS61014` 로 표시되고 새로 생기지 않는다.
 
 | 필드 | 타입 | 필수 | 제약 |
 |---|---|---|---|
@@ -127,9 +129,11 @@ Order.customer_id  ==  Customer.id
 | `name` | string | Graphio 가 쓰는 컬럼 이름. `propertyMappings[].metaTypePropertyName` 이 이 값을 가리킨다 |
 | `dataType` | enum | 7종 (§6) |
 | `rawDataPropertyName` | string, null | 원천 컬럼명 (예: `CUST_NM`) · 참고 정보 |
-| `description` | string, null | 1000자 이하 |
+| `description` | string, null | 1000자 이하 (넘으면 검증기가 경고로 알린다) |
 
-이 블록은 **네 필드로 고정**된다. 연결 정보·스키마명·테이블명·워크플로·청킹 설정처럼 환경마다 다른 값은 반출·반입 어느 쪽에도 들어가지 않는다.
+`name`·`dataType` 은 필수다(§8 스키마). `name` 은 한 Meta Type 안에서 유일해야 하고, 겹치면 검증기가 오류로 알린다.
+
+Meta Type 항목과 그 컬럼은 **§4 의 두 필드 표에 적은 필드로 고정**된다. 연결 정보·스키마명·테이블명·워크플로·청킹 설정처럼 환경마다 다른 값은 반출·반입 어느 쪽에도 들어가지 않는다.
 
 ### metaTypeKind 3종
 
@@ -139,7 +143,7 @@ Order.customer_id  ==  Customer.id
 | `PARSING` | 비정형 문서를 파싱해 청크·임베딩 단위로 적재한 것 |
 | `DOC_TYPE` | 문서 타입의 탐색·출력 속성에서 파생된 것 |
 
-문서에 근거가 없으면 `CUSTOM` 으로 둔다. 테이블·CSV 기반이 대부분이다.
+정의 문서를 쓰는 작성자는 종류를 정할 근거가 없으면 `CUSTOM` 으로 적는다. 테이블·CSV 기반이 대부분이기 때문이다. 스크립트는 이 값을 대신 채우지 않는다. 문서에 `- 종류:` 줄이 없으면 `metaTypeKind` 키를 넣지 않는다.
 
 ---
 
@@ -162,17 +166,17 @@ Order.customer_id  ==  Customer.id
 
 `(objectTypeName, metaTypeName)` 쌍만 유일하면 되므로 다음이 모두 정상이다.
 
-- 한 Object Type 이 여러 Meta Type 에 매핑된다 (고객 ← CRM 고객마스터 + 멤버십 회원테이블)
-- 한 Meta Type 이 여러 Object Type 에서 참조된다 (주문상세 테이블 → 주문, 주문품목)
-- 여러 Object Type 속성이 같은 컬럼을 가리킨다
+- 한 Object Type 이 여러 Meta Type 에 매핑된다(고객 ← CRM 고객마스터 + 멤버십 회원테이블).
+- 한 Meta Type 이 여러 Object Type 에서 참조된다(주문상세 테이블 → 주문, 주문품목).
+- 한 objectMapping 안에서 Object Type 의 여러 속성이 같은 컬럼을 가리킨다.
 
-한 objectMapping 안에서 Object Type 속성 하나는 컬럼 하나에만 연결된다. 그 반대는 막지 않는다.
+한 objectMapping 안에서 Object Type 속성 하나는 컬럼 하나에만 연결된다. 한 컬럼에 여러 속성을 연결하는 것은 규격이 막지 않는다.
 
 ---
 
 ## 6. 데이터 타입 7종
 
-원천 DB 의 여러 컬럼 타입을 7종으로 표준화한다.
+Graphio 는 원천 DB 의 여러 컬럼 타입을 7종으로 표준화한다.
 
 | 값 | 뜻 | 원천 타입 예 |
 |---|---|---|
@@ -184,11 +188,11 @@ Order.customer_id  ==  Customer.id
 | `VECTOR` | 임베딩 벡터 | vector, halfvec, sparsevec |
 | `UNKNOWN` | 판별 불가 | 대응되지 않는 타입 |
 
-판별 규칙: 타입 이름에 `time`·`date` 가 들어가면 `DATETIME`, 위 표에 없으면 `TEXT` 로 본다. `UNKNOWN` 은 실제로 판별할 수 없을 때만 쓴다 — 문서를 덜 읽어서 쓰는 값이 아니다.
+판별 규칙: 타입 이름에 `time`·`date` 가 들어가면 `DATETIME`, 위 표에 없으면 `TEXT` 로 본다. `UNKNOWN` 은 실제로 판별할 수 없을 때만 쓴다. 문서를 덜 읽어서 쓰는 값이 아니다.
 
-위 판별 규칙은 **Graphio 가 원천 DB 타입을 7종으로 표준화하는 방식**이다. 이 스킬이 타입을 정하는 규칙이 아니다.
+위 판별 규칙(타입 이름으로 7종을 정하는 앞 문장)은 **Graphio 가 원천 DB 타입을 7종으로 표준화하는 방식**이다. 이 스킬이 타입을 정하는 규칙이 아니다.
 
-**데이터 타입은 문서가 적는다.** 서식의 `데이터 타입` 칸에 7종 중 하나를 적고, 파서는 7종에 없는 값을 바꾸지 않고 몇 줄인지 알린다. 속성 이름으로 타입을 짐작하지 않는다 — `..._yn` 이 `BOOLEAN` 일지 `TEXT` 일지는 문서가 말할 일이다.
+**데이터 타입은 문서가 적는다.** 서식의 `데이터 타입` 칸에 7종 중 하나를 적는다. `build_graphio_json.py` 는 소문자로 적은 값을 대문자로 읽고, 7종에 없는 값은 바꾸지 않고 그 값이 있는 줄 번호를 알린다. 스크립트도 이 스킬도 속성 이름으로 타입을 짐작하지 않는다. `..._yn` 이 `BOOLEAN` 일지 `TEXT` 일지는 문서가 말할 일이다.
 
 ---
 
@@ -200,7 +204,7 @@ Order.customer_id  ==  Customer.id
 |---|---|
 | Object Type | `id` `owner` `ownerId` `objectTypeGroupIds` `projectIds` `status` `metaTypeIds` `metaTypeProperties` |
 | Link Type | `id` `ownerId` `sourceObjectTypeId` `targetObjectTypeId` `projectIds` `status` |
-| Meta Type | 연결 정보·스키마명·테이블명·워크플로·임베딩 모델·청킹 설정·`draft`·`softDeleted` 등 §4 표에 없는 모든 키 |
+| Meta Type | 연결 정보·스키마명·테이블명·워크플로·임베딩 모델·청킹 설정·`draft`·`softDeleted` 등 §4 의 두 필드 표에 없는 모든 키 |
 | 공통 | `__` 로 시작하는 내부 마커 키 |
 
 Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반입 때 다시 계산된다. Object Type Group 과 프로젝트 소속도 환경마다 달라 교환 대상에서 빠진다.
@@ -209,7 +213,7 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 
 ## 8. JSON Schema
 
-형식만 기계로 점검하는 용도다. 이름 유일성과 교차 참조는 표현할 수 없어 §9 로 보완한다. 이 스킬의 검증기는 두 가지를 함께 본다.
+형식만 기계로 점검하는 용도다. 이름 유일성과 교차 참조는 표현할 수 없어 §9 로 보완한다. 이 스킬의 검증기(`validate_graphio_json.py`)는 스키마의 형식 규칙과 §9 의 교차 규칙을 함께 본다. 검증기는 이 스키마 파일을 읽어 쓰지 않고 규칙을 코드로 검사한다.
 
 ```json
 {
@@ -303,7 +307,7 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 }
 ```
 
-스키마는 **운영 반출물이 통과하도록** 정해졌다. 그래서 `propertyMappings` 의 빈 배열과 양끝이 `null` 인 관계를 형식으로는 허용하고, 그것들은 반입 검증(`GOS61016`·`GOS61107`)이 잡는다. 새로 만드는 파일에서는 둘 다 쓰지 않는다.
+스키마는 **운영 반출물이 통과하도록** 정해졌다. 그래서 `propertyMappings` 의 빈 배열과 양끝 가운데 하나라도 `null` 인 관계를 형식으로는 허용하고, 그것들은 반입 검증(`GOS61016`·`GOS61107`)이 잡는다. 새로 만드는 파일에서는 둘 다 쓰지 않는다.
 
 ---
 
@@ -329,7 +333,7 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 | 16 | Object Type `description` 이 5000자 이하 | `GOS61003` |
 | 17 | 이름이 같고 양끝이 다른 관계 | 경고 `GOS61330` (허용) |
 
-12·13·14 는 대상 환경을 봐야 확정된다. 그래서 이 스킬의 검증기는 셋을 "보류"로 보고한다.
+12·13·14 는 대상 환경을 봐야 확정된다. 그래서 이 스킬의 검증기는 14(`GOS61017`)를 "보류"로 보고하고, 파일에 `metaTypes` 가 있으면 12·13을 "보류" 한 건(`GOS61014`)으로 묶어 보고한다. 다만 파일의 `metaTypes` 에 적힌 컬럼 목록에 없는 `metaTypePropertyName` 은 오류 `GOS61015` 로 보고한다.
 
 ---
 
@@ -337,13 +341,15 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 
 ### 요청 자체가 실패하는 코드
 
+반입 요청이나 적용 요청이 거부되는 코드다. `GOS61202`·`GOS61203` 은 적용 요청에서 나고, 나머지는 반입 요청에서 난다.
+
 | 코드 | 상황 |
 |---|---|
 | `GOS20006` | 임시저장본이 있는 상태에서 반입 시도 |
-| `GOS30005` | 파일명·확장자 없음, 크기 상한 초과 |
+| `GOS30005` | 파일명이나 확장자가 없음, 크기 상한 초과 |
 | `GOS30006` | 허용하지 않는 확장자 |
 | `GOS20009` | JSON 파싱 실패 |
-| `GOS50001` | 최상위 키 위반 |
+| `GOS50001` | 최상위 키 위반, 요청 형태 미해석 |
 | `GOS61202` | 검증 오류가 있어 적용 불가 |
 | `GOS61203` | `objectTypes`·`linkTypes` 가 모두 0건이어서 적용 불가 |
 
@@ -369,11 +375,11 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 | `GOS61021` / `GOS61022` | Object Mapping | Object Type / 그 속성이 없음 |
 | `GOS61023` | Meta Type | 동명 Meta Type 이 대상 환경에 2건 이상 |
 | `GOS61102` / `GOS61103` | Link Type | 이름 없음 / `direct` 없음 |
-| `GOS61105` | Link Type | 완전 중복 |
+| `GOS61105` | Link Type | 완전 중복(이름·양끝·조인 속성·방향이 모두 같은 관계가 둘 이상) |
 | `GOS61106` | Link Type | 자기 참조 |
-| `GOS61107` | Link Type | 양끝 Object Type 없음 |
-| `GOS61108` / `GOS61109` | Link Type | source 조인 속성 없음 / 미존재 |
-| `GOS61110` / `GOS61111` | Link Type | target 조인 속성 없음 / 미존재 |
+| `GOS61107` | Link Type | source 나 target 의 Object Type 이 비었거나 파일에 없음 |
+| `GOS61108` / `GOS61109` | Link Type | source 조인 속성이 비었음 / source Object Type 에 그 속성이 없음 |
+| `GOS61110` / `GOS61111` | Link Type | target 조인 속성이 비었음 / target Object Type 에 그 속성이 없음 |
 
 ### 경고 (적용을 막지 않는다)
 
@@ -382,7 +388,7 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 | `GOS61330` | 관계 이름 충돌 (같은 이름, 양끝이 다름) |
 | `GOS61335` | 반입 항목이 기존 항목과 같아 병합됨 |
 | `GOS61336` | 반출 시 동명 Object Type / Meta Type 존재 |
-| `GOS61337` | 요소 제거 (풀리지 않은 양끝, 불용 매핑, 참조되지 않는 Meta Type) |
+| `GOS61337` | 요소 제거 (풀리지 않은 양끝, 불용 매핑, 참조되지 않는 Meta Type). 불용 매핑은 `objectTypeName` 이 파일에 없는 objectMapping 이다 |
 | `GOS61343` | 반입 항목이 기존 동명 항목과 달라 별개로 분리됨 |
 
 ---
@@ -499,7 +505,7 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 
 ## 12. 운영 반출물에 실제로 나타나는 형태
 
-운영 온톨로지를 반출하면 아래가 함께 나타난다. 모두 규격이 허용하는 형태다. **읽을 때 놀라지 않기 위한 목록이고, 새로 만들 때 따라 할 목록이 아니다.**
+운영 온톨로지를 반출하면 아래가 함께 나타난다. 모두 §8 의 스키마 형식은 통과하는 형태다. 그 가운데 적용이 막히는 형태도 있다. **읽을 때 놀라지 않기 위한 목록이고, 새로 만들 때 본보기로 삼을 목록이 아니다.** 끝이 `null` 인 관계와 빈 `propertyMappings` 는 새로 만드는 파일에서 쓰지 않는다(§8).
 
 | 형태 | 반입 결과 |
 |---|---|
