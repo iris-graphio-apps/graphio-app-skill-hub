@@ -1,6 +1,6 @@
 # graphio JSON 규격 요약
 
-사내 문서 `docs/ExportImport.md`(교환 규격)와 `docs/OntologyConcept.md`(개념)에서 **파일을 만들 때 필요한 것만** 뽑았다. 원문과 어긋나면 원문이 맞다.
+사내 문서 `docs/ExportImport.md`(교환 규격)와 `docs/OntologyConcept.md`(개념)에서 **파일을 만들 때 필요한 것만** 뽑았다. 원문과 어긋나면 원문이 맞다. 스킬을 고치는 사람은 원문에 맞춰 스킬 문서와 스크립트를 고친다. 스킬을 실행하는 모델은 원문을 열 수 없으므로 이 스킬의 글과 스크립트대로 한다.
 
 이 문서에서 대상 환경은 파일을 반입하는 Graphio 환경이다. 반입은 파일을 대상 환경의 임시저장본(DRAFT)으로 올리는 단계이고, 적용은 그 임시저장본을 운영 온톨로지에 반영하는 단계다. 그래서 반입은 되었어도 적용이 막힐 수 있다.
 
@@ -313,6 +313,8 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 
 ## 9. 스키마가 잡지 못하는 교차 규칙
 
+이 표는 원문 `docs/ExportImport.md` 2.8절의 표를 옮긴 것이다. 원문의 14-1·14-2·15번을 이 표에서는 15·16·17번으로 매겼다.
+
 | # | 규칙 | 위반 시 |
 |---|---|---|
 | 1 | `objectTypes[].name` 이 파일 안에서 유일 | `GOS61011` |
@@ -334,6 +336,12 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 | 17 | 이름이 같고 양끝이 다른 관계 | 경고 `GOS61330` (허용) |
 
 12·13·14 는 대상 환경을 봐야 확정된다. 그래서 이 스킬의 검증기는 14(`GOS61017`)를 "보류"로 보고하고, 12·13은 파일의 `metaTypes` 에 적힌 Meta Type 마다 "보류" 한 건(`GOS61014`)씩 이름을 붙여 보고한다. 다만 파일의 `metaTypes` 에 적힌 컬럼 목록에 없는 `metaTypePropertyName` 은 오류 `GOS61015` 로 보고한다.
+
+원문 표가 말하지 않는 것이 셋 있다.
+
+- 16번(`GOS61003`, 설명 5000자 초과)은 8절 JSON Schema 의 `maxLength` 도 잡는다.
+- 17번(`GOS61330`)은 위반이 아니라 허용되는 경우에 붙는 경고다.
+- `GOS61105`(이름·양끝·조인 속성·방향이 모두 같은 관계가 둘 이상)는 원문 2.8절 표에 없지만 원문 6.2절의 검증 오류이고, 이 스킬의 검증기가 잡는다.
 
 ---
 
@@ -382,6 +390,8 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 | `GOS61110` / `GOS61111` | Link Type | target 조인 속성이 비었음 / target Object Type 에 그 속성이 없음 |
 
 `GOS61021` 은 원문 코드표에 있다. 다만 반입은 `objectTypeName` 이 파일의 `objectTypes` 에 없는 objectMapping 을 검증 전에 지우고 경고 `GOS61337` 을 남긴다(원문 `docs/ExportImport.md` 2.5절·4.3절). 그래서 이 스킬의 검증기는 그런 항목을 오류 `GOS61021` 이 아니라 경고 `GOS61337` 로 알린다.
+
+`GOS61016` 행의 「참조되지 않는 Meta Type」도 같다. 반입은 objectMapping 에서 참조되지 않는 Meta Type 을 검증 전에 지우고 경고 `GOS61337` 을 남긴다(원문 2.4절·4.3절). 그래서 이 스킬의 검증기는 참조되지 않는 Meta Type 을 경고 `GOS61337` 로 알린다.
 
 ### 경고 (적용을 막지 않는다)
 
@@ -450,12 +460,11 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
     },
     {
       "name": "멤버십회원",
-      "description": null,
       "metaTypeKind": "CUSTOM",
       "properties": [
-        { "name": "member_no",   "dataType": "TEXT",     "rawDataPropertyName": "member_no",   "description": null },
-        { "name": "member_name", "dataType": "TEXT",     "rawDataPropertyName": "member_name", "description": null },
-        { "name": "join_dt",     "dataType": "DATETIME", "rawDataPropertyName": "join_dt",     "description": null }
+        { "name": "member_no",   "dataType": "TEXT",     "rawDataPropertyName": "member_no" },
+        { "name": "member_name", "dataType": "TEXT",     "rawDataPropertyName": "member_name" },
+        { "name": "join_dt",     "dataType": "DATETIME", "rawDataPropertyName": "join_dt" }
       ]
     },
     {

@@ -347,12 +347,14 @@ def check_link_types(link_types, catalog, pk_by_ot, rep):
                 rep.add(WARNING, "-", path + ".targetPropertyName",
                         "%s 에 식별 속성이 없어 %r 값이 유일한지 알 수 없다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."
                         % (tgt, tp),
-                        "문서가 그 값이 유일하다고 말하는지 확인한다. 아니면 리포트 5절에 적는다.", label)
+                        "문서가 그 값이 유일하다고 말하면 그 속성을 식별 속성(PK)으로 표시한다. "
+                        "값이 유일한지는 파일에 담기지 않으므로 리포트 6절에 적는다.", label)
             elif tp not in target_pks:
                 rep.add(WARNING, "-", path + ".targetPropertyName",
                         "%r 은 %s 의 식별 속성(%s)이 아니다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."
                         % (tp, tgt, ", ".join(sorted(target_pks))),
-                        "문서에 유일한 속성이 있으면 그것으로 조인한다. 없으면 리포트 5절에 적는다.", label)
+                        "문서에 유일한 속성이 있으면 그것으로 조인한다. "
+                        "값이 반복되는지는 파일에 담기지 않으므로 리포트 6절에 적는다.", label)
 
         sig = (name, src, sp, tgt, tp, direct)
         signatures[sig] += 1
@@ -568,7 +570,8 @@ def render(path, doc, rep):
             len(doc.get("metaTypes") or []), len(doc.get("objectMapping") or [])))
         lines.append("")
 
-    tails = {ERROR: "반드시 고친다", WARNING: "의도를 확인한다", DEFERRED: "대상 환경에서 마무리한다"}
+    tails = {ERROR: "반드시 고친다. 리포트 5절에 적는다", WARNING: "의도를 확인한다. 리포트 5절에 적는다",
+             DEFERRED: "대상 환경에서 마무리한다. 리포트 7절에 적는다"}
     for grade in (ERROR, WARNING, DEFERRED):
         found = [f for f in rep.findings if f["grade"] == grade]
         if not found:
@@ -586,9 +589,9 @@ def render(path, doc, rep):
 
     n_err, n_warn, n_def = rep.count(ERROR), rep.count(WARNING), rep.count(DEFERRED)
     if n_err:
-        lines.append("결과: 오류 %d건. 고친 뒤 다시 돌린다." % n_err)
+        lines.append("결과: 오류 %d건. 문서를 고친 뒤 변환부터 다시 돌린다." % n_err)
     else:
-        lines.append("결과: 오류 없음 (경고 %d건, 보류 %d건). 보류 항목은 리포트 6절(반입 전에 할 일)에 옮겨 적는다."
+        lines.append("결과: 오류 없음 (경고 %d건, 보류 %d건). 보류 항목은 리포트 7절(반입 전에 할 일)에 옮겨 적는다."
                      % (n_warn, n_def))
     return "\n".join(lines)
 
