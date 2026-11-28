@@ -6,13 +6,15 @@
 알린다. 규격을 어기는 곳은 고치지 않고 줄 번호와 함께 알린다. 스크립트가 읽지 않은 곳(서식이
 받지 않는 표 칸과 '- 키:' 줄, 읽지 않는 표, 네 절이 아닌 ## 절, 첫 ## 앞의 글, 그 밖에 읽지 않는
 줄)은 줄 번호와 원문을 함께 알린다. 옮긴 개념·관계·Meta Type·Object Mapping 은 문서 위치와 함께
-낸다. 문서 오류로 파일을 쓰지 않을 때 -o 경로에 앞 실행의 파일이 있으면 그 폴더의
-보관/<날짜>/ 로 옮기고 알린다.
+낸다. 문서 오류로 파일을 쓰지 않을 때 -o 경로에 앞 실행이 쓴 graphio JSON(최상위가 네 키
+objectTypes·linkTypes·metaTypes·objectMapping 만 가진 객체이고 네 값이 모두 배열인 JSON)이 있으면
+그 폴더의 보관/<날짜>/ 로 옮기고 알린다. 그 밖의 파일은 옮기지 않는다. -o 가 정의 문서와 같은 파일이면
+아무 파일도 쓰거나 옮기지 않고 멈춘다.
 
     python3 build_graphio_json.py 정의.md -o 산출물.json
     python3 build_graphio_json.py 정의.md -o 산출물.json --json   # 결과를 JSON 으로
 
-종료 코드: 0 문서 오류 없음, 1 문서 오류 있음, 2 파일을 읽지 못함.
+종료 코드: 0 문서 오류 없음, 1 문서 오류 있음, 2 파일을 읽지 못함 또는 -o 가 정의 문서와 같은 파일임.
 """
 
 import argparse
@@ -24,6 +26,7 @@ import os
 import re
 import sys
 
+TOP_KEYS = ("objectTypes", "linkTypes", "metaTypes", "objectMapping")
 DATA_TYPES = ("INTEGER", "TEXT", "DATETIME", "FLOAT8", "BOOLEAN", "VECTOR", "UNKNOWN")
 DIRECTS = ("UNIDIRECTIONAL", "REVERSE_DIRECTIONAL", "BIDIRECTIONAL")
 # 방향 칸에 규격 이름 대신 적어도 되는 표기. 뜻을 정해 주는 것이 아니라
@@ -133,6 +136,8 @@ OTHER_SECTION_UNREAD = ("네 절(Object Type·Link Type·Meta Type·Object Mappi
 AFTER_TABLE_UNREAD = ("### %s 항목에서 표 뒤에 적은 줄이라 읽지 않았다. 표 뒤에 적은 '- 키:' 줄도 읽지 않는다. "
                       "이 줄의 내용은 파일에 담기지 않는다.")
 NOT_FORMAT_UNREAD = "### %s 항목에서 '- 키: 값' 줄도 표도 아닌 줄이라 읽지 않았다. 이 줄의 내용은 파일에 담기지 않는다."
+AFTER_HEADING_UNREAD = ("### %s 항목에서 다른 제목 줄(#으로 시작하는 줄)과 그 뒤에 적은 줄이라 읽지 않았다. "
+                        "다른 제목 줄 뒤에 적은 '- 키:' 줄도 읽지 않는다. 이 줄의 내용은 파일에 담기지 않는다.")
 PREAMBLE_UNREAD = "## %s 절에서 첫 ### 항목 앞에 적은 줄이라 읽지 않았다. 이 줄의 내용은 파일에 담기지 않는다."
 LINK_OTHER_UNREAD = "Link Type 절에서 읽는 첫 표가 아닌 줄이라 읽지 않았다. 이 줄의 내용은 파일에 담기지 않는다."
 
@@ -250,10 +255,10 @@ def note_unread_cells(header, header_line, rows, ci, label, find):
         numbers = [header_line] + [lineno for lineno, cells in rows if cell(cells, idx)]
         same = [k for k in ci if norm(name) in {norm(a) for a in COL[k]}]
         if name and same:
-            find.unread("%d줄" % header_line, "%s 표의 %r 칸은 앞의 %r 칸과 뜻이 같아 읽지 않았다. 이 칸의 값은 파일에 담기지 않는다."
+            find.unread("%d줄" % header_line, "%s 표의 '%s' 칸은 앞의 '%s' 칸과 뜻이 같아 읽지 않았다. 이 칸의 값은 파일에 담기지 않는다."
                         % (label, name, header[ci[same[0]]]), numbers)
         elif name:
-            find.unread("%d줄" % header_line, "%s 표의 %r 칸은 머리글 별칭에 없어 읽지 않았다. 이 칸의 값은 파일에 담기지 않는다."
+            find.unread("%d줄" % header_line, "%s 표의 '%s' 칸은 머리글 별칭에 없어 읽지 않았다. 이 칸의 값은 파일에 담기지 않는다."
                         % (label, name), numbers)
         elif len(numbers) > 1:
             find.unread("%d줄" % header_line, "%s 표의 %d번째 칸은 머리글이 비어 있어 읽지 않았다. 이 칸의 값은 파일에 담기지 않는다."
@@ -261,7 +266,7 @@ def note_unread_cells(header, header_line, rows, ci, label, find):
     for lineno, cells in rows:
         for idx in range(len(header), len(cells)):
             if cells[idx]:
-                find.unread("%d줄" % lineno, "%s 표의 이 행은 머리글보다 칸이 많아 %d번째 칸의 값 %r 을 읽지 않았다."
+                find.unread("%d줄" % lineno, "%s 표의 이 행은 머리글보다 칸이 많아 %d번째 칸의 값 '%s' 을 읽지 않았다."
                             % (label, idx + 1, cells[idx]), [lineno])
 
 
@@ -382,19 +387,26 @@ def note_unread_lines(lines, sections, find):
             else:
                 find.unread("%s (## %s)" % (span(start + 1, texts[-1]), title), OTHER_SECTION_UNREAD, numbers)
             continue
-        group, entry = None, None
+        group, entry, heading = None, None, None
         for n in range(start + 2, end + 1):
             if n in entries:
-                entry, group = entries[n], _flush(group, find)
+                entry, group, heading = entries[n], _flush(group, find), None
                 continue
+            # '- 키:' 줄과 표는 항목 제목 뒤 첫 '#' 줄 앞에서만 읽힌다(read_bullets·read_table)
+            if entry is not None and heading is None and lines[n - 1].strip().startswith("#"):
+                heading = n
             if not is_text(lines[n - 1]):
                 continue
             if n in find.seen:
                 group = _flush(group, find)
                 continue
             if entry is not None:
-                after = entry.get("table_end") is not None and n > entry["table_end"]
-                message = (AFTER_TABLE_UNREAD if after else NOT_FORMAT_UNREAD) % entry["title"]
+                if entry.get("table_end") is not None and n > entry["table_end"]:
+                    message = AFTER_TABLE_UNREAD % entry["title"]
+                elif heading is not None:
+                    message = AFTER_HEADING_UNREAD % entry["title"]
+                else:
+                    message = NOT_FORMAT_UNREAD % entry["title"]
             elif key == "linkTypes":
                 message = LINK_OTHER_UNREAD
             else:
@@ -762,6 +774,17 @@ def render(doc, elements, find, md_path, out_path, archived):
     return "\n".join(lines)
 
 
+def written_by_converter(path):
+    """path 가 이 스크립트가 쓰는 모양의 graphio JSON 인지 본다. 최상위가 네 키만 가진 객체이고 네 값이 모두 배열이면 그렇다."""
+    try:
+        with io.open(path, encoding="utf-8") as fp:
+            data = json.load(fp)
+    except (OSError, ValueError):
+        return False
+    return (isinstance(data, dict) and sorted(data) == sorted(TOP_KEYS)
+            and all(isinstance(v, list) for v in data.values()))
+
+
 def archive(path):
     """앞 실행이 쓴 파일을 그 폴더의 보관/<날짜>/ 로 옮기고 옮긴 경로를 돌려준다. 같은 이름이 있으면 -2, -3 을 붙인다."""
     folder = os.path.join(os.path.dirname(path), "보관", datetime.date.today().isoformat())
@@ -785,6 +808,10 @@ def main():
         text = io.open(args.md, encoding="utf-8").read()
     except FileNotFoundError:
         print("파일을 찾을 수 없다: %s" % args.md, file=sys.stderr)
+        return 2
+    if args.out and os.path.exists(args.out) and os.path.samefile(args.md, args.out):
+        print("-o 가 정의 문서와 같은 파일이라 멈췄다: %s (아무 파일도 쓰거나 옮기지 않았다. -o 에는 쓸 graphio JSON 경로를 준다)"
+              % args.out, file=sys.stderr)
         return 2
     lines = text.splitlines()
 
@@ -814,7 +841,8 @@ def main():
             json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
     elif out_path:
         # 반쯤 옮긴 파일을 쓰지 않는 까닭과 같다. 앞 실행의 파일이 그 경로에 남으면 이번 문서의 결과로 읽힌다.
-        if os.path.isfile(out_path):
+        # 그 밖의 파일은 결과로 읽히지 않는 사람의 파일이라 옮기지 않는다.
+        if os.path.isfile(out_path) and written_by_converter(out_path):
             archived = {"from": out_path, "to": archive(out_path)}
         out_path = None
 
