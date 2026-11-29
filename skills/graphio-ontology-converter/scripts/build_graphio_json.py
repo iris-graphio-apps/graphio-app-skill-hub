@@ -369,7 +369,7 @@ def note_unread_lines(lines, sections, find):
     """읽은 줄과 이미 알린 줄을 뺀 나머지 글 줄을 알린다.
 
     첫 ## 앞의 글과 네 절이 아닌 ## 절은 통째로 한 건씩 알린다. 네 절 안에서 남은 줄은 같은 ### 항목이나
-    같은 절 머리에서 빈 줄·구분선만 사이에 둔 줄끼리 묶어 알린다.
+    같은 절 머리에서 빈 줄·구분선만 사이에 둔 줄 가운데 알림 까닭(메시지)이 같은 줄끼리 묶어 알린다.
     """
     heads = [i for i, line in enumerate(lines) if section_title(line) is not None]
     bounds = list(zip([0] + heads, heads + [len(lines)]))
