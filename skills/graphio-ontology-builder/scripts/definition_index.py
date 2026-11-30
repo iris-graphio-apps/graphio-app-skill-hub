@@ -537,10 +537,9 @@ class DefinitionIndex:
             if len(parts) == 2 and parts[0].strip() and parts[1].strip():
                 m.concept, m.structure = parts[0].strip(), parts[1].strip()
                 m.name = "%s ← %s" % (m.concept, m.structure)
-                # 개념 속성·데이터 컬럼 머리글이 없으면 앞 두 칸으로 읽는다
+                # 개념 속성·데이터 컬럼 머리글이 하나라도 없으면 변환 스크립트는 문서 오류로 알리고 이 매핑을 옮기지 않는다.
+                # 그때 칸 번호가 None 이라 행의 두 칸이 비어 행도 매핑도 옮기지 않는다
                 oi, mi = _column(m.header, "om_otp"), _column(m.header, "om_mtp")
-                if oi is None or mi is None:
-                    oi, mi = 0, 1
                 n = 0
                 for ln, cells in rows:
                     r = self._row(m, "매핑 속성", _cell(cells, oi), ln, cells)

@@ -57,10 +57,10 @@ STOP_CODE = {EXIT_FOUND: "CARRY_OVER_FINDINGS", EXIT_INPUT: "CARRY_OVER_INPUT", 
              EXIT_ENV: "OUTPUT_WRITE_FAILED"}
 INPUT_MESSAGE = "대조할 정의 문서·설계 리포트를 읽지 못했다"     # 입력 쪽 멈춤의 사람용 한 줄. 어느 문서인지는 detail 에 둔다
 HINT = {EXIT_PASS: "다음 단계로 간다",
-        EXIT_FOUND: "지적한 자리를 N+1차 정의 문서에서 고친 뒤 한 번만 다시 확인함. 다시 지적이 나오면 더 고치지 않고 "
-                    "지적을 사람에게 보이고 멈춤",
-        EXIT_INPUT: "두 정의 문서와 설계 리포트의 경로·인코딩을 확인한 뒤 다시 수행함",
-        EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알림"}
+        EXIT_FOUND: "지적한 자리를 <N+1>차 정의 문서에서 고친 뒤 한 번만 다시 확인한다. 다시 지적이 나오면 더 고치지 않고 "
+                    "지적을 사람에게 보이고 멈춘다",
+        EXIT_INPUT: "두 정의 문서와 설계 리포트의 경로·인코딩을 확인한 뒤 다시 수행한다",
+        EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알린다"}
 KINDS = {"ⓐ": "기록 줄 없이 바뀐 블록", "ⓑ": "옛 이름이 남은 자리", "ⓒ": "지운 요소를 가리키는 행"}
 
 WORD = re.compile(r"[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]")    # 이름 앞뒤에 붙으면 낱말이 이어진 것으로 보는 글자
@@ -448,12 +448,12 @@ def read_definition(path, what):
 
 def parse_args():
     ap = argparse.ArgumentParser(
-        description="앞 글 유지 확인. 부분 수정한 N+1차 정의 문서를 N차와 블록 단위로 대조해 기록 줄 없이 바뀐 블록, "
+        description="앞 글 유지 확인. 부분 수정한 <N+1>차 정의 문서를 <N>차와 블록 단위로 대조해 기록 줄 없이 바뀐 블록, "
                     "옛 이름이 남은 자리, 지운 요소를 가리키는 행을 짚는다.")
-    ap.add_argument("before", metavar="N차정의문서", help="N차 정의 문서")
-    ap.add_argument("after", metavar="N+1차정의문서", help="부분 수정한 N+1차 정의 문서")
+    ap.add_argument("before", metavar="N차정의문서", help="<N>차 정의 문서")
+    ap.add_argument("after", metavar="N+1차정의문서", help="부분 수정한 <N+1>차 정의 문서")
     ap.add_argument("--design-report", required=True, metavar="파일",
-                    help="N+1차 설계 리포트. 12절 이번 차수 행·이름 대응표·2절 외부 수정 줄을 읽는다")
+                    help="<N+1>차 설계 리포트. 12절 이번 차수 행·이름 대응표·2절 외부 수정 줄을 읽는다")
     ap.add_argument("--round", required=True, type=int, metavar="N+1",
                     help="이번 차수. 정의 문서 스킬 수정 기록에서 이 차수 표시가 붙은 줄을 기록으로 읽는다")
     ap.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다")
@@ -461,8 +461,8 @@ def parse_args():
 
 
 def main(args):
-    old = read_definition(args.before, "N차 정의 문서")
-    new = read_definition(args.after, "N+1차 정의 문서")
+    old = read_definition(args.before, "<N>차 정의 문서")
+    new = read_definition(args.after, "<N+1>차 정의 문서")
     rep = read_report(args.design_report, "설계 리포트")
     rows = this_round_rows(rep)
     pairs = rename_pairs(rows, old, new)

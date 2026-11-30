@@ -2,27 +2,27 @@
 """걸음마다 진행 표지 줄을 내고 진행 상태 파일을 쓴다. 진행 상태 파일은 이 스크립트와, 이 스크립트의
 함수로 기다리는 멈춤을 적는 멈춤 질문 파일 검사(check_design_report.py --stage 멈춤)만 쓴다.
 
-    python3 scripts/progress.py <진행 상태 파일> start <걸음 식별자> [--n <수>] [--count <이름>=<수> …] [--new-round] [--json]
+    python3 scripts/progress.py <진행 상태 파일> start <걸음 식별자> [--n <수>] [--count <건수 이름>=<수> …] [--new-round] [--json]
     python3 scripts/progress.py <진행 상태 파일> wait <멈춤 질문 파일> [--json]
-    python3 scripts/progress.py <진행 상태 파일> finish [--count <이름>=<수> …] [--json]
+    python3 scripts/progress.py <진행 상태 파일> finish [--count <건수 이름>=<수> …] [--json]
 
 진행 상태 파일은 <출력 폴더>/<이름>-진행.json 이다.
 
 걸음 표: 스크립트 폴더 기준 ../references/dialog-output.md 에서 「## 4. 진행 표지 줄」 절의 첫 표를 실행 때 읽는다.
-행은 definition_index.split_row 로 나누고 칸 글자는 백틱을 걷어 읽는다. 머리 칸이 (원문자, 걸음 식별자, 쓰는 갈래,
+행은 definition_index.split_row 로 나누고 칸 글자는 백틱을 걷어 읽는다. 머리 칸이 (원문자, 걸음 식별자, 쓰는 차수·모드,
 done[] 비움, 문구)와 다르거나, 원문자가 ①~⑧ 밖이거나, 걸음 식별자가 겹치거나, 「done[] 비움」 칸이 「늘」·「아님」·
 「--new-round를 받을 때」 밖이면 종료 3 SKILL_VERSION_MISMATCH 이고 파일을 쓰지 않는다. 표 차례가 걸음 차례다.
 load_steps(path=None) 는 표 행 목록을 돌려준다. 행마다 원문자·걸음 식별자·비움·문구이고, path 를 주지 않으면 위
 문서를 읽는다(다른 도구가 같은 표를 읽을 때 씀).
 
-진행 상태 파일 칸: stage(원문자 한 글자), stage_key(걸음 식별자), step(문구. 「n건」은 --n 값으로 채운 글),
+진행 상태 파일 칸: stage(원문자 한 글자), stage_key(걸음 식별자), step(문구. <n>건 자리는 --n 값으로 채운 글),
 started_at(스크립트가 지금 시각을 초까지, 지역 시간대를 붙인 ISO 8601), done(행마다 {stage, stage_key, counts},
 counts 는 {이름: 0 이상 정수}), waiting_stop, waiting_file. 걸음 없이 wait 가 새로 만든 파일은 stage·stage_key·step·
 started_at 이 null 이다. JSON 은 ensure_ascii 거짓, 들여쓰기 2, 끝에 줄 바꿈 하나로 쓴다.
 멈춤 질문 파일 검사는 round_copy_file·answered_file 칸도 적는다(check_design_report.py). 이 스크립트는 두 칸을 그대로 둔다.
 
-start: 걸음 식별자가 표에 없거나, 문구에 「n건」이 있는데 --n 이 없거나 없는데 --n 을 받았거나, --n·--count 값이
-0 이상 정수 글자가 아니거나(--count 는 <비지 않은 이름>=<수>), --new-round 를 「done[] 비움」 칸이 「--new-round를
+start: 걸음 식별자가 표에 없거나, 문구에 <n>건 자리가 있는데 --n 이 없거나 없는데 --n 을 받았거나, --n·--count 값이
+0 이상 정수 글자가 아니거나(--count 는 <비지 않은 건수 이름>=<수>), --new-round 를 「done[] 비움」 칸이 「--new-round를
 받을 때」가 아닌 걸음에 받았으면 거절한다. 진행 상태 파일이 없으면 done 이 빈 새 파일로 시작하고, 있으면 읽는다(읽지
 못하거나 JSON 객체가 아니면 거절). 지금 걸음이 이미 done 에 있는 파일(finish 로 끝난 파일)이면 「done[] 비움」이 「늘」인
 걸음이나 --new-round 를 받은 start 만 받는다. 새 걸음의 「done[] 비움」이 「늘」이거나 --new-round 를 받았으면 done 을
@@ -62,9 +62,10 @@ import definition_index as di
 
 TABLE_DOC = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "references", "dialog-output.md")
 TABLE_SECTION = "## 4. 진행 표지 줄"
-TABLE_HEAD = ("원문자", "걸음 식별자", "쓰는 갈래", "done[] 비움", "문구")
+TABLE_HEAD = ("원문자", "걸음 식별자", "쓰는 차수·모드", "done[] 비움", "문구")
 MARKS = "①②③④⑤⑥⑦⑧"
-ALWAYS, NEVER, ON_NEW_ROUND = "늘", "아님", "--new-round를 받을 때"  # 「done[] 비움」 칸 값
+ALWAYS, NEVER, ON_NEW_ROUND = "늘", "아님", "--new-round를 받을 때"  # 'done[] 비움' 칸 값
+COUNT_SLOT = "<n>건"   # 진행 표지 문구의 건수 자리(references/dialog-output.md 4장 표의 `<n>건`. 칸을 읽을 때 백틱은 뗀다)
 STOP_MARKS = ("s1", "s6", "overwrite", "resume", "request", "unreadable")
 NUMBER = re.compile(r"[0-9]+")
 
@@ -74,17 +75,17 @@ Step = collections.namedtuple("Step", "mark key clear phrase")
 class Stop(Exception):
     """파일을 쓰지 않고 멈춘다. 갈래마다 종료 코드·멈춤 코드·model_hint 가 정해져 있다."""
 
-    exit, code, hint = 2, "PROGRESS_INPUT", "인자를 고쳐 같은 하위 명령을 다시 부름"
+    exit, code, hint = 2, "PROGRESS_INPUT", "인자를 고쳐 같은 하위 명령을 다시 부른다"
 
 
 class TableMismatch(Stop):
     exit, code = 3, "SKILL_VERSION_MISMATCH"
-    hint = "스킬 문서와 스크립트의 판본 쪽 문제라 인자로 풀리지 않음. 스크립트를 고치지 말고 사용자에게 알림"
+    hint = "스킬 문서와 스크립트의 판본이 맞지 않는 문제라 인자로 풀리지 않는다. 스크립트를 고치지 말고 사용자에게 알린다"
 
 
 class WriteFail(Stop):
     exit, code = 4, "OUTPUT_WRITE_FAILED"
-    hint = "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 부름"
+    hint = "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 부른다"
 
 
 class Parser(argparse.ArgumentParser):
@@ -120,7 +121,7 @@ def load_steps(path=None):
         if not key or key in seen:
             raise TableMismatch("진행 표지 표 걸음 식별자가 비었거나 겹친다: %s" % (key or "빈칸"))
         if clear not in (ALWAYS, NEVER, ON_NEW_ROUND):
-            raise TableMismatch("진행 표지 표 「done[] 비움」 칸 값이 정한 셋 밖이다: %s" % clear)
+            raise TableMismatch("진행 표지 표 'done[] 비움' 칸 값이 정한 셋 밖이다: %s" % clear)
         seen.add(key)
         steps.append(Step(mark, key, clear, phrase))
     return steps
@@ -152,7 +153,7 @@ def read_state(path, must=False):
     data = read_json(path, "진행 상태 파일을")
     done = data.get("done", [])
     if not isinstance(done, list) or not all(isinstance(r, dict) for r in done):
-        raise Stop("진행 상태 파일 done 칸이 객체 목록이 아니다: %s" % path)
+        raise Stop("진행 상태 파일 'done' 칸이 객체 목록이 아니다: %s" % path)
     state = new_state()
     state.update(data)
     state["done"] = list(done)
@@ -170,7 +171,7 @@ def parse_counts(items):
     for item in items or ():
         name, eq, value = item.partition("=")
         if not eq or not name.strip() or not NUMBER.fullmatch(value):
-            raise Stop("--count 값이 「<비지 않은 이름>=<0 이상 정수>」가 아니다: %s" % item)
+            raise Stop("'--count' 값이 '<비지 않은 건수 이름>=<0 이상 정수>'가 아니다: %s" % item)
         counts[name.strip()] = int(value)
     return counts
 
@@ -181,19 +182,19 @@ def start(state, steps, args):
     if args.key not in order:
         raise Stop("걸음 식별자가 진행 표지 표에 없다: %s" % args.key)
     step = steps[order[args.key]]
-    wants_n = "n건" in step.phrase
+    wants_n = COUNT_SLOT in step.phrase
     if wants_n and args.n is None:
-        raise Stop("문구에 「n건」이 있는 걸음인데 --n 이 없다: %s" % step.key)
+        raise Stop("문구에 <n>건 자리가 있는 걸음인데 '--n'이 없다: %s" % step.key)
     if not wants_n and args.n is not None:
-        raise Stop("문구에 「n건」이 없는 걸음인데 --n 을 받았다: %s" % step.key)
+        raise Stop("문구에 <n>건 자리가 없는 걸음인데 '--n'을 받았다: %s" % step.key)
     if args.n is not None and not NUMBER.fullmatch(args.n):
-        raise Stop("--n 값이 0 이상 정수가 아니다: %s" % args.n)
+        raise Stop("'--n' 값이 0 이상 정수가 아니다: %s" % args.n)
     counts = parse_counts(args.count)
     if args.new_round and step.clear != ON_NEW_ROUND:
-        raise Stop("--new-round 를 받지 않는 걸음이다: %s" % step.key)
+        raise Stop("'--new-round'를 받지 않는 걸음이다: %s" % step.key)
     fresh = step.clear == ALWAYS or args.new_round
     if finished(state) and not fresh:
-        raise Stop("finish 로 끝난 진행 상태 파일에 「늘」이 아닌 걸음을 --new-round 없이 열었다: %s" % step.key)
+        raise Stop("'finish'로 끝난 진행 상태 파일에 '늘'이 아닌 걸음을 '--new-round' 없이 열었다: %s" % step.key)
     if fresh:
         state["done"] = []
     else:
@@ -201,7 +202,7 @@ def start(state, steps, args):
             state["done"].append({"stage": state["stage"], "stage_key": state["stage_key"], "counts": counts})
         here = order[step.key]
         state["done"] = [r for r in state["done"] if order.get(r.get("stage_key"), -1) < here]
-    text = step.phrase.replace("n건", "%d건" % int(args.n), 1) if wants_n else step.phrase
+    text = step.phrase.replace(COUNT_SLOT, "%d건" % int(args.n), 1) if wants_n else step.phrase
     state.update(stage=step.mark, stage_key=step.key, step=text,
                  started_at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                  waiting_stop=None, waiting_file=None)
@@ -211,14 +212,14 @@ def start(state, steps, args):
 def wait(state, stop_path):
     data = read_json(stop_path, "멈춤 질문 파일을")
     if data.get("stop") not in STOP_MARKS:
-        raise Stop("멈춤 질문 파일 stop 값이 정한 표지(%s) 밖이다: %s" % (" / ".join(STOP_MARKS), data.get("stop")))
+        raise Stop("멈춤 질문 파일 'stop' 값이 정한 표지(%s) 밖이다: %s" % (" / ".join(STOP_MARKS), data.get("stop")))
     state.update(waiting_stop=data["stop"], waiting_file=os.path.basename(stop_path))
 
 
 def finish(state, args):
     """지금 걸음을 done 끝에 옮긴다. 이미 옮겼으면 False(파일을 바꾸지 않음)."""
     if state["stage_key"] is None:
-        raise Stop("지금 걸음 없이 finish 를 불렀다")
+        raise Stop("지금 걸음 없이 'finish'를 불렀다")
     counts = parse_counts(args.count)
     if finished(state):
         return False
@@ -243,17 +244,17 @@ def write_state(path, state):
 
 def build_parser():
     ap = Parser(prog="progress.py", description="진행 표지 줄을 내고 진행 상태 파일을 쓴다")
-    ap.add_argument("progress", metavar="진행 상태 파일")
+    ap.add_argument("progress", metavar="<진행 상태 파일>")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("start", help="걸음을 연다")
-    s.add_argument("key", metavar="걸음 식별자")
-    s.add_argument("--n", default=None, metavar="수", help="문구의 「n건」을 채울 수")
-    s.add_argument("--count", action="append", metavar="이름=수", help="앞 걸음에서 센 건수")
-    s.add_argument("--new-round", action="store_true", help="done[] 를 비우고 연다(그 칸이 「--new-round를 받을 때」인 걸음)")
+    s.add_argument("key", metavar="<걸음 식별자>")
+    s.add_argument("--n", default=None, metavar="<수>", help="문구의 <n>건 자리를 채울 수")
+    s.add_argument("--count", action="append", metavar="<건수 이름>=<수>", help="앞 걸음에서 센 건수")
+    s.add_argument("--new-round", action="store_true", help="'done[]'를 비우고 연다(그 칸이 '--new-round를 받을 때'인 걸음)")
     w = sub.add_parser("wait", help="기다리는 멈춤을 적는다")
-    w.add_argument("stop_file", metavar="멈춤 질문 파일")
-    f = sub.add_parser("finish", help="지금 걸음을 done[] 끝에 옮긴다")
-    f.add_argument("--count", action="append", metavar="이름=수", help="지금 걸음에서 센 건수")
+    w.add_argument("stop_file", metavar="<멈춤 질문 파일>")
+    f = sub.add_parser("finish", help="지금 걸음을 'done[]' 끝에 옮긴다")
+    f.add_argument("--count", action="append", metavar="<건수 이름>=<수>", help="지금 걸음에서 센 건수")
     for p in (s, w, f):
         p.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다")
     return ap
@@ -290,9 +291,9 @@ def main(argv):
             state = read_state(path, must=True)
             if finish(state, args):
                 write_state(path, state)
-                message = "지금 걸음을 done 끝에 옮겼다"
+                message = "지금 걸음을 'done' 끝에 옮겼다"
             else:
-                message = "지금 걸음이 이미 done 에 있어 진행 상태 파일을 바꾸지 않았다"
+                message = "지금 걸음이 이미 'done'에 있어 진행 상태 파일을 바꾸지 않았다"
     except Stop as e:
         print("진행 상태 파일을 쓰지 않았다: %s" % e, file=sys.stderr)
         emit(as_json, path, e.exit, e.code, str(e), e.hint)
@@ -300,7 +301,7 @@ def main(argv):
     except Exception as e:  # 처리하지 못한 예외
         message = "진행 스크립트가 예상하지 못한 오류로 멈췄다(%s: %s)" % (type(e).__name__, e)
         print("진행 상태 파일을 쓰지 않았다: %s" % message, file=sys.stderr)
-        emit(as_json, path, 3, "SKILL_UNEXPECTED", message, "스크립트를 고치지 말고 사용자에게 알림")
+        emit(as_json, path, 3, "SKILL_UNEXPECTED", message, "스크립트를 고치지 말고 사용자에게 알린다")
         return 3
     emit(as_json, path, 0, None, message, None, line)
     return 0

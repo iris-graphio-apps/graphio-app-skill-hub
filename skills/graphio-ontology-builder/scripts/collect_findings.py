@@ -23,9 +23,13 @@
     수집 조건      {줄, 정의 문서, CQ 문서, 경고 기호, 규격 검사, converter, 빌더}. 줄은 parse_condition() 으로
                    되푼다. CQ 문서는 --cq 로 준 파일의 바이트 해시이고 주지 않았으면 None(줄에는 'CQ 문서 없음')이다
     범위 밖 절     떼어 낸 Meta Type·Object Mapping 절의 제목 목록. 그 절의 줄을 빈 줄로 바꾼 사본으로 수집한다
-    통계           정의 문서 검사기의 통계('확인 필요 표기' 등). 검증 분석 스크립트가 4절 건수에 쓴다
+    통계           정의 문서 검사기의 통계('확인 필요 표기' 등)
+    확인 필요 자리  DOC-10 '확인 필요' 표기 자리마다 지적 목록과 같은 칸의 행. 검증 리포트 4.2절에는 적지 않고
+                   검증 분석 스크립트가 검증 분석 결과 4절에 자리마다 한 행으로 쓴다. 수는 통계 '확인 필요 표기'와 같다
     건수           정의 문서 검사 등급별 건수, 서식 변환 검사 결과와 나누기 뒤·겹침 처리 전 건수, 겹쳐서 DOC 행으로 적은 건수
 멈추면 {"수집됨": false, "까닭": …, "스킬 판본 문제": …, "code": …, "message_ko": …, "model_hint": …} 를 낸다.
+하위 스크립트가 실패해 멈추면 그 표준 오류 전문을 줄이지 않고 detail 「하위 스크립트 표준 오류」에 더 담는다(사람용 출력이면
+표준 오류에 이어 낸다). 대화에는 내지 않는다(references/dialog-output.md 2장).
 
 지적은 규칙 번호 차례(rule-catalog.md 2절 표 차례), 줄 번호, 발생 경로 차례로 둔다. 같은 입력이면
 늘 같은 출력이다. 같은 결함을 두 검사가 함께 잡으면 rule-catalog.md 4절대로 DOC 행만 남긴다.
@@ -67,17 +71,20 @@ CONVERTER_FILES = ("build_graphio_json.py", "validate_graphio_json.py")
 TIMEOUT = 300       # 하위 스크립트 하나에 주는 시간(초)
 MARK = "⚠"          # 정의 문서 검사기의 기본 경고 기호
 NONE = "해당 없음"
-NO_CQ = "없음"              # 수집 조건 줄의 'CQ 문서 없음'. CQ를 파일 없이 문장으로 받아 --cq 를 주지 않았다
+NO_CQ = "없음"              # 수집 조건 줄의 'CQ 문서 없음'. --cq 없이 수집했다(이 스킬 흐름 밖에서 불렀거나 대화입력 파일 규칙 전의 옛 폴더)
 COLUMNS = ("No.", "규칙", "외부 코드", "위치", "문제 설명", "발생 경로", "해결 방안", "참고 자료")
-SPEC_RULE = {"error": "SPC-01", "warning": "SPC-02"}
-DEFERRED = "deferred"       # 규격 검사기의 보류 단계. 행으로 적지 않고 4.1 No.2 결과에 보류 건수로만 센다
+DEFERRED = "deferred"       # 규격 검사기의 보류 단계. 요소마다 SPC-03 행으로 적고 4.1 No.2 결과에 보류 건수도 센다
+SPEC_RULE = {"error": "SPC-01", "warning": "SPC-02", DEFERRED: "SPC-03"}
+# DOC-10('확인 필요' 표기) 자리의 문제 설명. 검증 분석 결과 4절에 자리마다 한 행으로 오르고 검증 리포트 4.2절에는 적지 않는다
+PENDING_TEXT = "'확인 필요' 표기가 남아 있다. 모르는 값을 지어내지 않고 비워 둔 자리라 고칠 항목이 아니다."
 
 # ── 변환표 ───────────────────────────────────────────────────────────────────
 # 하위 스크립트의 지적을 리포트 문체의 문제 설명과 해결 방안 번호로 바꾼다. 뜻은 rule-catalog.md 3절 해결 방안 목록과
 # 맞춘다. 메시지에 든 이름·건수는 위치와 발생 경로로 옮기고 문구에는 넣지 않는다. 같은 규칙·같은 조치인
 # 지적이 검증 분석 결과에서 한 묶음이 되도록 문제 설명에 요소 이름을 적지 않는다.
-# 메시지 형식은 converter 스크립트의 % 서식 문자열 그대로다. 짚은 내용은 발생 경로 끝 괄호에 붙는 말이고,
-# {0}·{1} 은 서식의 값 자리 차례, {title} 은 변환 스크립트가 짚은 ### 제목이다.
+# 메시지 형식은 converter 스크립트의 % 서식 문자열 그대로다. 지적한 내용은 발생 경로 끝 괄호에 붙는 말이고
+# (rule-catalog.md 3절 CNV-01 발생 경로 표기의 '변환 스크립트가 지적한 내용'), {0}·{1} 은 서식의 값 자리 차례,
+# {title} 은 변환 스크립트가 지적한 ### 제목이다.
 # converter 가 코드나 메시지를 바꾸면 여기서 찾지 못해 수집이 멈춘다. 그때 이 표를 함께 고친다.
 # 해결 방안 번호는 검증 리포트 4.2절 해결 방안 칸에 적는 글자 그대로이고 여럿이면 ', ' 로 잇는다.
 
@@ -103,9 +110,11 @@ DOC_TEXT = {
         "모두 누락된다.", "2"),
     ("DOC-18", "[SQL] 줄"): ("이 스킬 범위 밖 표기가 남아 있다([SQL] 줄). 지우지 않고 알린다.", "1"),
     ("DOC-18", "원천 괄호"): ("이 스킬 범위 밖 표기가 남아 있다(원천 괄호). 지우지 않고 알린다.", "1"),
+    # DOC-19 는 Info 라 해결 방안이 '해당 없음'이다. 짝이 되는 관계는 이름이 달라 문제 설명에 적지 않고 같은 문제 설명의 행끼리 본다
+    ("DOC-19", ""): ("출발·도착 개념과 조인 속성이 같고 이름만 다른 관계가 있다. 같은 연결을 두 이름으로 둔 것일 수 있다.", NONE),
 }
 
-# 변환 스크립트 오류. 메시지 형식 → (문제 설명, 해결 방안 번호, 짚은 내용). 문제 설명이 None 이면 멈춘다.
+# 변환 스크립트 오류. 메시지 형식 → (문제 설명, 해결 방안 번호, 지적한 내용). 문제 설명이 None 이면 멈춘다.
 CONVERT_TEXT = {
     "%s 칸의 값 %r 을 참·거짓으로 읽을 수 없다.": (
         "참·거짓 칸의 값을 읽을 수 없어 변환이 실패했다.", "1", "{0} 칸 값 {1}"),
@@ -133,19 +142,21 @@ CONVERT_TEXT = {
         "매핑 제목이 '개념 이름 ← 데이터 구조 이름' 형식이 아니어서 변환이 실패했다.", "1", "제목 {title}"),
     "속성 매핑 표가 없어 이 연결을 만들 수 없다.": (
         "속성 매핑 표가 없어 변환이 실패했다. 규격이 속성 매핑을 1건 이상 요구한다.", "1", "속성 매핑 표 없음"),
+    "속성 매핑 표에 'Object Type 속성' 또는 'Meta Type 컬럼' 머리글이 없어 이 연결을 만들 수 없다.": (
+        "속성 매핑 표에 'Object Type 속성' 또는 'Meta Type 컬럼' 머리글이 없어 변환이 실패했다.", "1", "머리글 없음"),
     "속성 매핑의 한쪽이 비어 있다.": ("속성 매핑 행의 한쪽 칸이 비어 있어 변환이 실패했다.", "1", "한쪽 칸 빈칸"),
 }
 
 # 소제목 뒤 표(DOC-11) 때문에 개념·매핑 블록에서 나는 변환 오류. 같은 블록의 DOC-11 행에 합친다(rule-catalog.md 4절)
 NO_TABLE = ("속성 표가 없다. 규격이 속성을 1건 이상 요구한다.", "속성 매핑 표가 없어 이 연결을 만들 수 없다.")
 
-# 변환 스크립트 자동 채움. 메시지 형식 → (설명, 짚은 내용). 4.1 표 아래 '※ No.2 자동 채움' 주석이 된다.
+# 변환 스크립트 자동 채움. 메시지 형식 → (설명, 지적한 내용). 4.1 표 아래 '※ No.2 자동 채움' 주석이 된다.
 FILLED_TEXT = {
     "문서에 색이 없어 규격 필수값을 채웠다 (%s). 뜻은 없고 다른 색과 겹치지 않는다.": (
         "문서에 색이 없어 규격 필수값인 화면 색을 채웠다. 색에는 뜻이 없고 다른 색과 겹치지 않는다", "`{0}`"),
 }
 
-# 규격 검사기. (등급, 코드, 메시지 형식) → (문제 설명, 해결 방안 번호, 짚은 내용). 코드가 '-' 면 코드 없는 지적이다.
+# 규격 검사기. (등급, 코드, 메시지 형식) → (문제 설명, 해결 방안 번호, 지적한 내용). 코드가 '-' 면 코드 없는 지적이다.
 # 경고(SPC-02)는 의도한 것일 수 있는 지적만 방안 2(확인 결과를 검증 리포트에 적음)를 함께 둔다.
 SPEC_TEXT = {
     # 정의 파일의 형식. 변환 스크립트가 만든 파일에서는 나오지 않는다
@@ -245,9 +256,10 @@ SPEC_TEXT = {
     ("error", "GOS61018", "Meta Type 이름이 %d번 나온다. 파일 안에서 유일해야 한다."): (
         "같은 이름의 데이터 구조가 둘 이상 있다. 데이터 구조 이름은 정의 문서 안에서 유일해야 한다.", "1", "같은 이름 {0}건"),
     # 매핑
-    ("error", "GOS61021", "연결할 Object Type 이름이 없다."): ("매핑할 개념 이름이 없다. 반입할 수 없다.", "1", None),
-    ("error", "GOS61021", "%r 은 이 파일의 objectTypes 에 없다. 반입 시 이 항목은 조용히 버려진다."): (
-        "매핑한 개념이 정의 문서에 없다. 반입할 때 오류 없이 이 매핑이 반입되지 않는다.", "1", None),
+    ("warning", "GOS61337", "연결할 Object Type 이름이 없다. 반입 과정에서 이 항목은 제거된다."): (
+        "매핑할 개념 이름이 없다. 반입 과정에서 이 매핑이 제거된다.", "1", None),
+    ("warning", "GOS61337", "%r 은 이 파일의 objectTypes 에 없다. 반입 과정에서 이 항목은 제거된다."): (
+        "매핑한 개념이 정의 문서에 없다. 반입 과정에서 이 매핑이 제거된다.", "1", None),
     ("error", "-", "연결할 Meta Type 이름이 없다."): ("매핑할 데이터 구조 이름이 없다. 반입할 수 없다.", "1", None),
     ("error", "-", "%r 이 metaTypes 블록에 없다. 파일 안에서 대조할 수 없다."): (
         "매핑한 데이터 구조가 Meta Type 절에 없다. 컬럼을 대조할 수 없다.", "1", None),
@@ -266,10 +278,10 @@ SPEC_TEXT = {
         "같은 개념과 데이터 구조를 잇는 매핑이 둘 이상 있다.", "1", "같은 매핑 {0}건"),
     ("warning", "GOS61337", "objectMapping 에서 참조되지 않는다. 반입 과정에서 제거된다."): (
         "어느 매핑도 쓰지 않는 데이터 구조다. 반입 과정에서 제거된다.", "1", None),
-    # 보류. 수집하지 않는 행이다. 행으로 적지 않고 4.1 No.2 결과에 보류 건수로만 센다(이 스킬 범위 밖)
+    # 보류. SPC-03(Info) 행으로 적고 4.1 No.2 결과에 보류 건수도 센다(이 스킬 범위 밖이라 조치 대상 외 항목)
     ("deferred", "GOS61017", "데이터 연결이 없는 Object Type %d건: %s"): (
         "데이터가 연결되지 않은 개념이다. 적용하려면 대상 환경에서 데이터 구조를 연결해야 한다.", NONE, None),
-    ("deferred", "GOS61014", "Meta Type %d건은 반입으로 만들어지지 않는다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다."): (
+    ("deferred", "GOS61014", "이 Meta Type 은 반입으로 만들어지지 않는다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다."): (
         "반입으로 만들어지지 않는 데이터 구조다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다.", NONE, None),
 }
 
@@ -283,7 +295,14 @@ class CollectError(Exception):
 
 
 class MismatchError(CollectError):
-    """스킬 스크립트·규칙 목록 문서·converter 쪽 문제로 멈출 까닭. 입력이나 옵션으로 풀리지 않는다."""
+    """스킬 스크립트·규칙 목록 문서·converter 쪽 문제로 멈출 까닭. 입력이나 옵션으로 풀리지 않는다.
+
+    stderr 는 실패한 하위 스크립트의 표준 오류 전문이다. 줄이지 않고 --json 의 detail 에 담는다(대화 출력 규칙 2장).
+    """
+
+    def __init__(self, message, stderr=""):
+        super().__init__(message)
+        self.stderr = stderr
 
 
 # MismatchError 로 멈췄을 때 할 일. 수집·검증 분석 스크립트가 함께 쓴다.
@@ -479,17 +498,14 @@ def run_json(args, who, codes=(0, 1)):
         raise MismatchError("%s가 %d초 안에 끝나지 않았다" % (who, TIMEOUT))
     except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as e:
         raise MismatchError("%s를 수행하지 못했다: %s" % (who, e))
-    err = (p.stderr or "").strip().splitlines()
     if p.returncode not in codes:
-        raise MismatchError("%s가 종료 코드 %d로 끝났다%s"
-                           % (who, p.returncode, ": " + err[-1] if err else ""))
+        raise MismatchError("%s가 종료 코드 %d로 끝났다" % (who, p.returncode), stderr=p.stderr or "")
     try:
         data = json.loads(p.stdout)
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        raise MismatchError("%s가 JSON 을 내지 못했다(종료 코드 %d)%s"
-                           % (who, p.returncode, ": " + err[-1] if err else ""))
+        raise MismatchError("%s가 JSON을 내지 못했다(종료 코드 %d)" % (who, p.returncode), stderr=p.stderr or "")
     return data, p.returncode
 
 
@@ -498,7 +514,7 @@ def converter_scripts(folder):
     paths = [os.path.join(folder, "scripts", n) for n in CONVERTER_FILES]
     missing = [p for p in paths if not os.path.isfile(p)]
     if missing:
-        raise CollectError("--converter 폴더에 스크립트가 없다: %s" % ", ".join(missing))
+        raise CollectError("'--converter' 폴더에 스크립트가 없다: %s" % ", ".join(missing))
     return paths
 
 
@@ -534,6 +550,19 @@ def doc_rows(rules, checked):
         rows.append(dict(make_row(rules, rule, NONE, where, line, texts[0],
                                   "정의 문서 %d줄: %s" % (at, excerpt), texts[1]), 경우=case))
     return rows, counts
+
+
+def pending_rows(rules, checked):
+    """정의 문서 검사기의 '확인 필요 자리'를 DOC-10 행으로 바꾼다. 검증 리포트 4.2절에는 적지 않고 검증 분석 스크립트가
+    검증 분석 결과 4절에 자리마다 한 행으로 쓴다. 수는 통계 '확인 필요 표기'와 같다."""
+    found = checked.get("확인 필요 자리")
+    if not isinstance(found, list):
+        raise MismatchError("정의 문서 검사기 출력에 '확인 필요 자리' 칸이 없다. 검사기 판본을 확인한다")
+    try:
+        return [make_row(rules, "DOC-10", NONE, p["위치"], p["줄"], PENDING_TEXT,
+                         "정의 문서 %d줄: %s" % (p["줄"], p["발췌"]), NONE) for p in found]
+    except (KeyError, TypeError):
+        raise MismatchError("정의 문서 검사기 출력의 '확인 필요 자리'에 위치·줄·발췌 칸이 없다. 검사기 판본을 확인한다")
 
 
 def converter_where(idx, where):
@@ -597,16 +626,13 @@ NAME_PATH_CODES = ("GOS61020",)
 
 
 def split_check(code, values, names):
-    """배열 전체를 짚은 GOS61014·61017 을 나눌 대상이 규격 검사기가 센 대상과 같은지 본다. 다르면 멈춘다.
+    """배열 전체를 짚은 GOS61017 을 나눌 대상이 규격 검사기가 센 대상과 같은지 본다. 다르면 멈춘다.
 
     values 는 메시지의 값(건수, 이름 목록), names 는 색인이 고른 요소의 이름이다. 규격 검사기는 같은 이름을
     한 번만 센다. 다르면 converter 가 대상을 고르는 규칙이 바뀐 것이라 행을 나누지 않는다.
     """
     unique = sorted(set(names))
-    same = int(values[0]) == len(unique)
-    if same and code == "GOS61017":
-        same = values[1] == ", ".join(unique)
-    if not same:
+    if int(values[0]) != len(unique) or values[1] != ", ".join(unique):
         raise MismatchError("규격 검사기가 짚은 대상이 색인과 다르다: %s(규격 검사기 %s건, 색인 %d건%s)"
                             % (code, values[0], len(unique), ": " + ", ".join(unique) if unique else ""))
 
@@ -614,16 +640,12 @@ def split_check(code, values, names):
 def spec_elements(idx, document, code, path, values=()):
     """규격 검사기 경로를 정의 문서 요소로 되돌린다. [(요소, JSON 경로)]. 되돌릴 수 없으면 멈춘다.
 
-    배열 전체를 짚는 GOS61014 는 데이터 구조마다, GOS61017 은 데이터가 붙지 않은 개념마다 나눠 보류 건수를 센다.
-    나눈 요소의 JSON 경로는 요소 자신의 첨자 경로다. 나누기 전에 규격 검사기가 센 대상과 대조해 본다.
-    이름 경로는 같은 이름의 요소마다 나누고 규격 검사기 경로를 그대로 적는다.
+    배열 전체를 짚는 GOS61017 은 데이터가 붙지 않은 개념마다 나눠 SPC-03 행을 만든다. 나눈 요소의 JSON 경로는
+    요소 자신의 첨자 경로다. 나누기 전에 규격 검사기가 센 대상과 대조해 본다.
+    이름 경로(GOS61014 의 metaTypes[name=이름] 등)는 같은 이름의 요소마다 나누고 규격 검사기 경로를 그대로 적는다.
     GOS61105 는 이름만 같은 관계를 빼고 모든 값이 겹치는 관계만 남긴다.
     """
-    if code == "GOS61014" and path == "metaTypes":
-        found = idx.converted("metaTypes")
-        split_check(code, values, [e.name for e in found])
-        els = [(e, "metaTypes[%d]" % e.json) for e in found]
-    elif code == "GOS61017" and path == "objectMapping":
+    if code == "GOS61017" and path == "objectMapping":
         found = idx.unmapped_concepts()
         split_check(code, values, [e.name for e in found])
         els = [(e, "objectTypes[%d]" % e.json) for e in found]
@@ -643,21 +665,17 @@ def spec_elements(idx, document, code, path, values=()):
 
 
 def spec_rows(rules, idx, document, checked):
-    """규격 검사기 지적을 SPC 행으로 바꾼다. 여러 요소를 짚은 지적은 요소마다 한 행이다. (행, 보류 건수) 를 돌려준다.
+    """규격 검사기 지적을 SPC 행으로 바꾼다. 여러 요소를 짚은 지적은 요소마다 한 행이다. 행 목록을 돌려준다.
 
-    보류 단계(DEFERRED)는 변환표의 메시지 형식만 대조해 보고 행을 만들지 않는다. 보류 건수는 spec_elements() 가
-    나눈 요소 수로 센다.
+    보류 단계(DEFERRED)는 SPC-03 행이다. 배열 전체를 짚은 보류는 spec_elements() 가 나눈 요소마다 한 행이다.
     """
-    rows, deferred = [], 0
+    rows = []
     for f in checked.get("findings", []):
         grade, code, path, message = f.get("grade"), f.get("code"), f.get("path"), f.get("message")
         rule = SPEC_RULE.get(grade)
         texts, values = lookup(_SPEC, (grade, code), message)
-        if (rule is None and grade != DEFERRED) or texts is None:
+        if rule is None or texts is None:
             raise MismatchError("변환표에 없는 규격 검사기 지적: %s %s %s" % (grade, code, message))
-        if grade == DEFERRED:
-            deferred += len(spec_elements(idx, document, code, path, values))
-            continue
         detail = texts[2].format(*values, title="") if texts[2] else ""
         for el, jpath in spec_elements(idx, document, code, path, values):
             route = "정의 문서 %d줄 → 변환 → `%s` → %s" % (el.line, jpath, code if code != "-" else "코드 없음")
@@ -665,7 +683,7 @@ def spec_rows(rules, idx, document, checked):
                 route += "(%s)" % detail
             rows.append(make_row(rules, rule, code if code != "-" else NONE, el.location(), el.line,
                                  texts[0], route, texts[1]))
-    return rows, deferred
+    return rows
 
 
 def overlap(idx, doc, cnv, spc):
@@ -717,18 +735,18 @@ def overlap(idx, doc, cnv, spc):
 def condition(definition, converter=None, spec_skipped=False, warn_mark=None, cq=()):
     """하위 스크립트를 수행하지 않고 수집 조건을 만든다. 옵션이 맞지 않거나 파일을 읽지 못하면 CollectError.
 
-    cq 는 CQ 문서 파일이다. 줄 수 있을 때만 준다(CQ를 문장으로 받았으면 파일이 없다).
+    cq 는 CQ 문서 파일이다. 문장으로 받은 CQ도 옮겨 적은 <이름>-CQ-대화입력.md 를 준다.
 
     검증 분석 스크립트가 다시 수집하기 전에 검증 리포트의 수집 조건 줄과 대조해 본다. 수집 뒤 정의 문서가 바뀌어
     다시 수집이 실패해도 '정의 문서가 바뀜' 으로 알리기 위해서다.
     """
     if converter and spec_skipped:
-        raise CollectError("--converter 와 --spec-skipped 를 함께 줬다. 둘 가운데 하나만 준다")
+        raise CollectError("'--converter'와 '--spec-skipped'를 함께 줬다. 둘 가운데 하나만 준다")
     if not converter and not spec_skipped:
-        raise CollectError("--converter 와 --spec-skipped 가운데 하나를 주지 않았다")
+        raise CollectError("'--converter'와 '--spec-skipped' 가운데 하나를 주지 않았다")
     mark = MARK if warn_mark is None else warn_mark
     if not mark:
-        raise CollectError("--warn-mark 가 비었다")
+        raise CollectError("'--warn-mark'가 비었다")
     scripts = converter_scripts(converter) if converter else None
     try:
         di.read_text(definition)
@@ -783,10 +801,10 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
             out = os.path.join(tmp, "definition.json")
             built, _ = run_json([scripts[0], "-o", out, "--json", "--", target], "변환 스크립트")
             if not isinstance(built.get("findings"), list) or not isinstance(built.get("document"), dict):
-                raise MismatchError("변환 스크립트 출력에 findings·document 가 없다")
+                raise MismatchError("변환 스크립트 출력에 'findings'·'document'가 없다")
             gaps = idx.mismatches(built["document"])
             if gaps:
-                raise MismatchError("색인과 변환 스크립트가 정의 문서를 다르게 읽었다: %s" % "; ".join(gaps[:3]))
+                raise MismatchError("색인과 변환 스크립트가 정의 문서를 다르게 읽었다: %s" % "; ".join(gaps))
             cnv, filled = convert_rows(rules, idx, built)
             if cnv:
                 no2.update({"결과": "실패", "변환 Error": len(cnv)})
@@ -796,12 +814,12 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
                     raise MismatchError("변환 스크립트가 오류 없이 끝났으나 정의 파일을 쓰지 않았다")
                 checked_spec, _ = run_json([scripts[1], "--json", "--", out], "규격 검사기")
                 if not isinstance(checked_spec.get("findings"), list):
-                    raise MismatchError("규격 검사기 출력에 findings 가 없다")
-                spc, deferred = spec_rows(rules, idx, built["document"], checked_spec)
+                    raise MismatchError("규격 검사기 출력에 'findings'가 없다")
+                spc = spec_rows(rules, idx, built["document"], checked_spec)
                 no2.update({"결과": "성공",
                             "규격 Error": sum(r["규칙"] == "SPC-01" for r in spc),
                             "Warning": sum(r["규칙"] == "SPC-02" for r in spc),
-                            "보류": deferred})
+                            "보류": sum(r["규칙"] == "SPC-03" for r in spc)})
 
     kept, dropped, taken = overlap(idx, doc, cnv, spc)
     ordered = sorted(doc + kept, key=lambda r: (rules.order(r["규칙"]), r["줄"], r["발생 경로"],
@@ -821,7 +839,7 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
             no2_value = "변환 실패(Error %d건%s), 규격 검사 미수행" % (
                 no2["변환 Error"], ", %s 적음" % moved if moved else "")
         else:
-            no2_value = "변환 성공, 규격 Error %d건%s, Warning %d건, 보류 %d건(이 스킬 범위 밖, 행으로 적지 않음)" % (
+            no2_value = "변환 성공, 규격 Error %d건%s, Warning %d건, 보류 %d건(이 스킬 범위 밖)" % (
                 no2["규격 Error"], "(%d건은 DOC-04 행으로 적음)" % dropped["DOC-04"] if dropped["DOC-04"] else "",
                 no2["Warning"], no2["보류"])
         no2_text = row_numbers({r["No."] for r in kept + taken}) or NONE
@@ -846,6 +864,7 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
         "수집 조건": cond,
         "범위 밖 절": [title for title, _, _ in outside],
         "통계": checked.get("통계", {}),
+        "확인 필요 자리": pending_rows(rules, checked),
         "건수": {"정의 문서 검사": no1,
                  "서식 변환 검사": dict(no2, **{"DOC 행으로 적음": dropped}),
                  "지적 목록": len(rows)},
@@ -875,17 +894,17 @@ def render(result):
     p = ["수집 대상: %s   (경고 기호 %s, 규격 검사 %s)"
          % (result["정의 문서"], cond["경고 기호"], cond["규격 검사"])]
     if result["범위 밖 절"]:
-        p.append("  범위 밖 절 %d개 무시함(%s). 그 절의 줄을 빈 줄로 바꾼 사본으로 수집함. 입력 파일은 고쳐 쓰지 않음"
+        p.append("  범위 밖 절 %d건 무시함(%s). 그 절의 줄을 빈 줄로 바꾼 사본으로 수집했다. 입력 파일은 고쳐 쓰지 않았다"
                  % (len(result["범위 밖 절"]), ", ".join(result["범위 밖 절"])))
-    p += ["", "[4.1 검사 항목별 결과] 표의 No.1·No.2 행을 아래 두 줄로 바꿈"]
+    p += ["", "[4.1 검사 항목별 결과] 표의 No.1·No.2 행을 아래 두 줄로 바꾼다"]
     p += result_lines(result)
     if result["자동 채움 주석"]:
-        p += ["", "[4.1 표 아래 주석] 표 아래에 붙임"] + result["자동 채움 주석"]
+        p += ["", "[4.1 표 아래 주석] 표 아래에 붙인다"] + result["자동 채움 주석"]
     if result["지적 목록"]:
-        p += ["", "[4.2 지적 목록] 표와 수집 조건 주석을 그대로 붙임. 스킬 행은 표 끝에 이어 붙이고 번호를 이어 매김"]
+        p += ["", "[4.2 지적 목록] 표와 수집 조건 주석을 그대로 붙인다. 스킬 행은 표 끝에 이어 붙이고 번호를 이어 매긴다"]
     else:
-        p += ["", "[4.2 지적 목록] 스크립트 지적 없음. 스킬 행도 없으면 아래를 그대로 붙임. "
-                  "스킬 행이 있으면 '해당 없음' 대신 지적 목록 표를 만들어 No.1부터 적음"]
+        p += ["", "[4.2 지적 목록] 스크립트 지적이 없다. 스킬 행도 없으면 아래를 그대로 붙인다. "
+                  "스킬 행이 있으면 '해당 없음' 대신 지적 목록 표를 만들어 No.1부터 적는다"]
     p += table_lines(result) + ["", cond["줄"]]
     return "\n".join(p)
 
@@ -898,12 +917,12 @@ def main():
     ap.add_argument("--converter", metavar="폴더",
                     help="converter 스킬 폴더. scripts/ 에 변환 스크립트와 규격 검사기가 있어야 한다")
     ap.add_argument("--spec-skipped", action="store_true",
-                    help="converter 스킬이 없어 서식 변환 검사를 수행하지 못함. --converter 와 함께 주지 않는다")
+                    help="converter 스킬이 없어 서식 변환 검사를 수행하지 못했다. '--converter'와 함께 주지 않는다")
     ap.add_argument("--warn-mark", default=None, metavar="기호",
                     help="가이드가 정한 경고 기호 (기본 %s). 정의 문서 검사기에 넘긴다" % MARK)
     ap.add_argument("--cq", nargs="+", default=[], metavar="파일",
-                    help="CQ 문서. 주면 수집 조건 줄에 바이트 해시를 남긴다. CQ를 파일 없이 받았으면 주지 않는다")
-    ap.add_argument("--json", action="store_true", help="검증 분석 스크립트가 읽는 JSON 으로 낸다")
+                    help="CQ 문서. 주면 수집 조건 줄에 바이트 해시를 남긴다. 문장으로 받은 CQ도 옮겨 적은 <이름>-CQ-대화입력.md 를 준다")
+    ap.add_argument("--json", action="store_true", help="검증 분석 스크립트가 읽는 JSON으로 낸다")
     args = ap.parse_args()
 
     try:
@@ -913,13 +932,16 @@ def main():
         mismatch = isinstance(e, MismatchError) or not isinstance(e, CollectError)
         why = str(e) if isinstance(e, CollectError) else "수집 스크립트가 예상하지 못한 오류로 멈췄다(%s: %s)" % (
             type(e).__name__, e)
+        stderr = getattr(e, "stderr", "")
         if args.json:
+            body = {"수집됨": False, "까닭": why, "스킬 판본 문제": mismatch,
+                    "code": STOP_CODE[3] if isinstance(e, MismatchError) else ("SKILL_UNEXPECTED" if mismatch else STOP_CODE[2]),
+                    "message_ko": why,
+                    "model_hint": "스크립트를 고치지 말고 사용자에게 알린다" if mismatch else "입력이나 옵션을 고친 뒤 다시 수행한다"}
+            if stderr:
+                body["detail"] = {"하위 스크립트 표준 오류": stderr}
             try:
-                json.dump({"수집됨": False, "까닭": why, "스킬 판본 문제": mismatch,
-                           "code": STOP_CODE[3] if isinstance(e, MismatchError) else ("SKILL_UNEXPECTED" if mismatch else STOP_CODE[2]),
-                           "message_ko": why,
-                           "model_hint": "스크립트를 고치지 말고 사용자에게 알림" if mismatch else "입력이나 옵션을 고친 뒤 다시 수행"},
-                          sys.stdout, ensure_ascii=False)
+                json.dump(body, sys.stdout, ensure_ascii=False)
                 print()
                 sys.stdout.flush()
             except OSError as err:
@@ -928,6 +950,8 @@ def main():
                 return 4
         else:
             print("수집하지 않았다: %s" % why, file=sys.stderr)
+            if stderr:
+                print("하위 스크립트 표준 오류:\n%s" % stderr.rstrip("\n"), file=sys.stderr)
             if mismatch:
                 print("스킬 스크립트·규칙 목록 문서·converter 쪽 문제라 입력이나 옵션으로 풀리지 않는다. "
                       "스크립트를 고치지 말고 사용자에게 알린다. 지적 목록 행은 내지 않았다.", file=sys.stderr)

@@ -43,7 +43,7 @@ SOLUTION_RE = re.compile(r"\[(\d+)\] (.+?) \(조치 주체: ([^)]*)\)\s*")
 # 나머지 '사용' 규칙은 스킬이 검증 리포트 4.2절에 적는다(skill_rules).
 # COLLECTED 는 수집 스크립트가 4.2절 스크립트 행으로 내는 규칙, JUDGED 는 검증 분석 스크립트가 5절과
 # 2절에서 정하는 규칙이다. 4.2절에 JUDGED 규칙이 있으면 검증 분석 스크립트가 멈춘다.
-COLLECTED = (tuple("DOC-%02d" % n for n in (1, 2, 3, 4, 5, 6, 7, 10, 11, 18)) + ("CNV-01", "SPC-01", "SPC-02"))
+COLLECTED = (tuple("DOC-%02d" % n for n in (1, 2, 3, 4, 5, 6, 7, 10, 11, 18, 19)) + ("CNV-01", "SPC-01", "SPC-02", "SPC-03"))
 JUDGED = ("CQS-01", "CQS-02", "CQS-03", "CQS-04", "CQS-06", "CQS-07", "CQS-08")
 SCRIPT_RULES = COLLECTED + JUDGED
 RULE_RE = re.compile(r"[A-Z]{3}-\d{2}")
@@ -59,7 +59,7 @@ def version_key(text):
 def solutions(cell):
     """3절 해결 방안 칸을 [(번호, 글, 조치 주체)] 로. '해당 없음'으로 시작하면 빈 목록. 형식이 아니면 ValueError.
 
-    칸은 '[번호] 글 (조치 주체: 값)' 을 이어 적은 것이다. 값은 「ACTORS 가운데 하나」이거나 PER_ROW 이다.
+    칸은 '[<번호>] <글> (조치 주체: <값>)' 을 이어 적은 것이다. 값은 작은따옴표로 감싼 ACTORS 가운데 하나이거나 PER_ROW 이다.
     """
     if cell.startswith("해당 없음"):
         return []
@@ -67,15 +67,18 @@ def solutions(cell):
     while pos < len(cell):
         m = SOLUTION_RE.match(cell, pos)
         if not m:
-            raise ValueError("'[번호] 글 (조치 주체: 값)' 형식이 아닌 자리: '%s'" % cell[pos:pos + 40])
+            raise ValueError("'[<번호>] <글> (조치 주체: <값>)' 형식이 아닌 자리부터 칸 끝까지: '%s'" % cell[pos:])
         number, text, actor = int(m.group(1)), m.group(2), m.group(3)
         # 앞 방안이 조치 주체 없이 끝나면 다음 방안 번호가 글 안에 남는다
         if re.search(r"\[\d+\] ", text):
             raise ValueError("[%d] 방안에 조치 주체가 없다" % number)
         if actor != PER_ROW:
-            if not (actor.startswith("「") and actor.endswith("」") and actor[1:-1] in ACTORS):
+            if actor in ACTORS:
+                raise ValueError("[%d] 방안의 조치 주체 값을 작은따옴표로 감싸지 않았다: 「(조치 주체: %s)」. "
+                                 "닫힌 값은 '%s'처럼 작은따옴표로 감싸 적는다" % (number, actor, actor))
+            if not (actor.startswith("'") and actor.endswith("'") and actor[1:-1] in ACTORS):
                 raise ValueError("[%d] 방안의 조치 주체 값이 닫힌 값(%s)도 표지 '%s'도 아니다: '%s'"
-                                 % (number, "·".join("「%s」" % a for a in ACTORS), PER_ROW, actor))
+                                 % (number, "·".join("'%s'" % a for a in ACTORS), PER_ROW, actor))
             actor = actor[1:-1]
         out.append((number, text, actor))
         pos = m.end()

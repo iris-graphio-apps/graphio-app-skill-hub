@@ -37,7 +37,7 @@
     {"5": {"경로": "<새 경로>", "역할": "CQ"}}     3절에 없는 새 파일. 역할을 CQ 로 지정해야 CQ 문서로 본다
     {"1": {"뺌": "<옛 경로>"}}                     입력을 뺌. 옛 경로를 밝힌다
 
-꼬리표 파일에는 덩어리마다 「덩어리 n: 질문 행(CQ 번호)」 또는 「덩어리 n: 질문 밖(종류)」 한 줄을 적고,
+꼬리표 파일에는 덩어리마다 '덩어리 <번호>: 질문 행(<CQ 번호>)' 또는 '덩어리 <번호>: 질문 밖(<종류>)' 한 줄을 적고,
 CQ-차이.md 의 [표시] 줄을 그대로 옮겨 둔다. 표시 줄을 지우면 조건 3에 걸린다.
 
 --json 이면 표준 출력에 JSON 하나를 낸다. 칸은 code·passed·message_ko·model_hint·detail 과 하위 명령마다
@@ -67,17 +67,17 @@ KINDS = ("같음", "내용 바뀜", "새 파일", "뺌", "경로만 바뀜")
 EXIT_PASS, EXIT_BLOCKED, EXIT_INPUT, EXIT_SKILL, EXIT_ENV = 0, 1, 2, 3, 4
 STOP_CODE = {EXIT_BLOCKED: "DELTA_CONDITION", EXIT_INPUT: "DELTA_INPUT", EXIT_SKILL: "SKILL_UNEXPECTED",
              EXIT_ENV: "OUTPUT_WRITE_FAILED"}
-HINT = {EXIT_BLOCKED: "증분 반영을 하지 않음. 입력 목록을 고쳐 ①부터 다시 함",
-        EXIT_INPUT: "증분 반영을 하지 않음. 입력 목록을 고쳐 ①부터 다시 함",
-        EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알림",
-        EXIT_ENV: "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 수행함"}
-NEXT = {"snapshot": "설계 리포트에 쓴 입력 확인 값 묶음은 고치거나 지우지 않고 다음 단계로 감",
-        "compare": "CQ-차이.md 의 덩어리마다 꼬리표를 붙여 CQ-차이-꼬리표.md 에 쓰고 labels 를 수행함",
-        "labels": "증분 앞 사본(compare 가 남긴 설계-리포트-증분앞.md)은 고치지 않고, 바뀐 CQ 문서대로 4절 CQ 명세 행을 "
-                  "다시 적은 뒤 pair 를 수행함",
-        "pair": "바뀐 CQ의 나머지 행을 다시 적은 뒤 check 를 수행함",
-        "check": "lost_basis 요소를 ⑥ 개별 확인 항목으로 한 건씩 올리고(기본값 「지움」) 설계 리포트를 고친 뒤 snapshot 을 다시 "
-                 "돌리고 관문 1을 수행함"}
+HINT = {EXIT_BLOCKED: "증분 반영을 하지 않는다. 입력 목록을 고쳐 ①부터 다시 한다",
+        EXIT_INPUT: "증분 반영을 하지 않는다. 입력 목록을 고쳐 ①부터 다시 한다",
+        EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알린다",
+        EXIT_ENV: "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 수행한다"}
+NEXT = {"snapshot": "설계 리포트에 쓴 입력 확인 값 묶음은 고치거나 지우지 않고 다음 단계로 간다",
+        "compare": "'CQ-차이.md'의 덩어리마다 꼬리표를 붙여 'CQ-차이-꼬리표.md'에 쓰고 'labels'를 수행한다",
+        "labels": "증분 앞 사본('compare'가 남긴 '설계-리포트-증분앞.md')은 고치지 않고, 바뀐 CQ 문서대로 4절 CQ 명세 행을 "
+                  "다시 적은 뒤 'pair'를 수행한다",
+        "pair": "바뀐 CQ의 나머지 행을 다시 적은 뒤 'check'를 수행한다",
+        "check": "'lost_basis' 요소를 ⑥ 개별 확인 항목으로 한 건씩 올리고(기본값 '지움') 설계 리포트를 고친 뒤 'snapshot'을 다시 "
+                 "돌리고 관문 1을 수행한다"}
 
 ARROW = re.compile(r"\s*(→|←)\(([^)]*)\)\s*")
 SOURCE_LINE = re.compile(r"(?<![\d.])(\d+)\s*줄|:(\d+)(?!\d)")   # CQ 명세 출처 칸 위치의 줄 번호('12줄'·'파일:12')
@@ -112,7 +112,7 @@ class Blocked:
 
     def line(self):
         tail = "꼬리표를 덩어리마다 한 번 다시 붙인다" if self.retry else "①부터 다시 한다"
-        return "부합 조건 %d(%s)에 걸렸다: %s. %s" % (self.no, self.meaning, self.why, tail)
+        return "부합 조건 %d(%s)에 걸렸다. %s. %s" % (self.no, self.meaning, self.why, tail)
 
 
 def fail(no, meaning, why, retry=False):
@@ -433,7 +433,7 @@ def cond1(kinds, roles):
     bad = [no for no, k in sorted(kinds.items(), key=lambda x: str(x[0]))
            if k not in ("같음", "경로만 바뀜") and roles.get(no) != CQ_ROLE]
     if bad:
-        return fail(1, "바뀐 입력이 CQ 문서뿐", "CQ 문서가 아닌 입력이 바뀌었다: 입력 No. %s" % ", ".join(map(str, bad)))
+        return fail(1, "바뀐 입력이 CQ 문서뿐", "CQ 문서가 아닌 입력이 바뀌었다: 입력 No.%s" % ", ".join(map(str, bad)))
     return None
 
 
@@ -530,7 +530,7 @@ def write_diff(rep, kinds, roles, old, new):
             hunks += diff_hunks(rep, no, old_copy if k != "새 파일" else None, new_path if k != "뺌" else None,
                                 len(hunks))
     text = ["# CQ 차이", "",
-            "- 덩어리마다 꼬리표 한 줄을 %s 에 적는다. 「덩어리 n: 질문 행(CQ 번호)」 또는 「덩어리 n: 질문 밖(종류)」"
+            "- 덩어리마다 꼬리표 한 줄을 `%s`에 적는다. '덩어리 <번호>: 질문 행(<CQ 번호>)' 또는 '덩어리 <번호>: 질문 밖(<종류>)'"
             % LABEL_FILE,
             "- [표시] 줄은 스크립트가 미리 표시한 번호 형식 낱말과 질문 표 밖 줄이다. 꼬리표 파일에 그대로 옮기고 지우지 않는다", ""]
     for n, head, lines, marks in hunks:
@@ -551,7 +551,7 @@ def compare(rep, args):
     old = old_inputs(rep)
     kinds = classify(old, mapping.apply(old))
     if all(k == "같음" for k in kinds.values()):
-        return Outcome(EXIT_PASS, ["바뀐 입력이 없다"], {"kinds": {}}, hint="⑥ 답을 다시 받음")
+        return Outcome(EXIT_PASS, ["바뀐 입력이 없다"], {"kinds": {}}, hint="⑥ 답을 다시 받는다")
     roles = merged_roles(rep, mapping)
     blocked = cond1(kinds, roles) or cond2(kinds, roles, old, mapping, rep)
     if blocked:
@@ -599,7 +599,7 @@ def detail(missing, dup, lost):
     if dup:
         parts.append("꼬리표가 둘 이상인 덩어리 %s" % ", ".join(map(str, sorted(dup))))
     if lost:
-        parts.append("지운 [표시] 줄 %d건" % len(lost))
+        parts.append("지운 [표시] 줄 %d건(%s)" % (len(lost), ", ".join("「%s」" % mark for mark in lost)))
     return " · ".join(parts)
 
 
@@ -614,7 +614,7 @@ def labels(rep):
     lost = [mark for mark in hunks.marks if mark not in text]
     if missing or dup or lost:
         return fail(3, "꼬리표가 덩어리마다 하나", detail(missing, dup, lost), retry=bump_attempt(rep) == 1)
-    return Outcome(EXIT_PASS, ["부합 조건 3을 지났다: 덩어리 %d건에 꼬리표가 하나씩 있다" % len(hunks.numbers)])
+    return Outcome(EXIT_PASS, ["부합 조건 3을 지났다. 덩어리 %d건에 꼬리표가 하나씩 있다" % len(hunks.numbers)])
 
 
 # ── pair: 조건 6 ─────────────────────────────────────────────────────────────
@@ -727,14 +727,27 @@ def cond5(rep, before, cqs):
     return None
 
 
+VALUE_COLUMN = "사용 항목"   # 연결표(5.1절)에서 조건 8이 세는 칸
+
+
 def value_names(row):
-    """연결표(5.1절) 행 사용 값 칸의 이름 집합. 빈 값·'해당 없음'은 뺀다."""
-    return {x for x in dri.split_items(dri.pick(row or {}, "사용 값")) if not dri.is_none(x)}
+    """연결표(5.1절) 행 사용 항목 칸의 이름 집합. 빈 값·'해당 없음'은 뺀다."""
+    return {x for x in dri.split_items(dri.pick(row or {}, VALUE_COLUMN)) if not dri.is_none(x)}
+
+
+def require_value_column(rep, what):
+    """연결표(5.1절)에 행이 있는데 사용 항목 칸이 없으면 입력 쪽 멈춤(종료 코드 2). 글은 read_report 가 ReportError(절·칸 없음)를
+    바꾸는 것과 같고, detail 에 그 파일 경로가 든다. 칸이 없는 표를 빈 이름 집합으로 세면 조건 8이 늘 지나기 때문이다."""
+    if rep.rows("5.1") and not rep.rows("5.1", VALUE_COLUMN):
+        e = dri.ReportError(rep.path, dri.NO_PART, "5.1절 CQ-구조 연결표의 '%s' 칸" % VALUE_COLUMN)
+        raise InputStop("%s 읽지 못했다(%s)" % (what, e.problem), detail=str(e))
 
 
 def cond8(rep, before, cqs):
-    """연결표(5.1절) 사용 값 칸으로 센다. 바뀌지 않은 CQ 행의 사용 값 이름 집합이 증분 앞 사본과 같고, 바뀐 CQ의
-    사용 값 이름이 증분 앞 사본 연결표의 사용 값·사용 속성 이름 안에 있으면 지난다."""
+    """연결표(5.1절) 사용 항목 칸으로 센다. 바뀌지 않은 CQ 행의 사용 항목 이름 집합이 증분 앞 사본과 같고, 바뀐 CQ의
+    사용 항목 이름이 증분 앞 사본 연결표의 사용 항목·사용 속성 이름 안에 있으면 지난다."""
+    require_value_column(before, "증분 앞 사본을")
+    require_value_column(rep, "설계 리포트를")
     changed, old = cqs.changed(), dict(before.keyed_rows("5.1"))
     known = {n for r in old.values() for n in value_names(r)}
     known |= {n for pair in before.names("5.1", "사용 속성") for n in pair}
@@ -745,7 +758,7 @@ def cond8(rep, before, cqs):
         else:
             bad = names != value_names(old.get(cq))
         if bad:
-            return "%s 사용 값에 기존에 없는 답 요소" % cq
+            return "%s 사용 항목에 기존에 없는 답 요소" % cq
     return None
 
 
@@ -821,9 +834,9 @@ def check(rep, before, cqs):
 
 def parse_args():
     ap = argparse.ArgumentParser(
-        description="⑥ 에서 CQ 문서만 바뀐 경우 증분 반영 부합 조건의 스크립트 몫을 센다. 규칙 번호를 내지 않는다.")
+        description="⑥에서 CQ 문서만 바뀐 경우 증분 반영 부합 조건의 스크립트 몫을 센다. 규칙 번호를 내지 않는다.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    helps = {"snapshot": "① 답 뒤 입력 확인 값 묶음을 설계 리포트에 쓰고 CQ 문서 사본을 남김",
+    helps = {"snapshot": "① 답 뒤 입력 확인 값 묶음을 설계 리포트에 쓰고 CQ 문서 사본을 남긴다",
              "compare": "부합 조건 1·2: 바뀐 입력 가르기와 CQ 문서 짝",
              "labels": "부합 조건 3: 차이 덩어리마다 꼬리표 하나",
              "pair": "부합 조건 6: CQ 명세 짝짓기와 번호 안정",
@@ -856,7 +869,7 @@ def main(args):
 def emit(args, out):
     if isinstance(out, Blocked):
         code, lines, data = EXIT_BLOCKED, [out.line()], {}
-        message, hint = lines[0], ("꼬리표를 덩어리마다 하나씩 다시 붙이고 labels 를 한 번 더 수행함" if out.retry
+        message, hint = lines[0], ("꼬리표를 덩어리마다 하나씩 다시 붙이고 'labels'를 한 번 더 수행한다" if out.retry
                                    else HINT[EXIT_BLOCKED])
     else:
         code, lines, data, message = out.code, out.lines, out.data, out.message

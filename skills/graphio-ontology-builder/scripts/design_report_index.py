@@ -15,7 +15,7 @@ check_design_report.py, analyze_findings.py --design-report, compare_definitions
     dri.spec_hashes(rep)                         # {CQ 번호: '질문 원문 해시/값 뜻·단위 해시/등급'}
     rep.cq_values()                              # 4절 CQ 명세 표 아래 CQ 확인 값 묶음. 위와 같은 사전이고 묶음이 없으면 None
     rep.input_values()                           # 문서 정보 표 아래 입력 확인 값 묶음 {경로: 해시 앞 12자}. 없으면 None
-    dri.report_diff(prev, rep)                   # 두 리포트의 더함·뺌·바뀐 행 수
+    dri.report_diff(prev, rep)                   # 두 리포트에서 더하거나 뺀 개념·관계와 바뀐 5.1절 행의 이름 목록
     dri.design_diff(rep, di.load("정의.md"))     # 설계 리포트와 정의 문서의 이름 차이
 
 표 행은 칸 이름을 열쇠로 한 사전이다. 열쇠는 칸 이름의 norm 문자열(analyze_findings.norm: 공백·백틱을 지우고
@@ -414,15 +414,16 @@ class Report:
         return text + "\n" if self.text.endswith("\n") else text
 
     def info_paths(self, key):
-        """문서 정보 표 key 행에 적힌 경로들. 백틱 안 글자, 없으면 쉼표 앞 글자."""
+        """문서 정보 표 key 행에 적힌 경로들. 백틱 안 글자, 없으면 쉼표 앞 글자. 채우지 않은 뼈대 자리 표시(`<경로>`)는
+        경로가 아니다(report-conventions.md 5장 부호 약속)."""
         value = self.info.get(key, "")
         if is_none(value):
             return []
         quoted = [q.strip() for q in re.findall(r"`([^`]+)`", value) if not q.strip().startswith("-")]
         if quoted:
-            return quoted
+            return [q for q in quoted if not re.fullmatch(r"<[^<>]+>", q)]
         head = value.split(",")[0].strip()
-        return [] if is_none(head) or head.startswith("(") else [head]
+        return [] if is_none(head) else [head]
 
     def info_path(self, key):
         found = self.info_paths(key)
@@ -543,7 +544,7 @@ class Report:
             where += ", %s절 %s 칸" % (allow[0], {"대표표시": "대표 표시 속성"}.get(allow[1], allow[1]))
         if res is not None:
             res.mismatches += [{"자리": "설계 리포트 %d줄" % n,
-                                "까닭": "「%s」는 %s에서만 쓴다" % (mark, where)} for n in bad]
+                                "까닭": "'%s'는 %s에서만 쓴다" % (mark, where)} for n in bad]
         return bad
 
     def note_lines(self, prefix):
@@ -720,8 +721,8 @@ def basis_grades(text):
 
 def read_basis(text, kinds):
     """기준 표기 글자 하나를 (표기, 등급 말 튜플)로. 「전체 CQ(필수 등급 판별 불가)」면 빈 튜플이다. 백틱이 있거나, 뼈대
-    자리표시(「 / 」로 이은 갈래 목록이나 「(말)」)가 남았거나, kinds 앞머리로 시작하지 않거나, 등급 말이 없으면 None."""
-    if "`" in text or " / " in text or "(말)" in text:  # 뼈대 자리표시 줄을 채우지 않고 둔 것도 읽지 않음
+    자리표시(「 / 」로 이은 갈래 목록이나 「<말>」)가 남았거나, kinds 앞머리로 시작하지 않거나, 등급 말이 없으면 None."""
+    if "`" in text or " / " in text or "<말>" in text:  # 뼈대 자리표시 줄을 채우지 않고 둔 것도 읽지 않음
         return None
     if text == ALL_CQ:
         return text, ()
@@ -830,12 +831,20 @@ def keys(rep):
 
 
 def report_diff(prev, rep):
-    """앞 판(prev)과 지금 판(rep)의 차이 건수. 5.1절은 더함·뺌·바뀐 행을 모두 바뀐 행으로 센다."""
+    """앞 판(prev)과 지금 판(rep)의 차이. 건수로 접지 않고 바뀐 것을 모두 이름으로 낸다. 개념은 이름, 관계는
+    '관계(출발 → 도착)', 5.1절 행은 'CQ 번호(출처)'이고 목록마다 글자 차례다. 5.1절은 더함·뺌·바뀐 행을 모두 바뀐 행으로 본다."""
     pq, pc, pr = keys(prev)
     q, c, r = keys(rep)
-    return {"concepts_added": len(c - pc), "concepts_removed": len(pc - c),
-            "rels_added": len(r - pr), "rels_removed": len(pr - r),
-            "q_changed": sum(1 for k in set(pq) | set(q) if pq.get(k) != q.get(k))}
+
+    def rels(found):
+        return sorted(key_text(("관계",) + k) for k in found)
+
+    def rows(found):
+        return sorted("%s(%s)" % (number or "CQ 번호 없음", source) for source, number in found)
+
+    return {"concepts_added": sorted(c - pc), "concepts_removed": sorted(pc - c),
+            "rels_added": rels(r - pr), "rels_removed": rels(pr - r),
+            "q_changed": rows(k for k in set(pq) | set(q) if pq.get(k) != q.get(k))}
 
 
 # ── 정의 문서와 대조 ─────────────────────────────────────────────────────────

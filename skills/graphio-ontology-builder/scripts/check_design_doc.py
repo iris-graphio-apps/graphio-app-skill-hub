@@ -15,20 +15,21 @@
 
     python3 check_design_doc.py <문서.md> --skill-made
 
-지적마다 규칙 번호(DOC-01~07, DOC-11, DOC-18)를 붙인다. 규칙의 이름과 등급은 references/rule-catalog.md 에 있다.
-'확인 필요' 표기(DOC-10)는 건수만 세는 규칙이라 지적으로 내지 않고 --stats 통계로 낸다.
+지적마다 규칙 번호(DOC-01~07, DOC-11, DOC-18·19)를 붙인다. 규칙의 이름과 등급은 references/rule-catalog.md 에 있다.
+'확인 필요' 표기(DOC-10)는 지적으로 내지 않는다. 건수는 --stats 통계로, 자리마다의 목록은 --json 의 '확인 필요 자리'로 낸다.
 지적은 규칙 번호, 줄 번호, 발췌 차례로 낸다. 같은 입력이면 늘 같은 출력이다.
 
 --json 이면 지적마다 아래 칸을 낸다. 수집 스크립트가 읽는다(검증 분석 스크립트는 수집 스크립트를 거쳐 쓴다).
 
-    규칙      DOC-01~07, DOC-11, DOC-18
+    규칙      DOC-01~07, DOC-11, DOC-18·19
     경우      한 규칙 안에서 문제 설명·조치가 갈리는 경우. DOC-04 는 '0건'·'2건 이상',
               DOC-05 는 ''(설명 줄 없음)·'읽히지 않는 설명', DOC-11 은 '둘째 표'·'소제목 뒤 표',
               DOC-18 은 '[SQL] 줄'·'원천 괄호', 나머지는 ''
     위치      요소 이름과 줄 번호로 적은 위치. 형식은 definition_index.py 의 FORMS
-    줄        위치에 적은 줄 번호. 요소의 제목 줄이고, 줄 단위 규칙(DOC-01~03, DOC-11, DOC-18)과
+    줄        위치에 적은 줄 번호. 요소의 제목 줄이고(DOC-19 는 관계 표 행 줄), 줄 단위 규칙(DOC-01~03, DOC-11, DOC-18)과
               DOC-05 '읽히지 않는 설명'은 문제가 된 줄 자체다
-    발췌      문제를 보이는 원문 조각. 발생 경로로 쓴다. 발췌 줄은 그 조각이 있는 줄이다
+    발췌      문제가 된 줄 전체. 발생 경로로 쓴다. 글자를 자르지 않는다. 표 행도 줄 전체이고,
+              DOC-04 는 2건 이상이면 표시한 속성 이름을 ' · '로 이은 것이다. 발췌 줄은 그 발췌가 있는 줄이다
     등급·자리·무엇·어떻게·종류   앞 판의 칸. 앞 판과 맞추려고 한동안 둔다. 등급 값도 앞 판의 오류·경고·확인이다.
               스킬 스크립트는 이 칸들을 읽지 않는다. 등급은 규칙 번호로 references/rule-catalog.md 에서 찾는다
 
@@ -37,7 +38,10 @@
 가운데 하나다. 읽지 못하거나 개념을 찾지 못한 경우에는 멈춤 목록(references/stop-catalog.md) 칸 code(DOC_INPUT)·
 message_ko·model_hint 가 더 붙는다.
 
-검사를 마친 --json({"읽힘": true, "통계", "걸린 것"})에도 멈춤 목록의 세 칸이 더 붙는다. Error 가 있으면 code 는
+--json 의 '확인 필요 자리'는 '확인 필요' 표기마다 {위치, 줄, 발췌(표기가 시작한 줄 전체)} 이고 통계 '확인 필요 표기' 건수와
+수가 같다. 수집 스크립트가 검증 분석 결과 4절 DOC-10 행으로 넘긴다.
+
+검사를 마친 --json({"읽힘": true, "통계", "걸린 것", "확인 필요 자리"})에도 멈춤 목록의 세 칸이 더 붙는다. Error 가 있으면 code 는
 DOC_ERRORS, message_ko 는 '정의 문서 검사에서 Error n건', model_hint 는 '⑧ 걸음 3에서 Error를 고친 뒤 다시 검사'다.
 Error 가 없으면 code·model_hint 는 null 이고 message_ko 는 '정의 문서 검사에서 Error가 없다'이다.
 검사기가 예상하지 못한 오류로 멈추면 --json 은 {"읽힘": false} 에 code(SKILL_UNEXPECTED)·message_ko·model_hint 를
@@ -64,9 +68,10 @@ TWO_SECTIONS = {"objecttype", "오브젝트타입", "linktype", "링크타입"} 
 OUT_OF_SCOPE = {"metatype", "메타타입", "objectmapping", "오브젝트매핑"}  # 이 스킬 범위 밖 두 절. 무시하고 --skill-made 표기가 있을 때만 Error로 셈
 # 경고문에서 상대 개념을 뽑는 패턴: "A 가 아니라 B 를 써야 한다"
 PAIR = re.compile(r"아니라\s*(\S+?)\s*(?:을|를)\s*(?:써야|사용)")
+# DOC-10 '확인 필요' 표기. 통계의 건수와 --json '확인 필요 자리'가 같은 패턴으로 센다
+PENDING_MARK = re.compile(r"확인\s*필요")
 # DOC-18 원천 괄호. 두 절 안의 '테이블.컬럼' 형식 괄호(앞에 스키마가 붙어도 됨)
 SOURCE_PAREN = re.compile(r"[(（]\s*[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,2}\s*[)）]")
-EXCERPT = 60    # 발췌 길이(글자). 넘치면 줄이고 … 를 붙인다
 EXIT_ENV = 4    # 출력 쓰기 실패(`--json` 표준 출력)
 JSON_OUT = False    # --json 여부. 인자 해석 뒤 main() 이 정하고, 예상하지 못한 오류 처리가 읽는다
 
@@ -146,17 +151,34 @@ def tables_of(rows):
     return out
 
 
-def two_sections(lines):
-    """서식 두 절(Object Type·Link Type) 안의 줄만 이어 붙인다. 규모 표나 범위 밖 절은 뺀다."""
+def two_section_lines(lines):
+    """서식 두 절(Object Type·Link Type) 안의 줄 [(줄 번호, 원문)]. 규모 표나 범위 밖 절은 뺀다."""
     out, inside = [], False
-    for raw in lines:
+    for n, raw in enumerate(lines, 1):
         m = re.match(r"^##\s+(?!#)(.+?)\s*$", raw)
         if m:
             inside = re.sub(r"[\s_.\-·]", "", m.group(1)).lower() in TWO_SECTIONS
             continue
         if inside:
-            out.append(raw)
-    return "\n".join(out)
+            out.append((n, raw))
+    return out
+
+
+def pending_marks(lines, idx):
+    """DOC-10 '확인 필요' 표기 자리마다 {위치, 줄, 발췌}. 통계 '확인 필요 표기'와 같은 글(두 절 안의 줄을 이은 것)에서
+    같은 차례로 찾으므로 자리 수가 그 통계와 같다. 발췌는 표기가 시작한 줄 전체다."""
+    picked = two_section_lines(lines)
+    out, pos, k = [], 0, 0
+    starts = []
+    for _, raw in picked:
+        starts.append(pos)
+        pos += len(raw) + 1
+    for m in PENDING_MARK.finditer("\n".join(raw for _, raw in picked)):
+        while k + 1 < len(starts) and starts[k + 1] <= m.start():
+            k += 1
+        n = picked[k][0]
+        out.append({"위치": idx.locate_line(n), "줄": n, "발췌": lines[n - 1].strip()})
+    return out
 
 
 def section_key(line):
@@ -204,7 +226,7 @@ def collect_stats(lines, blocks):
         "식별 속성이 있는 개념": "%d / %d" % (pk_ok, len(blocks)),
         "대표 표시 속성이 1건이 아닌 개념": title_bad,
         # 두 절 안만 센다. 규모 표나 서식 밖 절이 "확인 필요"를 말해도 남은 표기가 아니다.
-        "확인 필요 표기": len(re.findall(r"확인\s*필요", two_sections(lines))),
+        "확인 필요 표기": len(PENDING_MARK.findall("\n".join(raw for _, raw in two_section_lines(lines)))),
         "자료형": " · ".join("%s %d" % (k, v) for k, v in sorted(types.items(), key=lambda x: -x[1])),
     }
 
@@ -236,27 +258,6 @@ def print_stats(st, as_markdown):
             print("  %-22s %s" % (k, st[k]))
 
 
-def clip(text):
-    """원문을 앞에서부터 EXCERPT 자까지 남긴다."""
-    text = text.strip()
-    return text if len(text) <= EXCERPT else text[:EXCERPT - 1] + "…"
-
-
-def around(text, start, end, side=20):
-    """text 의 [start, end) 구간과 앞뒤 side 자. 표 칸 경계(|)는 넘지 않고, 잘린 쪽에 … 를 붙인다."""
-    left = text.rfind("|", 0, start) + 1
-    right = text.find("|", end)
-    right = len(text) if right < 0 else right
-    a, b = max(left, start - side), min(right, end + side)
-    return ("…" if a > left else "") + text[a:b].strip() + ("…" if b < right else "")
-
-
-def sentence(text, start, pos):
-    """start 부터 pos 뒤 첫 마침표까지. 경고문 한 문장을 발췌한다."""
-    stop = text.find(".", pos)
-    return clip(text[start:stop + 1 if stop >= 0 else len(text)])
-
-
 def check(lines, blocks, idx, mark):
     """지적을 모은다.
 
@@ -275,8 +276,8 @@ def check(lines, blocks, idx, mark):
         for ln, s in b["after"]:
             if STRANDED.match(s):
                 add("DOC-01", "오류", "%d줄" % ln,
-                    "설명 줄에서 분리된 줄: %s. 변환 시 누락된다" % s[:50],
-                    "앞 `- 설명:` 줄 끝에 이어 붙인다", ln, clip(s), ln)
+                    "설명 줄에서 분리된 줄: %s. 변환 시 누락된다" % s,
+                    "앞 '- 설명:' 줄 끝에 이어 붙인다", ln, s, ln)
 
     # DOC-02 템플릿의 조사 괄호가 그대로 남았다
     for i, line in enumerate(lines):
@@ -285,7 +286,7 @@ def check(lines, blocks, idx, mark):
             add("DOC-02", "오류", "%d줄" % (i + 1),
                 "조사 괄호 잔존: %s" % m.group(0),
                 "앞말 받침 유무에 맞는 조사 하나만 남긴다(받침 있음: 이/은/을/과, 없음: 가/는/를/와)",
-                i + 1, around(line, m.start(), m.end()), i + 1)
+                i + 1, line.strip(), i + 1)
 
     # DOC-03 표 칸 안에 세로줄이 들어가 칸 수가 머리글과 어긋났다
     #      표마다 그 표의 머리글과 대조해 본다. 블록 안 둘째 표는 DOC-11 이 따로 잡는다.
@@ -297,7 +298,7 @@ def check(lines, blocks, idx, mark):
                 if len(di.split_row(row)) != ncol:
                     add("DOC-03", "오류", "%d줄" % ln,
                         "표의 칸 수가 머리글과 다르다. 설명 안의 세로줄이 칸을 분할한다",
-                        "설명 안 세로줄을 쉼표나 가운뎃점으로 변경한다", ln, clip(row), ln)
+                        "설명 안 세로줄을 쉼표나 가운뎃점으로 변경한다", ln, row, ln)
 
     # DOC-04 대표 표시 속성이 정확히 1개가 아니다
     #      통계로만 세면 아무도 보지 않는다. 0개면 무엇으로 보여 줄지 정해지지 않고,
@@ -317,7 +318,7 @@ def check(lines, blocks, idx, mark):
         add("DOC-04", "오류", "%d줄(%s)" % (b["line"], b["name"]),
             "대표 표시 속성이 %d건이다. 개념마다 1건이어야 하며 0건이면 표시값이 정해지지 않고, 2건 이상이면 반입할 수 없다"
             % len(marked),
-            "서식 가이드의 대표 표시 속성 규칙에 따라 1건만 지정한다", b["line"], clip(excerpt), at,
+            "서식 가이드의 대표 표시 속성 규칙에 따라 1건만 지정한다", b["line"], excerpt, at,
             case="2건 이상" if marked else "0건", tag="대표 표시 속성")
 
     # DOC-05 설명이 아예 없는 개념, 또는 설명 줄은 있으나 변환 스크립트가 설명을 읽지 않는 개념
@@ -332,7 +333,7 @@ def check(lines, blocks, idx, mark):
         if not b["desc"]:
             add("DOC-05", "경고", "%d줄(%s)" % (b["line"], b["name"]),
                 "설명이 없다. 설명은 임베딩되어 검색에 사용된다", "가이드 형식에 따라 설명을 작성한다",
-                b["line"], clip(lines[b["line"] - 1]), b["line"])
+                b["line"], lines[b["line"] - 1].strip(), b["line"])
             continue
         c = idx.element_at(b["line"])
         if c is not None and c.kind == "개념" and not c.desc:
@@ -341,7 +342,7 @@ def check(lines, blocks, idx, mark):
             ln = b["desc_line"]
             add("DOC-05", "경고", "%d줄(%s)" % (ln, b["name"]),
                 "설명 줄이 첫 표나 소제목 뒤에 있거나 '- desc:' 형식이라 변환 시 누락된다. 설명은 임베딩되어 검색에 사용된다",
-                "설명 줄을 '- 설명:' 형식으로 개념 제목 바로 아래에 둔다", ln, clip(lines[ln - 1]), ln,
+                "설명 줄을 '- 설명:' 형식으로 개념 제목 바로 아래에 둔다", ln, lines[ln - 1].strip(), ln,
                 case="읽히지 않는 설명")
 
     # DOC-06·07 경고문이 한쪽에만 있거나 가리키는 개념을 알 수 없다
@@ -375,12 +376,11 @@ def check(lines, blocks, idx, mark):
                     "경고문 단방향: %s → %s 경고는 있으나 %s → %s 경고는 없다. 반대 방향 질의에서 오답이 발생한다"
                     % (b["name"], tgt, tgt, b["name"]),
                     "%s 설명에 경고를 추가하거나, 추가하지 않는 근거를 설계 리포트에 기재한다" % tgt, t["line"],
-                    sentence(d, max(d.rfind(mark, 0, found[tgt]), base), found[tgt]),
-                    b["desc_line"])
+                    lines[b["desc_line"] - 1].strip(), b["desc_line"])
         if not found:
             add("DOC-07", "경고", "개념 '%s'" % b["name"],
                 "경고 기호는 있으나 가리키는 개념을 식별할 수 없다. 가이드 경고문 형식과 다르게 작성된 경우일 수 있다",
-                "경고문에 상대 개념 이름이 포함되어 있는지 확인한다", b["line"], sentence(d, base, base),
+                "경고문에 상대 개념 이름이 포함되어 있는지 확인한다", b["line"], lines[b["desc_line"] - 1].strip(),
                 b["desc_line"])
 
     # DOC-18 이 스킬 범위 밖 표기가 두 절(Object Type·Link Type) 안에 남은 줄. 셀 수 있는 패턴 둘만 잡고 지우지 않는다.
@@ -398,17 +398,33 @@ def check(lines, blocks, idx, mark):
         ln = i + 1
         if not inside or ln in stranded:
             continue
-        m = SOURCE_PAREN.search(line)
         if re.match(r"^\s*(?:[-*]\s*)?\[SQL\]", line, re.I):
-            case, excerpt = "[SQL] 줄", clip(line)
-        elif m:
-            # 괄호와 앞뒤 20자에 … 둘이 붙으면 EXCERPT 를 넘을 수 있어 clip 으로 한 번 더 줄인다
-            case, excerpt = "원천 괄호", clip(around(line, m.start(), m.end()))
+            case = "[SQL] 줄"
+        elif SOURCE_PAREN.search(line):
+            case = "원천 괄호"
         else:
             continue
         add("DOC-18", "경고", "%d줄" % ln, "이 스킬 범위 밖 표기가 남아 있다(%s). 지우지 않고 알린다" % case,
-            "범위 밖 표기를 지운다. 이 스킬이 만든 정의 문서는 관문 3 검사기가 되돌려 스킬이 다시 쓰므로 이 지적은 "
-            "사람이 준 정의 문서(검증만 모드)에서만 남는다", ln, excerpt, ln, case=case)
+            "범위 밖 표기를 지운다. 이 스킬이 만든 정의 문서는 정의 문서 검사기가 되돌려 스킬이 다시 쓰므로 이 지적은 "
+            "사람이 준 정의 문서(검증만 모드)에서만 남는다", ln, line.strip(), ln, case=case)
+
+    # DOC-19 출발 개념·출발 조인 속성·도착 개념·도착 조인 속성이 모두 같은데 이름이 다른 관계. 규격 검사기의
+    #      GOS61105(관계 완전 중복)는 이름까지 같아야 잡으므로 이름만 다른 관계는 여기서 후보로 알린다. 방향 칸은 보지 않는다.
+    #      관계는 색인이 변환 스크립트처럼 읽은 Link Type 첫 표의 행 가운데 변환 스크립트가 옮기는 행(json 이 있음)이다.
+    #      칸이 비었거나 방향을 읽지 못해 옮기지 않는 행은 CNV-01 이 잡으므로 뺀다. 이름이 둘 이상인 묶음의 관계마다 한 건을 낸다.
+    groups = {}
+    for r in idx.relations:
+        if r.json is not None:
+            groups.setdefault((r.source, r.source_prop, r.target, r.target_prop), []).append(r)
+    for (src, srcp, tgt, tgtp), same in groups.items():
+        names = sorted({r.name for r in same})
+        if len(names) < 2:
+            continue
+        for r in same:
+            others = ", ".join("'%s'" % n for n in names if n != r.name)
+            add("DOC-19", "확인", "%d줄(%s)" % (r.line, r.name),
+                "이름만 다른 중복 관계 후보다. 이 관계와 관계 %s의 출발(%s.%s)·도착(%s.%s)이 같다" % (others, src, srcp, tgt, tgtp),
+                "같은 연결이면 관계 하나로 합치고, 일부러 나눈 관계면 그대로 둔다", r.line, lines[r.line - 1].strip(), r.line)
 
     # DOC-11 변환되지 않는 표 — 변환 스크립트는 블록마다 첫 표만 읽고(Link Type 은 첫 절의 첫 표만)
     #      첫 표 앞에서 제목 줄(#)을 만나면 그 블록의 표를 하나도 읽지 않는다.
@@ -421,7 +437,7 @@ def check(lines, blocks, idx, mark):
             if heading else "블록 안 둘째 표다. 변환 스크립트가 첫 표만 읽어 표 전체가 누락된다",
             "블록 제목과 첫 표 사이의 소제목 줄을 지운다" if heading
             else "표 내용을 블록의 첫 표나 설명 줄로 옮기고 둘째 표를 지운다",
-            ln, clip(lines[ln - 1]), ln, case="소제목 뒤 표" if heading else "둘째 표")
+            ln, lines[ln - 1].strip(), ln, case="소제목 뒤 표" if heading else "둘째 표")
 
     findings.sort(key=lambda f: (f["규칙"], f["줄"], f["발췌"], f["무엇"]))
     return findings
@@ -434,7 +450,7 @@ def skill_made_reason(lines, findings):
     rows = sum(1 for f in findings if f["규칙"] == "DOC-18")
     if not (sections or rows):
         return None
-    return "스킬이 만든 정의 문서에 범위 밖 절 %d개 / 범위 밖 줄 %d개" % (sections, rows)
+    return "스킬이 만든 정의 문서에 범위 밖 절 %d건, 범위 밖 줄 %d건" % (sections, rows)
 
 
 def write_json(body):
@@ -459,7 +475,7 @@ def unreadable(args, doc, path, problem, detail=""):
         why = "%s를 읽지 못했다: %s (%s)" % (doc, path, problem)
         if not write_json({"읽힘": False, "까닭": why, "문서": doc, "경로": path, "문제": problem,
                            "code": "DOC_INPUT", "message_ko": why,
-                           "model_hint": "%s 경로나 인코딩을 고친 뒤 다시 수행" % doc}):
+                           "model_hint": "%s 경로나 인코딩을 고친 뒤 다시 수행한다" % doc}):
             return EXIT_ENV
     else:
         print("%s를 읽지 못했다: %s (%s)" % (doc, path, problem + (": " + detail if detail else "")),
@@ -476,7 +492,7 @@ def main():
     ap.add_argument("--stats", action="store_true",
                     help="통계를 Markdown 표로만 출력한다. 문서에 그대로 붙여 넣는다")
     ap.add_argument("--json", action="store_true",
-                    help="검사 결과와 통계를 JSON 으로 낸다. 수집 스크립트가 읽는다")
+                    help="검사 결과와 통계를 JSON으로 낸다. 수집 스크립트가 읽는다")
     args = ap.parse_args()
     global JSON_OUT
     JSON_OUT = args.json
@@ -493,7 +509,7 @@ def main():
             why = "Object Type 절에서 개념을 찾지 못했다"
             if not write_json({"읽힘": False, "까닭": why, "문서": "정의 문서", "경로": args.path, "문제": "개념 없음",
                                "code": "DOC_INPUT", "message_ko": why,
-                               "model_hint": "정의 문서에 개념 블록이 있는지 확인한 뒤 다시 수행"}):
+                               "model_hint": "정의 문서에 개념 블록이 있는지 확인한 뒤 다시 수행한다"}):
                 return EXIT_ENV
         else:
             print("Object Type 절에서 개념을 찾지 못했다. 절 제목을 확인한다.")
@@ -504,7 +520,8 @@ def main():
         print_stats(st, as_markdown=True)
         return 0
 
-    findings = check(lines, blocks, di.DefinitionIndex(lines), args.warn_mark)
+    idx = di.DefinitionIndex(lines)
+    findings = check(lines, blocks, idx, args.warn_mark)
     made = skill_made_reason(lines, findings) if args.skill_made else None
     if args.stats:  # --skill-made 와 함께 받으면 통계 표를 낸 뒤 사유 줄을 표준 오류에 낸다
         print_stats(st, as_markdown=True)
@@ -518,12 +535,12 @@ def main():
     notes = [f for f in findings if f["등급"] == "확인"]
     failed = bool(errors) or made is not None     # --skill-made 의 범위 밖 절·줄도 Error 로 센다
 
-    if args.json:  # 기존 세 칸(읽힘·통계·걸린 것)은 그대로 두고 멈춤 목록의 세 칸을 더한다
+    if args.json:  # 기존 세 칸(읽힘·통계·걸린 것)과 DOC-10 자리 목록을 두고 멈춤 목록의 세 칸을 더한다
         why = (["정의 문서 검사에서 Error %d건" % len(errors)] if errors else []) + ([made] if made else [])
-        if not write_json({"읽힘": True, "통계": st, "걸린 것": findings,
+        if not write_json({"읽힘": True, "통계": st, "걸린 것": findings, "확인 필요 자리": pending_marks(lines, idx),
                            "code": "DOC_ERRORS" if failed else None,
                            "message_ko": ". ".join(why) if why else "정의 문서 검사에서 Error가 없다",
-                           "model_hint": "⑧ 걸음 3에서 Error를 고친 뒤 다시 검사" if failed else None}):
+                           "model_hint": "⑧ 걸음 3에서 Error를 고친 뒤 다시 검사한다" if failed else None}):
             return EXIT_ENV
         return 1 if failed else 0
 
@@ -545,7 +562,7 @@ def main():
 
     if not findings and not made:
         print("변환 때 누락되거나 다른 칸으로 옮겨지는 결함을 찾지 못했다.")
-        print("내용이 맞는지는 사람이 본다 — 질문이 쓰지 않는 개념, 근거 없이 채운 값 같은 것이다.")
+        print("내용이 맞는지는 사람이 본다. 질문이 쓰지 않는 개념, 근거 없이 채운 값 같은 것이다.")
         return 0
 
     print("Error는 고치고 다시 돌린다. Warning은 확인하고 근거를 리포트에 적는다.")
