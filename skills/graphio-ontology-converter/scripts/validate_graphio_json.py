@@ -323,7 +323,7 @@ def check_link_types(link_types, catalog, pk_by_ot, rep):
             field = "%s.%sPropertyName" % (path, role)
             if not prop_name:
                 rep.add(ERROR, missing_code, field,
-                        "%s 쪽 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다." % role,
+                        "%s 쪽 연결 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다." % role,
                         "문서의 %s 속성 칸을 채운다. 양쪽 값이 같아야 연결된다." % role, label)
             elif ot_name in catalog and prop_name not in catalog[ot_name]:
                 rep.add(ERROR, unknown_code, field,
@@ -335,11 +335,11 @@ def check_link_types(link_types, catalog, pk_by_ot, rep):
             s_type, t_type = catalog[src][sp], catalog[tgt][tp]
             if s_type != t_type:
                 rep.add(WARNING, "-", path,
-                        "조인 속성의 데이터 타입이 다르다(%s.%s=%s, %s.%s=%s). 값이 맞지 않아 관계가 비어 있을 수 있다."
+                        "연결 속성의 데이터 타입이 다르다(%s.%s=%s, %s.%s=%s). 값이 맞지 않아 관계가 비어 있을 수 있다."
                         % (src, sp, s_type, tgt, tp, t_type),
-                        "문서에서 양쪽 타입을 맞추거나 조인 속성을 바꾼다.", label)
+                        "문서에서 양쪽 타입을 맞추거나 연결 속성을 바꾼다.", label)
 
-        # target 쪽 조인 속성 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다.
+        # target 쪽 연결 속성 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다.
         # 규격은 이것을 막지 않고 반입도 통과하므로 문서를 보고 확인해야 한다.
         if tgt in catalog and tp in catalog.get(tgt, {}):
             target_pks = pk_by_ot.get(tgt) or set()
@@ -364,7 +364,7 @@ def check_link_types(link_types, catalog, pk_by_ot, rep):
     for sig, n in signatures.items():
         if n > 1:
             rep.add(ERROR, "GOS61105", "linkTypes[name=%s]" % (sig[0],),
-                    "이름·양끝·조인 속성·방향이 모두 같은 Link Type 이 %d건이다." % n,
+                    "이름·양끝·연결 속성·방향이 모두 같은 Link Type 이 %d건이다." % n,
                     "중복을 지운다.", sig[0])
 
     for name, endpoints in by_name.items():

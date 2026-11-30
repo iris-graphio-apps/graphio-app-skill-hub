@@ -74,13 +74,15 @@
 | 뜻 | 개체를 유일하게 가리키는 값 | 사람이 개체를 알아보는 대표 표시값 |
 | 개수 | 0개 또는 1개 | 정확히 1개 |
 | 예 | 고객 ID, 주문번호 | 고객명, 상품명 |
-| 관계와의 연관 | 조인 속성으로 흔히 쓰이지만 강제는 아니다 | 없다 |
+| 관계와의 연관 | 연결 속성으로 흔히 쓰이지만 강제는 아니다 | 없다 |
 
 ---
 
 ## 3. linkTypes
 
-두 Object Type 사이의 관계다. **값이 같은지 보는 조인**이므로 양쪽 조인 속성이 반드시 있어야 한다.
+두 Object Type 사이의 관계다. **값이 같은지 보는 조인**이므로 양쪽 연결 속성이 반드시 있어야 한다.
+
+이 스킬의 '연결 속성'은 Graphio 원문과 화면의 '조인 속성'과 같은 대상이다. 원문(`docs/OntologyConcept.md`·`docs/ExportImport.md`)과 화면 표기(Link Type 편집의 「조인 속성 선택」)는 `sourcePropertyName`·`targetPropertyName`에 적는 속성을 그렇게 부른다.
 
 ```
 Order.customer_id  ==  Customer.id
@@ -89,7 +91,7 @@ Order.customer_id  ==  Customer.id
 
 | 필드 | 타입 | 필수 | 제약 |
 |---|---|---|---|
-| `name` | string | 필수 | 이름은 겹쳐도 된다. 양끝이 다르면 별개 관계이고 경고 `GOS61330` 이 붙는다. 이름·양끝·조인 속성·방향이 모두 같으면 `GOS61105` · 없으면 `GOS61102` |
+| `name` | string | 필수 | 이름은 겹쳐도 된다. 양끝이 다르면 별개 관계이고 경고 `GOS61330` 이 붙는다. 이름·양끝·연결 속성·방향이 모두 같으면 `GOS61105` · 없으면 `GOS61102` |
 | `description` | string, null | 선택 | 5000자 이하 (넘으면 검증기가 경고로 알린다) |
 | `sourceObjectTypeName` | string | 필수 | `objectTypes[].name` 중 하나 · 비었거나 그 이름이 `objectTypes` 에 없으면 `GOS61107` |
 | `sourcePropertyName` | string | 필수 | source Object Type 의 속성 이름 (비었으면 `GOS61108`, source Object Type 에 그 속성이 없으면 `GOS61109`) |
@@ -323,7 +325,7 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 | 4 | 한 Object Type 안에서 `isPrimaryKey: true` 가 1개 이하 | `GOS61008` |
 | 5 | 관계의 양끝 이름이 `objectTypes[].name` 에 있다 | `GOS61107` |
 | 6 | source 와 target 이 다르다 | `GOS61106` |
-| 7 | 조인 속성 이름이 각 Object Type 의 속성에 있다 | `GOS61109` / `GOS61111` |
+| 7 | 연결 속성 이름이 각 Object Type 의 속성에 있다 | `GOS61109` / `GOS61111` |
 | 8 | `metaTypes[].name` 이 파일 안에서 유일 | `GOS61018` |
 | 9 | `(objectTypeName, metaTypeName)` 쌍이 유일 | `GOS61019` |
 | 10 | 한 objectMapping 안에서 `objectTypePropertyName` 이 유일 | `GOS61020` |
@@ -341,7 +343,7 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 
 - 16번(`GOS61003`, 설명 5000자 초과)은 8절 JSON Schema 의 `maxLength` 도 잡는다.
 - 17번(`GOS61330`)은 위반이 아니라 허용되는 경우에 붙는 경고다.
-- `GOS61105`(이름·양끝·조인 속성·방향이 모두 같은 관계가 둘 이상)는 원문 2.8절 표에 없지만 원문 6.2절의 검증 오류이고, 이 스킬의 검증기가 잡는다.
+- `GOS61105`(이름·양끝·연결 속성·방향이 모두 같은 관계가 둘 이상)는 원문 2.8절 표에 없지만 원문 6.2절의 검증 오류이고, 이 스킬의 검증기가 잡는다.
 
 ---
 
@@ -383,11 +385,11 @@ Link Type 의 `status` 는 "양끝 Object Type 이 모두 풀렸는가"로 반�
 | `GOS61021` / `GOS61022` | Object Mapping | Object Type / 그 속성이 없음 |
 | `GOS61023` | Meta Type | 동명 Meta Type 이 대상 환경에 2건 이상 |
 | `GOS61102` / `GOS61103` | Link Type | 이름 없음 / `direct` 없음 |
-| `GOS61105` | Link Type | 완전 중복(이름·양끝·조인 속성·방향이 모두 같은 관계가 둘 이상) |
+| `GOS61105` | Link Type | 완전 중복(이름·양끝·연결 속성·방향이 모두 같은 관계가 둘 이상) |
 | `GOS61106` | Link Type | 자기 참조 |
 | `GOS61107` | Link Type | source 나 target 의 Object Type 이 비었거나 파일에 없음 |
-| `GOS61108` / `GOS61109` | Link Type | source 조인 속성이 비었음 / source Object Type 에 그 속성이 없음 |
-| `GOS61110` / `GOS61111` | Link Type | target 조인 속성이 비었음 / target Object Type 에 그 속성이 없음 |
+| `GOS61108` / `GOS61109` | Link Type | source 연결 속성이 비었음 / source Object Type 에 그 속성이 없음 |
+| `GOS61110` / `GOS61111` | Link Type | target 연결 속성이 비었음 / target Object Type 에 그 속성이 없음 |
 
 `GOS61021` 은 원문 코드표에 있다. 다만 반입은 `objectTypeName` 이 파일의 `objectTypes` 에 없는 objectMapping 을 검증 전에 지우고 경고 `GOS61337` 을 남긴다(원문 `docs/ExportImport.md` 2.5절·4.3절). 그래서 이 스킬의 검증기는 그런 항목을 오류 `GOS61021` 이 아니라 경고 `GOS61337` 로 알린다.
 

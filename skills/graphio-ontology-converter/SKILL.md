@@ -66,7 +66,7 @@ python3 scripts/validate_graphio_json.py 정의-ontology.json
 |---|---|---|
 | 대표 표시 속성이 0개거나 2개 이상 | `GOS61006` `GOS61007` | 개념마다 `Title` 칸에 `O` 를 정확히 하나 |
 | 자기 참조 관계(source 와 target 이 같은 개념) | `GOS61106` | 그 관계를 지우고 상위 식별자를 속성으로만 적는다 |
-| 조인 속성 이름이 그쪽 개념에 없다(source 속성은 source 개념에, target 속성은 target 개념에 있어야 한다) | `GOS61109` `GOS61111` | 이름을 맞추거나 그 속성을 그쪽 개념에 적는다 |
+| 연결 속성 이름이 그쪽 개념에 없다(source 속성은 source 개념에, target 속성은 target 개념에 있어야 한다) | `GOS61109` `GOS61111` | 이름을 맞추거나 그 속성을 그쪽 개념에 적는다 |
 
 검증기가 낸 오류와 경고는 사용자에게 그대로 전하고 ⑤로 넘어간다.
 

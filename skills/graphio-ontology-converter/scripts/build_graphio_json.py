@@ -571,7 +571,7 @@ def build_link_types(lines, sections, find):
                     ("target", tgt), ("target 속성", tgtp), ("방향", direct_raw)) if not value]
         if missing:
             find.error(where, "%s 칸이 비어 있어 이 관계를 만들 수 없다." % ", ".join(missing),
-                       "문서에서 채운다. 규격이 관계에 양쪽 조인 속성과 방향을 요구한다.")
+                       "문서에서 채운다. 규격이 관계에 양쪽 연결 속성과 방향을 요구한다.")
             continue
         direct = read_direct(direct_raw)
         if direct is None:
