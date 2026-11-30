@@ -15,12 +15,13 @@
 스크립트 검사 결과는 적힌 대로 믿지 않는다. 수집 스크립트(collect_findings.py)를 수집 때와 같은 옵션으로
 다시 수행해 4.2 표 아래 수집 조건 줄, 4.1 No.1·No.2 행, 4.2 스크립트 행(DOC·CNV·SPC)이 같은지 본다.
 수집 뒤 정의 문서·스킬·converter 가 바뀌었거나 옵션이 다르면 원인을 알리고 멈춘다. 그래서 수집 때 준
-옵션을 같이 준다.
+옵션을 같이 준다. 별칭 표지는 옵션으로 받지 않고 수집 조건 줄에 적힌 값으로 다시 수집한다. 칸이 없으면 기본값이다.
 
     --converter <폴더>    converter 스킬 폴더. converter 스킬이 없었으면 대신 --spec-skipped
     --cq <파일> ...       CQ 문서. 수집할 때 줬으면 같은 파일을 준다
     --warn-mark <기호>    가이드가 정한 경고 기호가 ⚠ 가 아닐 때
-    --design-report <파일>  설계 리포트. 주면 리포트 판과 파일 이름을 확인하고, 4절 CQ 명세를 다시 셈해 표 아래 CQ 확인 값 묶음과 대조한 뒤(관문 5) 검증 분석 결과 문서 정보 표 아래 입력 확인 값 묶음에 해시를 적는다.
+    --design-report <파일>  설계 리포트. 문서 정보 표 스킬 판본이 재생성 경계보다 앞이면 재생성 멈춤으로 멈춘다(종료 2).
+                          주면 리포트 판과 파일 이름을 확인하고, 4절 CQ 명세를 다시 셈해 표 아래 CQ 확인 값 묶음과 대조한 뒤(관문 5) 검증 분석 결과 문서 정보 표 아래 입력 확인 값 묶음에 해시를 적는다.
                           4절 필수 CQ 기준 줄을 읽어 --required-grade 와 대조한다. 그 줄을 읽지 못하면 앞 차수 설계 리포트의 그 줄로 가려,
                           앞 차수 줄이 있으면 줄을 고친 뒤 ⑧ 걸음 4부터 다시 수행하라고 멈추고(종료 1) 없으면 재생성 멈춤으로 멈춘다(종료 2)
     --json               표준 출력에 JSON 하나를 낸다. 칸은 code·message_ko·model_hint·detail
@@ -29,15 +30,15 @@
 빠졌으면 채우고, 찾지 못하거나 줄 번호가 다르면 멈춘다. 6절 인계 조건 충족 표의 충족이 아닌 행은 같은
 요소의 4.2절 규칙 행과 대조해 본다.
 5·6절에는 판정 표를 하나만 둔다. 표가 둘이거나 빈 줄로 갈린 조각이 있으면 멈춘다. 2절의 필수 CQ 응답·
-필수 CQ 미응답·검사 수행 결과·지적 목록·인계 조건 충족과 4.1 No.3·No.6 결과는 다시 세어 대조해 본다.
+필수 CQ 미응답·검사 수행 결과·지적 목록·인계 조건 충족과 4.1 No.3·No.6·No.7 결과는 다시 세어 대조해 본다.
 
 CQ 문서가 CQ에 등급을 매겼으면 어느 말을 필수로 볼지 --required-grade 로 알려 준다. 알려 주지 않으면
 모든 CQ를 필수로 본다. 설계 리포트 11절(입력 문서 간 불일치)을 확인해 INP-01 행을 4.2절에 모두 적었으면
 --manual-checked 를 준다. 주지 않으면 미수행 검사로 남는다.
 
 --previous 로 앞 차수 검증 분석 결과를 주면 6절(앞 검증 분석 결과 대조)에서 앞 검증 분석 결과의 Error·Warning·Info 지적과 이번 지적을 대조해
-해소·유지·신규·기준 변경·확인 불가로 가른다. 앞 검증 분석 결과의 스킬 판본이 0.5.0보다 앞이거나 옛 이름의 문서이면
-재생성을 알리며 멈춘다. 앞 검증 분석 결과를 주지 않았거나 읽지 못하면 6절에 사유 한 줄만 두고 판정은 이어 간다.
+해소·유지·신규·기준 변경·확인 불가로 가른다. 앞 검증 분석 결과의 스킬 판본이 재생성 경계(rule_catalog.REGENERATE_BEFORE)보다
+앞이거나 옛 이름의 문서이면 재생성을 알리며 멈춘다. 앞 검증 분석 결과를 주지 않았거나 읽지 못하면 6절에 사유 한 줄만 두고 판정은 이어 간다.
 
 --design-report 와 -o 를 주면 검증 분석 결과를 쓴 뒤 같은 폴더에 누적 이름 대응표 <이름>-이름-대응표-N차.json 을 쓴다.
 1차는 빈 목록이고, N차는 N-1차 대응표 줄 뒤에 설계 리포트 12절 이번 차수 행에서 compare_definitions.rename_pairs 로
@@ -79,14 +80,18 @@ OUTSIDE_RULE = {True: "CQS-07", False: "CQS-08"}
 # JUDGED(이 스크립트가 5절과 2절에서 정하는 규칙, 4.2절에 있으면 멈춤) 하나다. 접두어로 가르지 않는다.
 assert set(CQ_RULE.values()) | {"CQS-06"} | set(OUTSIDE_RULE.values()) == set(rc.JUDGED)
 
-# 4.1 No.3~6 의 검사 이름과 결괏값. No.1·No.2 는 수집 스크립트가 낸 값과 대조해 본다.
-CHECKS = {"3": "가이드 준수 검사", "4": "CQ-구조 정합성 검사", "5": "CQ 통과 조건 검사", "6": "매핑 의미 검사"}
+# 4.1 No.3~7 의 검사 이름과 결괏값. No.1·No.2 는 수집 스크립트가 낸 값과 대조해 본다.
+CHECKS = {"3": "가이드 준수 검사", "4": "CQ-구조 정합성 검사", "5": "CQ 통과 조건 검사", "6": "인계 조건 검사",
+          "7": "설계 원칙 검사"}
+CHECK_ROWS = ("1", "2") + tuple(CHECKS)
 RESULT_RE = re.compile(r"통과|지적 [1-9]\d*건|미수행")
+# 4.1 No.7 결과를 이 규칙의 4.2절 스킬 행 수로 다시 센다
+PRINCIPLE_RULES = tuple("DSN-%02d" % n for n in range(1, 9))
 
 # 5절(미수행 검사)의 검사 항목과 사유. 앞 검증 분석 결과 대조가 이 이름으로 규칙과 검사를 대조한다
 SPEC_CHECK = "서식 변환 검사"
 SPEC_SKIPPED = "converter 스킬 없음"
-MAP_CHECK = "인계 조건 검사"
+MAP_CHECK = CHECKS["6"]
 INP_CHECK = "입력 문서 간 불일치 확인"
 
 # 필수 CQ 기준을 스킬이 정했다는 표시. 이 말이 있으면 CQS-06(CQ 등급 미확정)을 올린다.
@@ -127,13 +132,17 @@ class OutputError(InputError):
     """검증 분석 결과(-o)를 쓰지 못함. 종료 코드 4 로 멈춘다."""
 
 
+# 재생성 멈춤 글에 넣는 말. 경계 판본은 rule_catalog.REGENERATE_BEFORE 한 곳에 둔다
+OLD_OUTPUT = "%s보다 앞 판본의 산출물" % rc.REGENERATE_BEFORE
+
+
 class RegenerateError(InputError):
-    """0.4.0 이하 산출물. 재생성을 알리고 멈춘다(종료 코드 2)."""
+    """재생성 경계보다 앞 판본의 산출물(OLD_OUTPUT). 재생성을 알리고 멈춘다(종료 코드 2)."""
 
     code = "OLD_OUTPUT_REGENERATE"      # stop-catalog.md 1장 표의 재생성 멈춤 코드
 
     def __init__(self, message, fix=None):
-        super().__init__(message, fix or "0.4.0 이하 산출물이라 새 폴더에서 생성부터 다시 한다")
+        super().__init__(message, fix or "%s이라 새 폴더에서 생성부터 다시 한다" % OLD_OUTPUT)
 
 
 # ── 검증 리포트 읽기 ─────────────────────────────────────────────────────────
@@ -406,7 +415,7 @@ def recollect(args, lines, heads):
     results = {cell(r, ni): {"결과": cell(r, ri), "지적 내용": cell(r, ti)} for r in rows}
     # 수집 스크립트가 낸 주석만 대조해 본다. 스킬이 쓰는 ※ No.1·※ No.2 Warning 확인 주석은 보지 않는다
     filled = [ln.strip() for ln in lines[span[0]:span[1]] if ln.strip().startswith("※ No.2 자동 채움:")]
-    missing = [n for n in ("1", "2", "3", "4", "5", "6") if n not in results]
+    missing = [n for n in CHECK_ROWS if n not in results]
     if missing:
         raise InputError("검증 리포트 4.1절 표에 No.%s 행이 없다" % "·".join(missing), "검증 리포트 4.1절")
     bad = ["No.%s '%s'" % (n, results[n]["결과"]) for n in CHECKS if not RESULT_RE.fullmatch(results[n]["결과"])]
@@ -447,7 +456,7 @@ def recollect(args, lines, heads):
     # 원인(정의 문서가 바뀜)으로 알리기 위해서다.
     try:
         now = cf.condition(args.definition, converter=args.converter, spec_skipped=args.spec_skipped,
-                           warn_mark=args.warn_mark, cq=args.cq)
+                           warn_mark=args.warn_mark, cq=args.cq, alias_mark=written["별칭 표지"])
     except cf.CollectError as e:
         raise InputError("수집 조건을 다시 만들지 못했다: %s" % e, "정의 문서 또는 옵션")
     causes = []
@@ -474,7 +483,7 @@ def recollect(args, lines, heads):
                          "다시 수집하거나 옵션을 수집 때와 맞춘다")
     try:
         res = cf.collect(args.definition, converter=args.converter, spec_skipped=args.spec_skipped,
-                         warn_mark=args.warn_mark, cq=args.cq)
+                         warn_mark=args.warn_mark, cq=args.cq, alias_mark=written["별칭 표지"])
     except cf.MismatchError as e:
         stop = InputError("수집 스크립트를 다시 수행하지 못했다: %s" % e, cf.MISMATCH_HINT)
         stop.stderr = e.stderr      # 하위 스크립트 표준 오류 전문. --json detail 에 줄이지 않고 담는다
@@ -683,7 +692,7 @@ def contract_findings(lines, heads, listed):
         why = next((re.sub(r"^[-*]\s*", "", ln.strip()) for ln in lines[span[0]:span[1]] if "미수행" in ln), "")
         return None, why or "검증 리포트 6절 표에 행 없음"
     ni, ei, _, _, _, _, si, _ = need(head, "검증 리포트 6절", "No.", "요소", "식별 속성", "대표 표시 속성", "조인 쌍",
-                                     "조인 근거", "충족 여부", "해결 방안")
+                                     "연결 근거", "충족 여부", "해결 방안")
     bad = ["%s: '%s'" % (cell(r, ei) or "(요소 이름 없음)", cell(r, si)) for r in rows if cell(r, si) not in CONTRACT_STATES]
     if bad:
         raise InputError("검증 리포트 6절 충족 여부가 정해진 값(%s)이 아니다: %s" % ("·".join(CONTRACT_STATES), ", ".join(bad)),
@@ -732,14 +741,14 @@ def recount(lines, heads, results, res, listed, counted, map_counts):
     """스크립트가 셀 수 있는 손 집계를 다시 세어 대조해 본다. 다르면 멈춘다.
 
     2절의 필수 CQ 응답·필수 CQ 미응답(5절), 검사 수행 결과(4.1), 지적 목록(4.2), 인계 조건 충족(6절)과
-    4.1 No.3(4.2 GDE 행 수)·No.6(6절에서 충족이 아닌 행 수)이다.
+    4.1 No.3(4.2 GDE 행 수)·No.6(6절에서 충족이 아닌 행 수)·No.7(4.2 DSN 행 수)이다.
     No.4·No.5는 스킬이 가르는 수라 보지 않는다.
     """
     tally = counted["집계"]
     req = {v: tally.get(("필수", v), 0) for v in CQ_VERDICTS}
     no = res["건수"]
     passed = failed = skipped = 0
-    for n in ("1", "2", "3", "4", "5", "6"):
+    for n in CHECK_ROWS:
         if n == "1":
             ok = no["정의 문서 검사"]["Error"] == 0
             state = "통과" if ok else "지적"
@@ -762,16 +771,18 @@ def recount(lines, heads, results, res, listed, counted, map_counts):
         "필수 CQ 응답": "%d건 중 %d건 응답 가능(전체 CQ %d건)" % (sum(req.values()), req["응답 가능"], counted["전체"]),
         "필수 CQ 미응답": (NONE if not req["부분 응답"] and not req["응답 불가"]
                         else "부분 응답 %d건, 응답 불가 %d건" % (req["부분 응답"], req["응답 불가"])),
-        "검사 수행 결과": "6건 중 통과 %d건, Error·지적 %d건, 미수행 %d건" % (passed, failed, skipped),
+        "검사 수행 결과": "%d건 중 통과 %d건, Error·지적 %d건, 미수행 %d건" % (len(CHECK_ROWS), passed, failed, skipped),
         "지적 목록": (NONE if not listed
                   else "%d건 중 스크립트 %d건, 스킬 %d건" % (len(listed), script, len(listed) - script)),
         "인계 조건 충족": contract,
     }
     gde = sum(1 for r in listed if r["규칙"] in ("GDE-01", "GDE-02"))
+    dsn = sum(1 for r in listed if r["규칙"] in PRINCIPLE_RULES)
     non_match = None if states is None else sum(v for k, v in states.items() if k != "충족")
     for n, count, basis, idle in (("3", gde, "4.2절 GDE-01·02 행 수", ("통과", "미수행")),
                                   ("6", non_match, "6절에서 충족이 아닌 행 수. 6절에 표가 없으면 미수행이다",
-                                   ("통과",))):
+                                   ("통과",)),
+                                  ("7", dsn, "4.2절 DSN-01~08 행 수", ("통과", "미수행"))):
         value = results[n]["결과"]
         if count is None:
             want = ("미수행",)
@@ -844,7 +855,7 @@ def judge(args, lines, rules):
         unchecked.append((SPEC_CHECK, "변환 실패로 규격 검사 미수행"))
     if map_counts is None:
         unchecked.append((MAP_CHECK, map_skip))
-    for n in ("3", "4", "5"):
+    for n in ("3", "4", "5", "7"):
         if results[n]["결과"] == "미수행":
             unchecked.append((CHECKS[n], results[n]["지적 내용"] or "검증 리포트 4.1절 지적 내용 없음"))
     if not args.manual_checked:
@@ -859,7 +870,7 @@ def judge(args, lines, rules):
 
 
 def info_findings(found, res, rules):
-    """4절(조치 대상 외 항목) 지적. Info 규칙의 4.2절 행(SPC-03·DOC-19)과 5절 행(CQS-08), 수집 스크립트를 다시 수행해 얻은
+    """4절(조치 대상 외 항목) 지적. Info 규칙의 4.2절 행(SPC-03·DOC-19·DOC-22)과 5절 행(CQS-08), 수집 스크립트를 다시 수행해 얻은
     DOC-10 '확인 필요' 자리를 지적마다 하나씩, 규칙 번호 차례·출처 차례·No. 차례로 둔다. 건수로 접지 않는다."""
     items = [f for f in found if rules.get(f["규칙"])["등급"] == "Info"]
     items += [finding(r["규칙"], r["외부 코드"], r["위치"], r["문제 설명"], r["발생 경로"], (), r["참고 자료"], "3", k)
@@ -991,14 +1002,15 @@ def previous_infos(lines, span):
 
 
 def old_output(lines):
-    """앞 검증 분석 결과가 0.4.0 이하 산출물인가. 첫 줄이 옛 제목이거나 문서 정보 표 스킬 판본이 0.5.0보다 앞이면 참.
+    """앞 검증 분석 결과가 재생성 경계보다 앞 판본의 산출물인가. 첫 줄이 옛 제목이거나 문서 정보 표 스킬 판본이
+    rc.REGENERATE_BEFORE 보다 앞이면 참.
 
     스킬 판본 행이 없으면 OLDEST 로 본다. 판본 형식이 아닌 값은 거짓으로 돌려 read_previous() 가 형식 문제로 가른다.
     """
     if lines and OLD_TITLE.fullmatch(lines[0]):
         return True
     version = info_table(lines).get("스킬 판본", OLDEST)
-    return bool(rc.VERSION_RE.fullmatch(version)) and rc.version_key(version) < rc.version_key("0.5.0")
+    return rc.before_regenerate(version)
 
 
 def read_previous(path, infos=True):
@@ -1006,7 +1018,7 @@ def read_previous(path, infos=True):
     infos 가 거짓이면 4절을 읽지 않고 Error·Warning 만 낸다(3절 지적만 쓰는 관문 스크립트 --findings·--envelope).
     읽지 못하거나 형식이 다르면 PreviousError.
 
-    0.4.0 이하 산출물(old_output())이면 옛 형식을 읽지 않고 RegenerateError 로 멈춘다.
+    재생성 경계보다 앞 판본의 산출물(old_output())이면 옛 형식을 읽지 않고 RegenerateError 로 멈춘다.
     """
     try:
         with open(path, encoding="utf-8") as f:
@@ -1021,7 +1033,7 @@ def read_previous(path, infos=True):
         raise PreviousError("첫 줄이 '# <이름> 온톨로지 검증 분석 결과'가 아니다")
     version = info_table(lines).get("스킬 판본", OLDEST)
     if old_output(lines):
-        raise RegenerateError("앞 검증 분석 결과가 0.4.0 이하 판본의 산출물이라 읽지 않았다: %s" % cf.shown_path(path))
+        raise RegenerateError("앞 검증 분석 결과가 %s이라 읽지 않았다: %s" % (OLD_OUTPUT, cf.shown_path(path)))
     if not rc.VERSION_RE.fullmatch(version):
         raise PreviousError("문서 정보 표의 스킬 판본 '%s'이 판본 형식이 아니다" % version)
     heads = headings(lines)
@@ -1056,7 +1068,8 @@ def check_of(rule, skipped):
         both = (CHECKS["4"], CHECKS["5"])
         return "·".join(both) if all(c in skipped for c in both) else None
     names = {"GDE-01": CHECKS["3"], "GDE-02": CHECKS["3"], "CQS-01": CHECKS["4"],
-             "CQS-03": CHECKS["4"], "CQS-05": CHECKS["4"], "CQS-07": CHECKS["4"], "CQS-08": CHECKS["4"], "INP-01": INP_CHECK}
+             "CQS-03": CHECKS["4"], "CQS-05": CHECKS["4"], "CQS-07": CHECKS["4"], "CQS-08": CHECKS["4"], "INP-01": INP_CHECK,
+             **{rule: CHECKS["7"] for rule in PRINCIPLE_RULES}}
     name = names.get(rule) or (SPEC_CHECK if rule.startswith("SPC-") else None)
     return name if name in skipped else None
 
@@ -1299,7 +1312,7 @@ def previous_comparison(args, rules, critical, major, leave, unchecked, basis):
     if round_in(args.previous) >= round_of(args):
         return {"사유": "앞 검증 분석 결과의 차수(%d차)가 이번 차수(%d차) 이상이라 대조하지 않음: `%s`"
                       % (round_in(args.previous), round_of(args), shown)}
-    # 0.4.0 이하 산출물(RegenerateError)은 잡지 않고 위로 넘겨 재생성 멈춤으로 끝낸다. PreviousError 만 6절 사유 한 줄이다
+    # 재생성 경계보다 앞 판본의 산출물(RegenerateError)은 잡지 않고 위로 넘겨 재생성 멈춤으로 끝낸다. PreviousError 만 6절 사유 한 줄이다
     try:
         prev = read_previous(args.previous)
     except PreviousError as e:
@@ -1624,6 +1637,8 @@ def main():
                 design = args.design = dri.read_report(args.design_report)        # 파일 읽기·UTF-8 확인은 모듈 한 곳
             except dri.ReportError as e:
                 raise InputError("설계 리포트를 읽지 못했다: %s" % e, "--design-report 경로")        # e 에 경로가 있다
+            if dri.old_report(design):        # 옛 칸 이름을 읽는 분기는 두지 않는다
+                raise RegenerateError("설계 리포트가 %s이라 읽지 않았다: %s" % (OLD_OUTPUT, cf.shown_path(args.design_report)))
             stage = design.info.get("리포트 판", "")
             if not stage:
                 raise InputError("설계 리포트 문서 정보 표에 '리포트 판' 행이 없다", "설계 리포트 문서 정보 표")
@@ -1643,7 +1658,7 @@ def main():
                 raise InputError("설계 리포트 CQ 명세를 읽지 못했다: %s" % e, "--design-report 경로")        # e 에 설계 리포트 경로와 빠진 절·칸이 있다
             if bad:
                 raise GateError("설계 리포트 4절 CQ 명세 표 아래 CQ 확인 값 묶음이 명세와 다르다: %s" % ", ".join(bad),
-                                "CQ 문서를 바꿨으면 '--fix'로 설계 수정 차수에서 반영한다", code="ANALYSIS_CQ_HASH")
+                                "CQ 문서를 바꿨으면 '--note'로 계획에 올린 뒤 '--apply'로 반영한다", code="ANALYSIS_CQ_HASH")
             basis = dri.required_cq_basis(design)        # 4절 필수 CQ 기준 줄. 읽지 못하면 None
             if basis is None:        # 앞 차수 줄을 읽으면 새 판 폴더의 표기 실수(GATE_FAILED), 못 읽으면 이번 판 전 폴더(재생성)
                 prev_path, prev_basis = design.info_path("앞 차수 설계 리포트"), None

@@ -14,6 +14,7 @@
     rc.COLLECTED, rc.JUDGED        # 수집 스크립트가 내는 규칙, 검증 분석 스크립트가 5절과 2절에서 정하는 규칙
     rc.SKILL_VERSION               # 스킬 판본. 검증 분석 결과 문서 정보 표와 앞 검증 분석 결과 대조가 쓴다
     rc.version_key("0.3.0")        # 판본을 대조해 볼 수 있는 (0, 3, 0)
+    rc.before_regenerate("0.5.2")  # 재생성 경계(REGENERATE_BEFORE)보다 앞 판본인가. 앞이면 산출물을 읽지 않는다
 
 스크립트 규칙을 가르는 기준은 이 파일의 COLLECTED·JUDGED 하나다. 두 스크립트는 접두어로 가르지 않는다.
 """
@@ -27,8 +28,12 @@ DEFAULT_PATH = os.path.normpath(os.path.join(HERE, "..", "references", "rule-cat
 
 # 스킬 판본. 설치된 스킬은 저장소의 registry.json 을 읽지 못하므로 스킬 폴더 안 이 한 곳에 둔다.
 # registry.json 의 version 과 같아야 한다(작업 폴더 precommit_check.py 가 대조해 본다).
-SKILL_VERSION = "0.5.2"
+SKILL_VERSION = "0.5.3"
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
+# 이 판본보다 앞에 만든 설계 리포트·검증 분석 결과는 읽지 않고 재생성 멈춤(OLD_OUTPUT_REGENERATE)으로 끝낸다.
+# 0.5.3에서 설계 리포트 7절·검증 리포트 6절의 칸 이름과 검사 메시지 글자가 바뀌어, 옛 산출물을 읽으면 칸을 놓치거나
+# 앞 검증 분석 결과 대조가 해소·신규로 갈린다. 옛 형식을 읽는 분기는 두지 않는다
+REGENERATE_BEFORE = "0.5.3"
 
 LIST_HEAD = ("규칙", "이름", "등급", "탐지 방식", "외부 코드", "상태", "바뀐 판본")
 DESC_HEAD = ("규칙", "설명", "발생 경로 표기", "해결 방안", "기본 참고 자료")
@@ -43,7 +48,8 @@ SOLUTION_RE = re.compile(r"\[(\d+)\] (.+?) \(조치 주체: ([^)]*)\)\s*")
 # 나머지 '사용' 규칙은 스킬이 검증 리포트 4.2절에 적는다(skill_rules).
 # COLLECTED 는 수집 스크립트가 4.2절 스크립트 행으로 내는 규칙, JUDGED 는 검증 분석 스크립트가 5절과
 # 2절에서 정하는 규칙이다. 4.2절에 JUDGED 규칙이 있으면 검증 분석 스크립트가 멈춘다.
-COLLECTED = (tuple("DOC-%02d" % n for n in (1, 2, 3, 4, 5, 6, 7, 10, 11, 18, 19)) + ("CNV-01", "SPC-01", "SPC-02", "SPC-03"))
+COLLECTED = (tuple("DOC-%02d" % n for n in (1, 2, 3, 4, 5, 6, 7, 10, 11, 18, 19, 20, 21, 22))
+             + ("CNV-01", "SPC-01", "SPC-02", "SPC-03"))
 JUDGED = ("CQS-01", "CQS-02", "CQS-03", "CQS-04", "CQS-06", "CQS-07", "CQS-08")
 SCRIPT_RULES = COLLECTED + JUDGED
 RULE_RE = re.compile(r"[A-Z]{3}-\d{2}")
@@ -54,6 +60,11 @@ def version_key(text):
     if not VERSION_RE.fullmatch(text or ""):
         raise ValueError("판본 형식이 아니다: %r" % (text,))
     return tuple(int(n) for n in text.split("."))
+
+
+def before_regenerate(version):
+    """판본 글자가 REGENERATE_BEFORE 보다 앞인가. 판본 형식이 아니면 거짓이고, 형식 문제는 부르는 쪽이 가른다."""
+    return bool(VERSION_RE.fullmatch(version or "")) and version_key(version) < version_key(REGENERATE_BEFORE)
 
 
 def solutions(cell):

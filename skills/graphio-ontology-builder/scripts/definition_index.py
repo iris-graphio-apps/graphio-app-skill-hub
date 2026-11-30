@@ -15,6 +15,8 @@
     idx = di.load("정의.md")            # 읽지 못하면 di.ReadError
     idx.locate_line(47)                 # 47줄을 품은 요소의 위치
     idx.unread_tables()                 # 변환 스크립트가 읽지 않는 표 [(줄, 경우, 블록)]
+    idx.title_rows(c), idx.pk_rows(c)   # 개념 c 의 대표 표시 속성 행, 식별 속성 행
+    idx.prop_desc(c, p)                 # 속성 행(또는 속성 이름) p 의 설명 칸 글자
     idx.resolve("objectTypes[2].properties[3].dataType")   # 경로가 가리키는 요소 목록
     di.location("개념", name="이름", line=12)               # "개념 '이름'(정의 문서 12줄)"
     di.parse_location("개념 '이름'(정의 문서 12줄)")        # ("개념", {"name": "이름", "line": 12})
@@ -35,6 +37,8 @@ SECTIONS = {
 }
 COL = {
     "prop_name": ("속성", "속성명", "property", "name", "이름"),
+    "prop_desc": ("설명", "description", "desc"),
+    "prop_pk": ("pk", "primarykey", "식별", "식별속성"),
     "prop_title": ("title", "titlekey", "대표", "대표표시"),
     "lt_name": ("관계이름", "이름", "name", "관계"),
     "lt_src": ("source", "소스", "시작"),
@@ -86,8 +90,8 @@ FORMS = (
     ("정의 문서", "정의 문서 {line}줄"),
 )
 HEADS = tuple(dict.fromkeys(head for head, _ in FORMS))
-# 관계(없음) 뒤에 붙이는 조인 속성. 두 개념 사이에 다른 관계가 있을 때 붙인다.
-JOIN_SUFFIX = "(조인 속성 '{join}')"
+# 관계(없음) 뒤에 붙이는 연결 속성. 두 개념 사이에 다른 관계가 있을 때 붙인다.
+JOIN_SUFFIX = "(연결 속성 '{join}')"
 
 KINDS = ("개념", "속성", "관계", "데이터 구조", "컬럼", "매핑", "매핑 속성")
 # 규격 검사기 경로의 맨 앞 키와 그 아래 행 배열
@@ -154,7 +158,7 @@ def location(head, **values):
     """머리말 형식의 위치 문자열을 만든다.
 
     값은 형식에 든 이름으로 준다(name·concept·structure·source·target·join·number·part·line).
-    관계(없음)은 join 을 주면 조인 속성을 붙인다. 칸이 모자라거나 남거나 비었으면 ValueError.
+    관계(없음)은 join 을 주면 연결 속성을 붙인다. 칸이 모자라거나 남거나 비었으면 ValueError.
     """
     forms = dict(FORMS)
     if head not in forms:
@@ -257,7 +261,7 @@ def element_key(text):
 
     검증 분석 스크립트가 앞 검증 분석 결과와 이번 검증 분석 결과의 지적을 대조할 때 쓴다. 줄 번호는 문서를 고치면 밀리므로 뺀다.
     값 묶음은 (칸 이름, 값) 짝을 칸 이름 차례로 둔 것이다. '정의 문서 n줄' 은 ("정의 문서", ()) 이고,
-    관계(없음)은 출발·도착과 조인 속성이 묶음에 든다. 풀 수 없으면 parse_location() 처럼 LocationError.
+    관계(없음)은 출발·도착과 연결 속성이 묶음에 든다. 풀 수 없으면 parse_location() 처럼 LocationError.
     location() 은 줄 번호를 꼭 받으므로 이 열쇠에서 위치 문자열을 다시 만들지 않는다.
     """
     head, values = parse_location(text)
@@ -650,12 +654,38 @@ class DefinitionIndex:
         변환 스크립트처럼 첫 표만 보고, 머리글은 별칭(COL)으로, 칸 값은 참으로 읽는 값(TRUE_CELLS)으로 가린다.
         옮기지 않는 행(이름 칸이 빈 행)은 세지 않는다. 대표 표시 속성 칸이 없으면 빈 목록이다.
         """
+        return self._marked_rows(concept, "prop_title")
+
+    def pk_rows(self, concept):
+        """개념에서 변환 스크립트가 식별 속성(PK)으로 읽는 속성 행. 첫 표를 읽지 않았으면 None, PK 칸이 없으면 빈 목록.
+
+        title_rows() 와 같은 규칙(첫 표, 머리글 별칭, 참으로 읽는 값)으로 가린다.
+        """
+        return self._marked_rows(concept, "prop_pk")
+
+    @staticmethod
+    def _marked_rows(concept, key):
         if concept.header_line is None:
             return None
-        ti = _column(concept.header, "prop_title")
-        if ti is None:
+        ci = _column(concept.header, key)
+        if ci is None:
             return []
-        return [p for p in concept.children if p.json is not None and _norm(_cell(p.cells, ti)) in TRUE_CELLS]
+        return [p for p in concept.children if p.json is not None and _norm(_cell(p.cells, ci)) in TRUE_CELLS]
+
+    def prop_desc(self, concept, prop):
+        """개념 첫 표에서 속성 행의 설명 칸 글자. 설명 칸이 없으면(첫 표를 읽지 않은 경우 포함) None.
+
+        prop 은 그 개념의 속성 행(Element)이거나 속성 이름이다. 이름이면 변환 스크립트가 옮기는 행 가운데 첫 행을 본다.
+        그런 행이 없으면 None 이다. 칸이 모자란 행은 빈 글자다.
+        """
+        ci = _column(concept.header, "prop_desc")
+        if ci is None:
+            return None
+        if isinstance(prop, str):
+            prop = next((p for p in concept.children if p.json is not None and p.name == prop), None)
+            if prop is None:
+                return None
+        return _cell(prop.cells, ci)
 
     def section_at(self, line):
         """line 이 든 서식 절의 JSON 키. 네 절 밖이면 None."""

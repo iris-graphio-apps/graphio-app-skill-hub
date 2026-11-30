@@ -6,6 +6,8 @@
     python3 check_design_report.py <설계 리포트> --stage 검증뒤 --definition <정의 문서> [--json]
 
 정의 문서만 보는 검사는 check_design_doc.py 가 맡는다. 이 스크립트는 그 검사를 넓히지 않는다.
+읽는 설계 리포트(앞 차수 리포트·회차 사본 포함)의 문서 정보 표 스킬 판본이 재생성 경계(rule_catalog.REGENERATE_BEFORE)보다
+앞이면 검사하지 않고 재생성 멈춤(종료 코드 2, OLD_OUTPUT_REGENERATE)으로 끝난다. 옛 형식을 읽는 분기는 두지 않는다.
 종료 코드: 0 통과, 1 빠짐·어긋남·요청서 옮김 누락(다음 단계로 가지 않음), 2 입력 쪽 멈춤(설계를 바꾸는 외부 수정 포함),
 3 처리하지 못한 예외, 4 출력 쓰기 실패(파일·표준 출력).
 
@@ -56,7 +58,7 @@
              수정으로 보고 검사하지 않고 멈춘다(종료 코드 2)
     --findings <검증 분석 결과>
              검증뒤 끝에서 검증 분석 결과의 Error·Warning 지적마다 수정 성격(정비·설계 변경·입력 변경, 답 전이면
-             결정 필요)을 갈라 nature[] 에 낸다. 앞 검증 분석 결과가 0.5.0보다 앞 판이면 성격을 가르지 않고
+             결정 필요)을 갈라 nature[] 에 낸다. 검증 분석 결과가 재생성 경계보다 앞 판이면 성격을 가르지 않고
              재생성 멈춤(종료 코드 2, OLD_OUTPUT_REGENERATE)으로 끝난다. 지적의 규칙이 규칙 목록에 없거나 상태가
              '사용'이 아니면 성격을 가르지 않고 입력 쪽 멈춤(종료 코드 2, GATE_INPUT)으로 끝난다. 그 밖에는 종료 코드에
              영향이 없다
@@ -293,11 +295,16 @@ class Result:
 
 
 def read_report(path, what):
-    """설계 리포트(또는 그 사본)를 읽는다. 읽지 못하면 입력 쪽 멈춤. what 은 '…을/를' 까지 적은 이름이다."""
+    """설계 리포트(또는 그 사본)를 읽는다. 읽지 못하면 입력 쪽 멈춤, 재생성 경계보다 앞 판이면 재생성 멈춤. what 은
+    '…을/를' 까지 적은 이름이다."""
     try:
-        return dri.read_report(path)
+        rep = dri.read_report(path)
     except dri.ReportError as e:
         raise InputStop("%s 읽지 못했다(%s)" % (what, e.problem), detail=str(e))
+    if dri.old_report(rep):  # 옛 칸 이름을 읽는 분기는 두지 않는다
+        raise InputStop("%s 읽지 않는다(%s이다). 새 폴더에서 생성부터 다시 한다" % (what, af.OLD_OUTPUT), detail=path,
+                        code=OLD_OUTPUT_REGENERATE)
+    return rep
 
 
 def report_stage(rep):
@@ -526,14 +533,14 @@ SOURCE_ROLE = "원천(참고)"  # 3절 역할 칸. 이 역할만 가진 문서�
 
 
 def check_join_sources(rep, res):
-    """관문 1·4. 3절에서 역할이 「원천(참고)」인 문서의 파일 이름이 7절 관계 행의 조인 근거 칸에 나오면 어긋남이다."""
+    """관문 1·4. 3절에서 역할이 「원천(참고)」인 문서의 파일 이름이 7절 관계 행의 연결 근거 칸에 나오면 어긋남이다."""
     view = idl.DeltaReport(rep.path, rep.lines, rep.info, rep.heads, rep.text)
     sources = {dri.nfc(os.path.basename(item.path)) for _, item in view.inputs() if item.role == SOURCE_ROLE}
     for _, row in rep.rows("7"):
-        basis = dri.nfc(dri.pick(row, "조인 근거"))
+        basis = dri.nfc(dri.pick(row, "연결 근거"))
         if any(name in basis for name in sources):
             res.mismatches.append({"자리": "7절 %s 근거 칸" % dri.clean(row.get("관계", "")),
-                                   "까닭": "원천 역할 문서를 조인 근거로 썼다"})
+                                   "까닭": "원천 역할 문서를 연결 근거로 썼다"})
 
 
 def this_round_rows(rep):
@@ -1603,7 +1610,7 @@ FIXED = {"DOC-01": FIX, "DOC-02": FIX, "DOC-03": FIX, "DOC-04": FIX, "DOC-05": F
 BY_CODE = {"GOS61011": DESIGN, "GOS61106": DESIGN, "GOS61203": DESIGN, "GOS61330": DECIDE,
            "C-01": DESIGN, "C-02": DESIGN, "C-03": DESIGN, "C-04": DESIGN,
            "GOS61005": "속성 수", "GOS61010": "속성 수", "GOS61008": "식별 속성",
-           "GOS61108": "조인 속성", "GOS61110": "조인 속성", "GOS61109": "조인 속성", "GOS61111": "조인 속성",
+           "GOS61108": "연결 속성", "GOS61110": "연결 속성", "GOS61109": "연결 속성", "GOS61111": "연결 속성",
            "GOS61002": "개념", "GOS61107": "끝 개념", "GOS61102": "관계",
            "C-14": "끝 개념", "C-15": "연결 키"}
 # 외부 코드가 '해당 없음'인 지적(CNV-01 전부, SPC-01·02 코드 없는 지적)은 문제 설명 글자의 앞부분으로 찾음.
@@ -1612,13 +1619,13 @@ BY_PROBLEM = {"참·거짓 칸의 값": FIX, "화면 색이 #RRGGBB 형식이 �
               "데이터 타입이 7종에 없어": FIX, "관계 방향을 3종": FIX,
               "개념 이름이 규격 형식을 어겨": "개념", "속성 표가 없어": "속성 수", "속성 이름 칸이 비어": "빈 속성",
               "관계 행에 빈 칸이 있어": "관계 행",
-              "양쪽 조인 속성의 데이터 타입이": DECIDE, "도착 쪽 조인 속성이 식별 속성이": DECIDE}
+              "양쪽 연결 속성의 데이터 타입이": DECIDE, "도착 쪽 연결 속성이 식별 속성이": DECIDE}
 BY_RULE = {}  # 규칙 번호 → CASE_BY_CASE 열쇠
 GDE02 = {"5.1": DESIGN, "5.4": DESIGN, "5.6": DESIGN, "10": DESIGN,  # 기본 서식 가이드 절 번호
          "4.1": "개념", "4.5": "식별 속성"}
 NAME_RE = re.compile(r"^[a-zA-Z가-힣][a-zA-Z0-9가-힣_]{0,49}$")      # 규격의 개념 이름 형식
 BLANK_CELLS = {"관계 이름": "관계", "source": "출발", "target": "도착",
-               "source 속성": "조인 속성", "target 속성": "조인 속성"}       # 관계 행 빈 칸 → 7절 칸. 방향 칸은 7절에 없음
+               "source 속성": "연결 속성", "target 속성": "연결 속성"}       # 관계 행 빈 칸 → 7절 칸. 방향 칸은 7절에 없음
 
 
 def located(f):
@@ -1692,17 +1699,17 @@ def key_basis(rep, idx, f):  # GOS61008: 6.1절 식별 속성 칸이 속성 하�
     return FIX if len(keys) == 1 and not dri.is_none(keys[0]) else None
 
 
-def join_basis(rep, idx, f):  # GOS61108·61110·61109·61111: 7절 그 관계 행의 조인 속성 칸이 차 있으면 정비
+def join_basis(rep, idx, f):  # GOS61108·61110·61109·61111: 7절 그 관계 행의 연결 속성 칸이 차 있으면 정비
     row = relation_row(rep, *relation_of(idx, f))
-    return FIX if row is not None and not dri.is_none(dri.pick(row, "조인 속성")) else None
+    return FIX if row is not None and not dri.is_none(dri.pick(row, "연결 속성")) else None
 
 
 def link_key_basis(rep, idx, f):
-    """C-15: 정의 문서 관계 행의 조인 속성이 7절 값과 다르면 7절 값으로 고치는 정비. 같으면
-    조인 속성을 바꿔야 하므로 설계 변경."""
+    """C-15: 정의 문서 관계 행의 연결 속성이 7절 값과 다르면 7절 값으로 고치는 정비. 같으면
+    연결 속성을 바꿔야 하므로 설계 변경."""
     name, source, target = relation_of(idx, f)
     row = relation_row(rep, name, source, target)
-    joins = dri.split_join(dri.pick(row, "조인 속성")) if row is not None else set()
+    joins = dri.split_join(dri.pick(row, "연결 속성")) if row is not None else set()
     have = next((r for r in idx.relations if (r.name, r.source, r.target) == (name, source, target)), None)
     if have is None or not joins or any(dri.is_none(j) for j in joins):
         return None
@@ -1775,12 +1782,12 @@ CASE_BY_CASE = {  # 건마다 가름: 열쇠 → (대조할 설계 리포트 절
     "속성 수": ("6.1절 속성 수, 설계 속성 목록", props_basis),
     "빈 속성": ("설계 속성 목록", blank_prop_basis),
     "식별 속성": ("6.1절 식별 속성", key_basis),
-    "조인 속성": ("7절 조인 속성", join_basis),
-    "연결 키": ("7절 조인 속성", link_key_basis),
+    "연결 속성": ("7절 연결 속성", join_basis),
+    "연결 키": ("7절 연결 속성", link_key_basis),
     "개념": ("6.1절 개념", concept_name_basis),
     "끝 개념": ("7절 출발 → 도착, 6.1절 개념", ends_basis),
     "관계": ("7절 관계", relation_basis),
-    "관계 행": ("7절 관계·출발 → 도착·조인 속성", relation_row_basis),
+    "관계 행": ("7절 관계·출발 → 도착·연결 속성", relation_row_basis),
 }
 
 
@@ -1819,12 +1826,12 @@ def nature_of(rep, idx, f):
 
 
 def read_findings(findings_path):
-    """검증 분석 결과의 Error·Warning 지적 목록(3절). 4절 Info 는 읽지 않는다. 읽지 못하면 입력 쪽 멈춤, 0.5.0보다 앞 판이면
-    재생성 멈춤."""
+    """검증 분석 결과의 Error·Warning 지적 목록(3절). 4절 Info 는 읽지 않는다. 읽지 못하면 입력 쪽 멈춤, 재생성 경계보다
+    앞 판이면 재생성 멈춤."""
     try:
         return af.read_previous(findings_path, infos=False)["지적"]
-    except af.RegenerateError:  # 0.5.0보다 앞 판. 옛 형식을 읽는 분기는 두지 않는다
-        raise InputStop("0.4.0 이하 산출물이라 읽지 않는다. 새 폴더에서 생성부터 다시 한다", detail=findings_path,
+    except af.RegenerateError:  # 재생성 경계보다 앞 판. 옛 형식을 읽는 분기는 두지 않는다
+        raise InputStop("%s이라 읽지 않는다. 새 폴더에서 생성부터 다시 한다" % af.OLD_OUTPUT, detail=findings_path,
                         code=OLD_OUTPUT_REGENERATE)
     except af.PreviousError as e:
         raise InputStop("검증 분석 결과를 읽지 못했다", detail="%s: %s" % (findings_path, e))
@@ -2032,8 +2039,8 @@ def concept_lines(rep):
 
 
 def relation_lines(rep):
-    """⑥ 요약 '정한 관계'. 7절 행마다 「관계: 출발 → 도착, 조인 속성 …, 근거 CQ …」 한 줄."""
-    return ["    %s: %s → %s, 조인 속성 %s, 근거 CQ %s" % tuple(cell_of(r, n) for n in ("관계", "출발", "도착", "조인 속성", "근거 CQ"))
+    """⑥ 요약 '정한 관계'. 7절 행마다 「관계: 출발 → 도착, 연결 속성 …, 근거 CQ …」 한 줄."""
+    return ["    %s: %s → %s, 연결 속성 %s, 근거 CQ %s" % tuple(cell_of(r, n) for n in ("관계", "출발", "도착", "연결 속성", "근거 CQ"))
             for _, r in rep.rows("7") if not dri.is_none(dri.pick(r, "관계"))]
 
 

@@ -8,7 +8,7 @@
 
     python3 collect_findings.py <온톨로지-정의.md> --converter <converter 스킬 폴더>
     python3 collect_findings.py <온톨로지-정의.md> --spec-skipped     # converter 스킬이 없을 때
-    ... [--cq <CQ 문서> ...] [--warn-mark ※] [--json]
+    ... [--cq <CQ 문서> ...] [--warn-mark ※] [--alias-mark <별칭 표지>] [--json]
 
 검증 리포트 4.1 표의 No.1·No.2 행, 4.1 표 아래 자동 채움 주석, 4.2 지적 목록 표와 그 아래
 수집 조건 주석을 낸다. 붙일 내용은 [ ] 머리말 아래에 있고 머리말 줄은 붙이지 않는다.
@@ -20,8 +20,9 @@
     자동 채움 주석  4.1 표 아래 '※ No.2 자동 채움:' 줄 목록. 변환이 실패하면 비어 있다
     지적 목록      4.2 행 [{No., 규칙, 외부 코드, 위치, 문제 설명, 발생 경로, 해결 방안, 참고 자료, 줄}].
                    값은 세로줄을 막지 않은 원문이고, 줄은 위치에 적은 줄 번호다
-    수집 조건      {줄, 정의 문서, CQ 문서, 경고 기호, 규격 검사, converter, 빌더}. 줄은 parse_condition() 으로
-                   되푼다. CQ 문서는 --cq 로 준 파일의 바이트 해시이고 주지 않았으면 None(줄에는 'CQ 문서 없음')이다
+    수집 조건      {줄, 정의 문서, CQ 문서, 경고 기호, 별칭 표지, 규격 검사, converter, 빌더}. 줄은 parse_condition() 으로
+                   되푼다. CQ 문서는 --cq 로 준 파일의 바이트 해시이고 주지 않았으면 None(줄에는 'CQ 문서 없음')이다.
+                   별칭 표지는 기본값([별칭])이면 None 이고 줄에도 적지 않는다. 기본값이 아닐 때만 줄에 칸이 생긴다
     범위 밖 절     떼어 낸 Meta Type·Object Mapping 절의 제목 목록. 그 절의 줄을 빈 줄로 바꾼 사본으로 수집한다
     통계           정의 문서 검사기의 통계('확인 필요 표기' 등)
     확인 필요 자리  DOC-10 '확인 필요' 표기 자리마다 지적 목록과 같은 칸의 행. 검증 리포트 4.2절에는 적지 않고
@@ -70,8 +71,9 @@ BUILDER_FILES = (os.path.abspath(__file__), CHECKER, os.path.join(HERE, "definit
 CONVERTER_FILES = ("build_graphio_json.py", "validate_graphio_json.py")
 TIMEOUT = 300       # 하위 스크립트 하나에 주는 시간(초)
 MARK = "⚠"          # 정의 문서 검사기의 기본 경고 기호
+ALIAS_MARK = "[별칭]"  # 정의 문서 검사기의 기본 별칭 표지(DOC-21·22). 기본값이면 수집 조건 줄에 적지 않아 지난 줄과 같다
 NONE = "해당 없음"
-NO_CQ = "없음"              # 수집 조건 줄의 'CQ 문서 없음'. --cq 없이 수집했다(이 스킬 흐름 밖에서 불렀거나 대화입력 파일 규칙 전의 옛 폴더)
+NO_CQ = "없음"              # 수집 조건 줄의 'CQ 문서 없음'. --cq 없이 수집했다(이 스킬 흐름 밖에서 불렀거나 CQ를 파일로만 받기 전의 옛 폴더)
 COLUMNS = ("No.", "규칙", "외부 코드", "위치", "문제 설명", "발생 경로", "해결 방안", "참고 자료")
 DEFERRED = "deferred"       # 규격 검사기의 보류 단계. 요소마다 SPC-03 행으로 적고 4.1 No.2 결과에 보류 건수도 센다
 SPEC_RULE = {"error": "SPC-01", "warning": "SPC-02", DEFERRED: "SPC-03"}
@@ -111,7 +113,25 @@ DOC_TEXT = {
     ("DOC-18", "[SQL] 줄"): ("이 스킬 범위 밖 표기가 남아 있다([SQL] 줄). 지우지 않고 알린다.", "1"),
     ("DOC-18", "원천 괄호"): ("이 스킬 범위 밖 표기가 남아 있다(원천 괄호). 지우지 않고 알린다.", "1"),
     # DOC-19 는 Info 라 해결 방안이 '해당 없음'이다. 짝이 되는 관계는 이름이 달라 문제 설명에 적지 않고 같은 문제 설명의 행끼리 본다
-    ("DOC-19", ""): ("출발·도착 개념과 조인 속성이 같고 이름만 다른 관계가 있다. 같은 연결을 두 이름으로 둔 것일 수 있다.", NONE),
+    ("DOC-19", ""): ("출발·도착 개념과 연결 속성이 같고 이름만 다른 관계가 있다. 같은 연결을 두 이름으로 둔 것일 수 있다.", NONE),
+    # DOC-20 의 경우는 대표 표시 속성으로 잇는 쪽이다. 문제 설명에 어느 쪽인지 적는다(rule-catalog.md 3절)
+    ("DOC-20", "출발 쪽"): (
+        "출발 쪽 연결 속성이 대표 표시 속성이고 식별 속성이 아니다. 이름이 바뀌거나 겹치면 관계가 다른 개체로 이어지거나 "
+        "끊겨 질의 결과가 틀릴 수 있다.", "1, 2"),
+    ("DOC-20", "도착 쪽"): (
+        "도착 쪽 연결 속성이 대표 표시 속성이고 식별 속성이 아니다. 이름이 바뀌거나 겹치면 관계가 다른 개체로 이어지거나 "
+        "끊겨 질의 결과가 틀릴 수 있다.", "1, 2"),
+    ("DOC-20", "양쪽"): (
+        "양쪽 연결 속성이 모두 대표 표시 속성이고 식별 속성이 아니다. 이름이 바뀌거나 겹치면 관계가 다른 개체로 이어지거나 "
+        "끊겨 질의 결과가 틀릴 수 있다.", "1, 2"),
+    # DOC-21·22 는 위치가 두 개념 가운데 한쪽만 가리키므로 겹친 낱말과 상대 개념을 문제 설명에 채운다(rule-catalog.md 3절).
+    # {낱말}·{상대 개념} 은 정의 문서 검사기 출력의 같은 이름 칸이다
+    ("DOC-21", ""): (
+        "두 개념의 별칭에 같은 낱말이 있거나 별칭이 다른 개념 이름과 같다(낱말 '{낱말}', 상대 개념 '{상대 개념}'). "
+        "겹친 낱말로 질의하면 두 개념이 함께 후보가 되어 라우팅이 틀릴 수 있다.", "1, 2, 3"),
+    ("DOC-22", ""): (
+        "서로를 가리키는 경고문으로 가른 두 개념의 별칭이 겹친다(낱말 '{낱말}', 상대 개념 '{상대 개념}'). "
+        "경고문이 있어도 겹친 낱말로 질의하면 두 개념이 함께 후보가 되어 라우팅이 틀릴 가능성이 남는다.", NONE),
 }
 
 # 변환 스크립트 오류. 메시지 형식 → (문제 설명, 해결 방안 번호, 지적한 내용). 문제 설명이 None 이면 멈춘다.
@@ -133,7 +153,7 @@ CONVERT_TEXT = {
     "속성 이름이 비어 있다.": ("속성 이름 칸이 비어 있어 변환이 실패했다.", "1", "속성 이름 빈칸"),
     "%s 의 데이터 타입 %r 이 7종에 없다.": ("데이터 타입이 7종에 없어 변환이 실패했다.", "1", "데이터 타입 {1}"),
     "%s 칸이 비어 있어 이 관계를 만들 수 없다.": (
-        "관계 행에 빈 칸이 있어 변환이 실패했다. 규격이 관계 이름, 양끝 개념과 조인 속성, 방향을 요구한다.", "1", "빈 칸 {0}"),
+        "관계 행에 빈 칸이 있어 변환이 실패했다. 규격이 관계 이름, 양끝 개념과 연결 속성, 방향을 요구한다.", "1", "빈 칸 {0}"),
     "방향 %r 을 3종 중 하나로 읽을 수 없다.": ("관계 방향을 3종 가운데 하나로 읽을 수 없어 변환이 실패했다.", "1", "방향 {0}"),
     "종류 %r 이 3종에 없다.": (
         "데이터 구조 종류가 3종(CUSTOM·PARSING·DOC_TYPE)에 없어 변환이 실패했다.", "1", "종류 {0}"),
@@ -213,8 +233,8 @@ SPEC_TEXT = {
         "같은 이름의 개념이 둘 이상 있다. 개념 이름은 정의 문서 안에서 유일해야 한다.", "1", "같은 이름 {0}건"),
     # 관계
     ("error", "GOS61102", "관계 이름이 없다."): ("관계 이름이 없다. 반입할 수 없다.", "1", None),
-    ("warning", "-", "조인 속성의 데이터 타입이 다르다(%s.%s=%s, %s.%s=%s). 값이 맞지 않아 관계가 비어 있을 수 있다."): (
-        "양쪽 조인 속성의 데이터 타입이 다르다. 값이 맞지 않아 관계가 비어 있을 수 있다.", "1, 2",
+    ("warning", "-", "연결 속성의 데이터 타입이 다르다(%s.%s=%s, %s.%s=%s). 값이 맞지 않아 관계가 비어 있을 수 있다."): (
+        "양쪽 연결 속성의 데이터 타입이 다르다. 값이 맞지 않아 관계가 비어 있을 수 있다.", "1, 2",
         "{0}.{1} {2}, {3}.{4} {5}"),
     ("error", "GOS61103", "관계 방향이 없다."): ("관계 방향이 없다. 반입할 수 없다.", "1", None),
     ("error", "GOS61103", "관계 방향이 %r 이다."): ("관계 방향이 규격의 3종에 없다. 반입할 수 없다.", "1", "방향 {0}"),
@@ -224,22 +244,22 @@ SPEC_TEXT = {
         "관계의 양끝 개념 가운데 정의 문서에 없는 개념이 있다. 관계를 풀 수 없다.", "1", "개념 {0}"),
     ("error", "GOS61106", "자기 참조 관계다(%s → %s). 규격이 막는다."): (
         "출발과 도착이 같은 개념인 자기 참조 관계다. 규격이 막는다.", "1", None),
-    ("error", "GOS61108", "%s 쪽 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다."): (
-        "관계의 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다.", "1", "{0} 쪽"),
-    ("error", "GOS61110", "%s 쪽 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다."): (
-        "관계의 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다.", "1", "{0} 쪽"),
+    ("error", "GOS61108", "%s 쪽 연결 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다."): (
+        "관계의 연결 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다.", "1", "{0} 쪽"),
+    ("error", "GOS61110", "%s 쪽 연결 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다."): (
+        "관계의 연결 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다.", "1", "{0} 쪽"),
     ("error", "GOS61109", "%r 은 %s 의 속성이 아니다."): (
-        "조인 속성이 양끝 개념의 속성에 없다. 관계가 이어지지 않는다.", "1", "조인 속성 {0}"),
+        "연결 속성이 양끝 개념의 속성에 없다. 관계가 이어지지 않는다.", "1", "연결 속성 {0}"),
     ("error", "GOS61111", "%r 은 %s 의 속성이 아니다."): (
-        "조인 속성이 양끝 개념의 속성에 없다. 관계가 이어지지 않는다.", "1", "조인 속성 {0}"),
+        "연결 속성이 양끝 개념의 속성에 없다. 관계가 이어지지 않는다.", "1", "연결 속성 {0}"),
     ("warning", "-", "%s 에 식별 속성이 없어 %r 값이 유일한지 알 수 없다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."): (
         "도착 개념에 식별 속성이 없어 조인 값이 유일한지 알 수 없다. 값이 반복되면 관계가 의도보다 넓게 이어진다.", "1, 2",
-        "조인 속성 {1}"),
+        "연결 속성 {1}"),
     ("warning", "-", "%r 은 %s 의 식별 속성(%s)이 아니다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."): (
-        "도착 쪽 조인 속성이 식별 속성이 아니다. 값이 반복되면 관계가 의도보다 넓게 이어진다.", "1, 2",
-        "조인 속성 {0}, 식별 속성 '{2}'"),
-    ("error", "GOS61105", "이름·양끝·조인 속성·방향이 모두 같은 Link Type 이 %d건이다."): (
-        "이름·양끝·조인 속성·방향이 모두 같은 관계가 둘 이상 있다.", "1", "같은 관계 {0}건"),
+        "도착 쪽 연결 속성이 식별 속성이 아니다. 값이 반복되면 관계가 의도보다 넓게 이어진다.", "1, 2",
+        "연결 속성 {0}, 식별 속성 '{2}'"),
+    ("error", "GOS61105", "이름·양끝·연결 속성·방향이 모두 같은 Link Type 이 %d건이다."): (
+        "이름·양끝·연결 속성·방향이 모두 같은 관계가 둘 이상 있다.", "1", "같은 관계 {0}건"),
     ("warning", "GOS61330", "같은 이름으로 양끝이 다른 관계가 %d건이다. 허용되지만 화면에서 구분되지 않는다."): (
         "같은 이름으로 양끝이 다른 관계가 있다. 허용되나 화면에서 구분되지 않는다.", "1, 2",
         None),     # 건수는 양끝 조합 수라 행 수와 달라 적지 않는다
@@ -284,6 +304,12 @@ SPEC_TEXT = {
     ("deferred", "GOS61014", "이 Meta Type 은 반입으로 만들어지지 않는다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다."): (
         "반입으로 만들어지지 않는 데이터 구조다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다.", NONE, None),
 }
+# DOC-20 이 도착 쪽을 지적한 관계에서 내지 않는 SPC-02 코드 없는 경고 두 가지(rule-catalog.md 4절). 위 표의 키를 그대로 적어
+# converter 메시지가 바뀌어 표를 고치면 여기서 KeyError 로 드러난다. 행에는 메시지가 없어 문제 설명으로 가린다
+TARGET_PK_TEXTS = frozenset(SPEC_TEXT[k][0] for k in (
+    ("warning", "-", "%s 에 식별 속성이 없어 %r 값이 유일한지 알 수 없다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."),
+    ("warning", "-", "%r 은 %s 의 식별 속성(%s)이 아니다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다.")))
+DOC20_TARGET = ("도착 쪽", "양쪽")     # 정의 문서 검사기 DOC-20 의 경우 가운데 도착 쪽 연결 속성을 지적한 값
 
 # %r 로 적힌 값: 따옴표로 싼 문자열, 또는 None·숫자 같은 한 낱말
 REPR = r"('(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|[^\s'\"]+)"
@@ -458,15 +484,21 @@ CONDITION_MARK = "<!-- 수집 조건:"       # 4.2절 표 아래 수집 조건 �
 
 
 def condition_line(cond):
-    """수집 조건 한 줄. 4.2 표 아래 첫 주석이 된다. parse_condition() 이 되푼다."""
+    """수집 조건 한 줄. 4.2 표 아래 첫 주석이 된다. parse_condition() 이 되푼다.
+
+    별칭 표지는 기본값과 다를 때만 경고 기호 칸 뒤에 적는다. 기본값이면 0.5.3 전의 줄과 글자가 같다.
+    """
     spec = "수행(converter %s)" % cond["converter"] if cond["규격 검사"] == "수행" else "미수행"
+    alias = cond.get("별칭 표지")
+    mark = cond["경고 기호"] + (", 별칭 표지 %s" % alias if alias and alias != ALIAS_MARK else "")
     return ("%s 정의 문서 %s, CQ 문서 %s, 경고 기호 %s, 규격 검사 %s, 빌더 %s -->"
-            % (CONDITION_MARK, cond["정의 문서"], cond["CQ 문서"] or NO_CQ, cond["경고 기호"], spec, cond["빌더"]))
+            % (CONDITION_MARK, cond["정의 문서"], cond["CQ 문서"] or NO_CQ, mark, spec, cond["빌더"]))
 
 
 CONDITION_RE = re.compile(
     re.escape(CONDITION_MARK) +
     r" 정의 문서 (?P<doc>[0-9a-f]{12}), CQ 문서 (?P<cq>[0-9a-f]{12}|%s), 경고 기호 (?P<mark>.+?), "
+    r"(?:별칭 표지 (?P<alias>.+?), )?"
     r"규격 검사 (?:수행\(converter (?P<conv>[0-9a-f]{12})\)|(?P<skip>미수행)), "
     r"빌더 (?P<builder>[0-9a-f]{12}) -->" % re.escape(NO_CQ))
 
@@ -474,14 +506,14 @@ CONDITION_RE = re.compile(
 def parse_condition(line):
     """수집 조건 줄을 칸별 값으로 푼다. condition_line() 의 반대. 형식이 다르면 None.
 
-    'CQ 문서 없음' 이면 CQ 문서 값은 None 이다.
+    'CQ 문서 없음' 이면 CQ 문서 값은 None 이다. 별칭 표지 칸이 없으면(기본값으로 수집) 별칭 표지 값은 None 이다.
     """
     m = CONDITION_RE.fullmatch((line or "").strip())
     if not m:
         return None
     cq = m.group("cq")
     return {"정의 문서": m.group("doc"), "CQ 문서": None if cq == NO_CQ else cq,
-            "경고 기호": m.group("mark"),
+            "경고 기호": m.group("mark"), "별칭 표지": m.group("alias"),
             "규격 검사": "미수행" if m.group("skip") else "수행", "converter": m.group("conv"),
             "빌더": m.group("builder")}
 
@@ -546,9 +578,15 @@ def doc_rows(rules, checked):
             raise MismatchError("변환표에 없는 정의 문서 검사 지적: %s %s" % (rule, case or "(경우 없음)"))
         if rule not in rules or rule not in rc.COLLECTED:
             raise MismatchError("정의 문서 검사기가 낸 규칙이 규칙 목록에 없다: %s" % rule)
+        try:
+            problem = texts[0].format_map(f)
+            route = "정의 문서 %d줄: %s" % (at, excerpt)
+            if "상대 발췌 줄" in f:       # DOC-22 는 서로를 가리키는 경고문이 든 두 설명 줄을 함께 보인다
+                route += " ↔ 정의 문서 %d줄: %s" % (f["상대 발췌 줄"], f["상대 발췌"])
+        except (KeyError, ValueError, TypeError) as e:
+            raise MismatchError("정의 문서 검사기 출력에 %s 행을 채울 칸이 없다: %s. 검사기 판본을 확인한다" % (rule, e))
         counts[rules.get(rule)["등급"]] += 1
-        rows.append(dict(make_row(rules, rule, NONE, where, line, texts[0],
-                                  "정의 문서 %d줄: %s" % (at, excerpt), texts[1]), 경우=case))
+        rows.append(dict(make_row(rules, rule, NONE, where, line, problem, route, texts[1]), 경우=case))
     return rows, counts
 
 
@@ -611,7 +649,7 @@ def convert_rows(rules, idx, built):
 
 
 def duplicated_links(elements, document):
-    """이름이 같은 관계 가운데 이름·양끝·조인 속성·방향이 모두 겹치는 것만 남긴다(GOS61105)."""
+    """이름이 같은 관계 가운데 이름·양끝·연결 속성·방향이 모두 겹치는 것만 남긴다(GOS61105)."""
     links = (document or {}).get("linkTypes") or []
     keys = ("name", "sourceObjectTypeName", "sourcePropertyName",
             "targetObjectTypeName", "targetPropertyName", "direct")
@@ -691,14 +729,18 @@ def overlap(idx, doc, cnv, spc):
 
     남는 CNV·SPC 행, 뺀 건수, 뺀 것을 받은 DOC 행을 돌려준다. 받은 GOS 코드는 DOC 행의 외부 코드가 된다.
     DOC-03 은 같은 줄의 CNV-01 을, DOC-11 소제목 뒤 표는 같은 블록의 표 없음 CNV-01(NO_TABLE)을 받는다.
-    CNV-01 행의 줄은 표 행 줄이거나 블록 제목 줄이다.
+    CNV-01 행의 줄은 표 행 줄이거나 블록 제목 줄이다. 도착 쪽을 지적한 DOC-20 은 같은 관계의 SPC-02 코드 없는 경고
+    (TARGET_PK_TEXTS)를 받는다. 두 행의 위치는 모두 관계 표 행 줄의 관계 위치다.
     """
     by_where = {}
     for r in doc:
-        by_where.setdefault((r["규칙"], r["위치"]), []).append(r)
-    kept, dropped, taken, codes = [], {"DOC-03": 0, "DOC-04": 0, "DOC-11": 0}, [], {}
+        if r["규칙"] != "DOC-20" or r["경우"] in DOC20_TARGET:
+            by_where.setdefault((r["규칙"], r["위치"]), []).append(r)
+    kept, dropped, taken, codes = [], {"DOC-03": 0, "DOC-04": 0, "DOC-11": 0, "DOC-20": 0}, [], {}
     for r in spc:
         keeper = {"GOS61006": "DOC-04", "GOS61007": "DOC-04"}.get(r["외부 코드"])
+        if r["규칙"] == "SPC-02" and r["문제 설명"] in TARGET_PK_TEXTS:
+            keeper = "DOC-20"
         hosts = by_where.get((keeper, r["위치"]), []) if keeper else []
         if not hosts:
             kept.append(r)
@@ -732,10 +774,11 @@ def overlap(idx, doc, cnv, spc):
 
 # ── 수집 ─────────────────────────────────────────────────────────────────────
 
-def condition(definition, converter=None, spec_skipped=False, warn_mark=None, cq=()):
+def condition(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(), alias_mark=None):
     """하위 스크립트를 수행하지 않고 수집 조건을 만든다. 옵션이 맞지 않거나 파일을 읽지 못하면 CollectError.
 
-    cq 는 CQ 문서 파일이다. 문장으로 받은 CQ도 옮겨 적은 <이름>-CQ-대화입력.md 를 준다.
+    cq 는 CQ 문서 파일이다. 문장으로 받은 CQ는 부르는 쪽이 파일로 옮겨 준다.
+    alias_mark 가 None 이면 기본 별칭 표지(ALIAS_MARK)로 수집하고, 수집 조건의 별칭 표지 값은 기본값이면 None 이다.
 
     검증 분석 스크립트가 다시 수집하기 전에 검증 리포트의 수집 조건 줄과 대조해 본다. 수집 뒤 정의 문서가 바뀌어
     다시 수집이 실패해도 '정의 문서가 바뀜' 으로 알리기 위해서다.
@@ -747,24 +790,28 @@ def condition(definition, converter=None, spec_skipped=False, warn_mark=None, cq
     mark = MARK if warn_mark is None else warn_mark
     if not mark:
         raise CollectError("'--warn-mark'가 비었다")
+    alias = ALIAS_MARK if alias_mark is None else alias_mark
+    if not alias:
+        raise CollectError("'--alias-mark'가 비었다")
     scripts = converter_scripts(converter) if converter else None
     try:
         di.read_text(definition)
     except di.ReadError as e:
         raise CollectError("정의 문서를 읽지 못했다: %s (%s)" % (e.path, e.problem))
     cond = {"정의 문서": file_hash(definition), "CQ 문서": cq_hash(cq), "경고 기호": mark,
+            "별칭 표지": None if alias == ALIAS_MARK else alias,
             "규격 검사": "수행" if scripts else "미수행",
             "converter": version_hash(scripts) if scripts else None,
             "빌더": version_hash(BUILDER_FILES)}
     return dict(cond, 줄=condition_line(cond))
 
 
-def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=()):
+def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(), alias_mark=None):
     """스크립트 검사를 수행해 수집 결과를 만든다. 멈출 까닭이 있으면 CollectError(또는 MismatchError).
 
     검증 분석 스크립트가 모듈로 불러 다시 수행할 때도 쓴다. 결과는 main() 의 --json 출력과 같은 dict 다.
     """
-    cond = condition(definition, converter, spec_skipped, warn_mark, cq)
+    cond = condition(definition, converter, spec_skipped, warn_mark, cq, alias_mark)
     try:
         rules = rc.load()
     except rc.RuleError as e:
@@ -790,7 +837,7 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
             with open(target, "w", encoding="utf-8", newline="") as f:
                 f.write(text)
         # 하위 스크립트에는 절대 경로를 주고 '--' 뒤에 둔다. '-' 로 시작하는 파일 이름을 옵션으로 읽지 않게 한다.
-        args = [CHECKER, "--json", "--warn-mark=" + mark]
+        args = [CHECKER, "--json", "--warn-mark=" + mark, "--alias-mark=" + (cond["별칭 표지"] or ALIAS_MARK)]
         checked, _ = run_json(args + ["--", target], "정의 문서 검사기", codes=(0, 1, 2))
         if not checked.get("읽힘"):
             raise CollectError("정의 문서 검사기가 정의 문서를 읽지 못했다: %s" % checked.get("까닭", "까닭 없음"))
@@ -839,9 +886,10 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
             no2_value = "변환 실패(Error %d건%s), 규격 검사 미수행" % (
                 no2["변환 Error"], ", %s 적음" % moved if moved else "")
         else:
-            no2_value = "변환 성공, 규격 Error %d건%s, Warning %d건, 보류 %d건(이 스킬 범위 밖)" % (
+            no2_value = "변환 성공, 규격 Error %d건%s, Warning %d건%s, 보류 %d건(이 스킬 범위 밖)" % (
                 no2["규격 Error"], "(%d건은 DOC-04 행으로 적음)" % dropped["DOC-04"] if dropped["DOC-04"] else "",
-                no2["Warning"], no2["보류"])
+                no2["Warning"], "(%d건은 DOC-20 행으로 적음)" % dropped["DOC-20"] if dropped["DOC-20"] else "",
+                no2["보류"])
         no2_text = row_numbers({r["No."] for r in kept + taken}) or NONE
 
     notes = []
@@ -891,8 +939,9 @@ def table_lines(result):
 
 def render(result):
     cond = result["수집 조건"]
-    p = ["수집 대상: %s   (경고 기호 %s, 규격 검사 %s)"
-         % (result["정의 문서"], cond["경고 기호"], cond["규격 검사"])]
+    p = ["수집 대상: %s   (경고 기호 %s%s, 규격 검사 %s)"
+         % (result["정의 문서"], cond["경고 기호"],
+            ", 별칭 표지 %s" % cond["별칭 표지"] if cond.get("별칭 표지") else "", cond["규격 검사"])]
     if result["범위 밖 절"]:
         p.append("  범위 밖 절 %d건 무시함(%s). 그 절의 줄을 빈 줄로 바꾼 사본으로 수집했다. 입력 파일은 고쳐 쓰지 않았다"
                  % (len(result["범위 밖 절"]), ", ".join(result["범위 밖 절"])))
@@ -920,14 +969,17 @@ def main():
                     help="converter 스킬이 없어 서식 변환 검사를 수행하지 못했다. '--converter'와 함께 주지 않는다")
     ap.add_argument("--warn-mark", default=None, metavar="기호",
                     help="가이드가 정한 경고 기호 (기본 %s). 정의 문서 검사기에 넘긴다" % MARK)
+    ap.add_argument("--alias-mark", default=None, metavar="표지",
+                    help="가이드가 정한 별칭 표지 (기본 %s). 정의 문서 검사기에 넘기고, 기본값이 아니면 수집 조건 줄에 남긴다"
+                    % ALIAS_MARK)
     ap.add_argument("--cq", nargs="+", default=[], metavar="파일",
-                    help="CQ 문서. 주면 수집 조건 줄에 바이트 해시를 남긴다. 문장으로 받은 CQ도 옮겨 적은 <이름>-CQ-대화입력.md 를 준다")
+                    help="CQ 문서. 주면 수집 조건 줄에 바이트 해시를 남긴다. 문장으로 받은 CQ는 부르는 쪽이 파일로 옮겨 준다")
     ap.add_argument("--json", action="store_true", help="검증 분석 스크립트가 읽는 JSON으로 낸다")
     args = ap.parse_args()
 
     try:
         result = collect(args.definition, converter=args.converter, spec_skipped=args.spec_skipped,
-                         warn_mark=args.warn_mark, cq=args.cq)
+                         warn_mark=args.warn_mark, cq=args.cq, alias_mark=args.alias_mark)
     except Exception as e:      # 입력이나 옵션 문제는 종료 코드 2, 스킬 판본 문제와 예상하지 못한 오류는 3, 출력 쓰기 실패는 4 로 멈춘다. 1 은 쓰지 않는 값이다
         mismatch = isinstance(e, MismatchError) or not isinstance(e, CollectError)
         why = str(e) if isinstance(e, CollectError) else "수집 스크립트가 예상하지 못한 오류로 멈췄다(%s: %s)" % (

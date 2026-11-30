@@ -8,6 +8,7 @@ check_design_report.py, analyze_findings.py --design-report, compare_definitions
 
     import design_report_index as dri          # 스크립트 폴더가 sys.path[0] 이라 그대로 읽힌다
     rep = dri.read_report("설계-리포트.md")      # 읽지 못하면 dri.ReportError
+    dri.old_report(rep)                          # 스킬 판본이 재생성 경계보다 앞이면 참
     rep.info["리포트 판"]                         # 문서 정보 표 {항목: 내용}
     dri.section_span(rep, "5.2")                 # 절 범위 (시작 자리, 끝 자리). 없으면 None
     rep.rows("12")                               # 절 첫 표의 [(No., 행)]
@@ -15,6 +16,7 @@ check_design_report.py, analyze_findings.py --design-report, compare_definitions
     dri.spec_hashes(rep)                         # {CQ 번호: '질문 원문 해시/값 뜻·단위 해시/등급'}
     rep.cq_values()                              # 4절 CQ 명세 표 아래 CQ 확인 값 묶음. 위와 같은 사전이고 묶음이 없으면 None
     rep.input_values()                           # 문서 정보 표 아래 입력 확인 값 묶음 {경로: 해시 앞 12자}. 없으면 None
+    rep.constraint_rows()                        # 6.4절 「속성과 제약」 표 [ConstraintRow]. 표나 칸이 없으면 dri.ReportError
     dri.report_diff(prev, rep)                   # 두 리포트에서 더하거나 뺀 개념·관계와 바뀐 5.1절 행의 이름 목록
     dri.design_diff(rep, di.load("정의.md"))     # 설계 리포트와 정의 문서의 이름 차이
 
@@ -30,12 +32,16 @@ import unicodedata
 
 import definition_index as di
 import analyze_findings as af
+import rule_catalog as rc
 
-TABLE_SECTIONS = ("4", "5.1", "5.2", "6.1", "7", "12", "13")
+TABLE_SECTIONS = ("4", "5.1", "5.2", "6.1", "6.4", "7", "12", "13")
 
 NONE = "해당 없음"
 PENDING = "정의 문서 작성 뒤 기재"      # 설계 단계 판에서만 쓰는 닫힌 값
 CQ_SECTION = "4"                       # CQ 명세 표와 CQ 확인 값 묶음이 있는 절
+CONSTRAINT_SECTION = "6.4"             # 「속성과 제약」 표가 있는 절
+# 「속성과 제약」 표에서 읽는 칸. 단위·허용값·필수 여부·다중성·참조는 정의 문서 [제약] 구간의 항목 이름과 같다
+CONSTRAINT_COLUMNS = ("개념", "속성", "속성 유형", "데이터 타입", "단위", "허용값", "필수 여부", "다중성", "참조", "근거")
 
 
 class ValueBlock:
@@ -217,7 +223,7 @@ def split_items(cell):
 
 
 def split_join(cell):
-    """7절 조인 속성 칸. 'a = b' 형식이면 양쪽, 이름 하나면 그 이름 하나의 집합."""
+    """7절 연결 속성 칸. 'a = b' 형식이면 양쪽, 이름 하나면 그 이름 하나의 집합."""
     return {x.strip() for x in re.split(r"\s*(?:=|↔|⇔)\s*", clean(cell)) if x.strip()}
 
 
@@ -560,7 +566,7 @@ class Report:
 
     def props(self, include_title=True):
         """설계 리포트가 밝힌 (개념, 속성) 이름 집합. 5.1절 사용 속성, 6.3절 개념·속성, 6.1절 식별 속성
-        (include_title 이면 대표 표시 속성도), 7절 조인 속성(출발·도착 개념의 속성)을 모은다."""
+        (include_title 이면 대표 표시 속성도), 7절 연결 속성(출발·도착 개념의 속성)을 모은다."""
         out = self.names("5.1", "사용 속성") | self.names("6.3", "개념·속성")
         cols = ("식별 속성", "대표 표시 속성") if include_title else ("식별 속성",)
         for _, r in self.rows("6.1"):
@@ -570,14 +576,28 @@ class Report:
                 if concept and not is_none(cell) and not clean(cell).startswith(PENDING):
                     out |= {(concept, p) for p in split_items(cell) if not is_none(p)}
         for _, r in self.rows("7"):
-            joins = sorted(split_join(pick(r, "조인 속성")))
+            joins = sorted(split_join(pick(r, "연결 속성")))
             src, dst = clean(r.get("출발", "")), clean(r.get("도착", ""))
             if len(joins) == 1 and not is_none(joins[0]):
                 out |= {(src, joins[0]), (dst, joins[0])}
             elif len(joins) == 2:
-                a, b = [x.strip() for x in re.split(r"\s*(?:=|↔|⇔)\s*", clean(pick(r, "조인 속성")), 1)]
+                a, b = [x.strip() for x in re.split(r"\s*(?:=|↔|⇔)\s*", clean(pick(r, "연결 속성")), 1)]
                 out |= {(src, a), (dst, b)}
         return {(c, p) for c, p in out if c and p}
+
+    def constraint_rows(self):
+        """CONSTRAINT_SECTION 절 「속성과 제약」 표의 행 [ConstraintRow]. 그 절이나 표('속성 유형' 칸이 있는 표),
+        CONSTRAINT_COLUMNS 칸이 없으면 ReportError(problem 은 NO_PART). props() 는 이 표를 모으지 않는다."""
+        span = section_span(self, CONSTRAINT_SECTION)
+        found = [t for t in _tables(self.lines, span) if af.norm("속성 유형") in t[0]] if span else []
+        if not found:
+            raise ReportError(self.path, NO_PART, "%s절 「속성과 제약」 표('속성 유형' 칸이 있는 표)" % CONSTRAINT_SECTION)
+        head, rows = found[0]
+        lost = [c for c in CONSTRAINT_COLUMNS if af.norm(c) not in head]
+        if lost:
+            raise ReportError(self.path, NO_PART, "%s절 「속성과 제약」 표의 %s 칸"
+                              % (CONSTRAINT_SECTION, "·".join("'%s'" % c for c in lost)))
+        return [ConstraintRow(_row_number(r), r) for r in rows]
 
     def rel_keys(self, no="7"):
         return [(clean(r.get("관계", "")), clean(r.get("출발", "")), clean(r.get("도착", "")))
@@ -623,6 +643,21 @@ class Report:
         return self._joined(lines)
 
 
+class ConstraintRow:
+    """6.4절 「속성과 제약」 표 한 행. cells 는 CONSTRAINT_COLUMNS 칸 이름을 열쇠로 한 clean 뒤 글자, no 는 No. 칸,
+    line 은 설계 리포트 줄 자리(0부터)다."""
+    __slots__ = ("no", "line", "cells")
+
+    def __init__(self, no, row):
+        self.no, self.line = no, row.line
+        self.cells = {c: clean(row[af.norm(c)]) for c in CONSTRAINT_COLUMNS}
+
+    @property
+    def key(self):
+        """(개념, 속성). props() 의 열쇠와 같은 모양이다."""
+        return self.cells["개념"], self.cells["속성"]
+
+
 def cq_doc_names(rep):
     """문서 정보 표 「CQ 문서」 행 경로들의 파일 이름."""
     return [nfc(os.path.basename(p)) for p in rep.info_paths("CQ 문서")]
@@ -657,6 +692,12 @@ def round_of_name(path):
     """파일 이름의 차수. '-N차' 나 '-N차-r<n>' 형식이 아니면 None."""
     m = re.search(r"-(\d+)차(?:-r\d+)?\.md$", nfc(os.path.basename(path or "")))
     return int(m.group(1)) if m else None
+
+
+def old_report(rep):
+    """문서 정보 표 '스킬 판본'이 재생성 경계(rc.REGENERATE_BEFORE)보다 앞인 설계 리포트인가. 읽는 쪽은 옛 형식을 읽지 않고
+    재생성 멈춤으로 끝낸다. 행이 없거나 판본 형식이 아니면 거짓이다."""
+    return rc.before_regenerate(clean(rep.info.get("스킬 판본", "")))
 
 
 def read_report(path, cls=None):
@@ -865,7 +906,7 @@ def prop_keys(pairs):
 
 def design_diff(rep, idx):
     """설계 리포트(6.1·속성·7절)와 정의 문서 색인(DefinitionIndex)의 이름 차이 [차이 한 건].
-    이름이 바뀌면 짝짓지 않고 뺌·더함 두 건으로 낸다. 갈래는 더함·뺌·관계 방향·조인 속성·속성 수·구조 패턴
+    이름이 바뀌면 짝짓지 않고 뺌·더함 두 건으로 낸다. 갈래는 더함·뺌·관계 방향·연결 속성·속성 수·구조 패턴
     가운데 하나다."""
     out = []
     want = {clean(pick(r, "개념")): r for _, r in rep.rows("6.1") if clean(pick(r, "개념"))}
@@ -890,7 +931,7 @@ def design_diff(rep, idx):
             out.append(diff_row("관계", k, "구조 패턴" if form and not is_none(form) else "뺌",
                                 form if form and not is_none(form) else None))
     for k in sorted(set(rels) & set(got)):
-        joins = split_join(pick(rels[k], "조인 속성"))
+        joins = split_join(pick(rels[k], "연결 속성"))
         if joins and joins != {got[k].source_prop, got[k].target_prop}:
-            out.append(diff_row("관계", k, "조인 속성"))
+            out.append(diff_row("관계", k, "연결 속성"))
     return out

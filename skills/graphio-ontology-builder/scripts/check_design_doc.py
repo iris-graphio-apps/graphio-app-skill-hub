@@ -7,29 +7,32 @@
 
     python3 check_design_doc.py <온톨로지-정의.md>
 
-경고 기호가 가이드마다 다르므로 필요하면 지정한다.
+경고 기호와 별칭 표지가 가이드마다 다르므로 필요하면 지정한다(기본은 ⚠ 와 [별칭]).
 
-    python3 check_design_doc.py <문서.md> --warn-mark ※
+    python3 check_design_doc.py <문서.md> --warn-mark ※ --alias-mark [다른 이름]
 
 스킬이 1차·수정 차수에서 쓴 정의 문서(관문 3)는 표기를 붙여 범위 밖 절·줄을 Error로 센다.
 
     python3 check_design_doc.py <문서.md> --skill-made
 
-지적마다 규칙 번호(DOC-01~07, DOC-11, DOC-18·19)를 붙인다. 규칙의 이름과 등급은 references/rule-catalog.md 에 있다.
+지적마다 규칙 번호(DOC-01~07, DOC-11, DOC-18~22)를 붙인다. 규칙의 이름과 등급은 references/rule-catalog.md 에 있다.
 '확인 필요' 표기(DOC-10)는 지적으로 내지 않는다. 건수는 --stats 통계로, 자리마다의 목록은 --json 의 '확인 필요 자리'로 낸다.
 지적은 규칙 번호, 줄 번호, 발췌 차례로 낸다. 같은 입력이면 늘 같은 출력이다.
 
 --json 이면 지적마다 아래 칸을 낸다. 수집 스크립트가 읽는다(검증 분석 스크립트는 수집 스크립트를 거쳐 쓴다).
 
-    규칙      DOC-01~07, DOC-11, DOC-18·19
+    규칙      DOC-01~07, DOC-11, DOC-18~22
     경우      한 규칙 안에서 문제 설명·조치가 갈리는 경우. DOC-04 는 '0건'·'2건 이상',
               DOC-05 는 ''(설명 줄 없음)·'읽히지 않는 설명', DOC-11 은 '둘째 표'·'소제목 뒤 표',
-              DOC-18 은 '[SQL] 줄'·'원천 괄호', 나머지는 ''
+              DOC-18 은 '[SQL] 줄'·'원천 괄호', DOC-20 은 대표 표시 속성이면서 식별 속성이 아닌 연결 속성이 있는 쪽
+              '출발 쪽'·'도착 쪽'·'양쪽'(수집 스크립트가 이 값으로 SPC-02 와의 겹침을 가른다), 나머지는 ''
     위치      요소 이름과 줄 번호로 적은 위치. 형식은 definition_index.py 의 FORMS
-    줄        위치에 적은 줄 번호. 요소의 제목 줄이고(DOC-19 는 관계 표 행 줄), 줄 단위 규칙(DOC-01~03, DOC-11, DOC-18)과
-              DOC-05 '읽히지 않는 설명'은 문제가 된 줄 자체다
+    줄        위치에 적은 줄 번호. 요소의 제목 줄이고(DOC-19·20 은 관계 표 행 줄, DOC-21·22 는 개념 설명 줄),
+              줄 단위 규칙(DOC-01~03, DOC-11, DOC-18)과 DOC-05 '읽히지 않는 설명'은 문제가 된 줄 자체다
     발췌      문제가 된 줄 전체. 발생 경로로 쓴다. 글자를 자르지 않는다. 표 행도 줄 전체이고,
               DOC-04 는 2건 이상이면 표시한 속성 이름을 ' · '로 이은 것이다. 발췌 줄은 그 발췌가 있는 줄이다
+    낱말·상대 개념   DOC-21·22 만. 겹친 낱말(공백을 지우고 NFC 로 맞춘 것)과 짝이 되는 다른 개념 이름
+    상대 발췌·상대 발췌 줄   DOC-22 만. 상대 개념의 설명 줄 전체와 그 줄. 서로를 가리키는 경고문이 두 줄에 함께 있다
     등급·자리·무엇·어떻게·종류   앞 판의 칸. 앞 판과 맞추려고 한동안 둔다. 등급 값도 앞 판의 오류·경고·확인이다.
               스킬 스크립트는 이 칸들을 읽지 않는다. 등급은 규칙 번호로 references/rule-catalog.md 에서 찾는다
 
@@ -54,11 +57,12 @@ import json
 import os
 import re
 import sys
+import unicodedata
 
 import definition_index as di
 
 # 설명 줄이 잘렸는지 알아보는 표지. 대괄호로 시작하는 줄은 대개
-# [SQL]·[별칭]·[출처] 같은 구획 표지라 설명 줄에 붙어 있어야 한다.
+# [SQL]·[별칭]·[출처]·[제약] 같은 구획 표지라 설명 줄에 붙어 있어야 한다.
 STRANDED = re.compile(r"^(\[|FK\s*JOIN|SQL\s*:)")
 # 표에서 "그렇다"로 읽는 값. 가이드마다 표기가 달라 흔한 것을 모아 둔다.
 TRUE_VALS = ("O", "예", "Y", "YES", "TRUE", "V", "✓", "✔", "○", "●")
@@ -68,6 +72,7 @@ TWO_SECTIONS = {"objecttype", "오브젝트타입", "linktype", "링크타입"} 
 OUT_OF_SCOPE = {"metatype", "메타타입", "objectmapping", "오브젝트매핑"}  # 이 스킬 범위 밖 두 절. 무시하고 --skill-made 표기가 있을 때만 Error로 셈
 # 경고문에서 상대 개념을 뽑는 패턴: "A 가 아니라 B 를 써야 한다"
 PAIR = re.compile(r"아니라\s*(\S+?)\s*(?:을|를)\s*(?:써야|사용)")
+ALIAS_MARK = "[별칭]"   # 기본 스타일 가이드의 별칭 표지(DOC-21·22). 가이드마다 다르면 --alias-mark 로 받는다
 # DOC-10 '확인 필요' 표기. 통계의 건수와 --json '확인 필요 자리'가 같은 패턴으로 센다
 PENDING_MARK = re.compile(r"확인\s*필요")
 # DOC-18 원천 괄호. 두 절 안의 '테이블.컬럼' 형식 괄호(앞에 스키마가 붙어도 됨)
@@ -181,6 +186,23 @@ def pending_marks(lines, idx):
     return out
 
 
+def word_key(text):
+    """별칭·개념 이름을 견주는 열쇠. 공백을 모두 지우고 NFC 로 맞춘다. 띄어쓰기 변형(휴가 신청·휴가신청)을 같은 말로 본다."""
+    return unicodedata.normalize("NFC", re.sub(r"\s+", "", text))
+
+
+def alias_words(desc, alias_mark, warn_mark):
+    """설명 줄의 별칭 낱말 열쇠 집합. 별칭 표지 뒤부터 다음 대괄호 표지나 경고 기호 앞까지를 쉼표로 나눈다."""
+    words, pos = set(), (desc or "").find(alias_mark)
+    while pos >= 0:
+        start = pos + len(alias_mark)
+        ends = [i for i in (desc.find("[", start), desc.find(warn_mark, start)) if i >= 0]
+        end = min(ends) if ends else len(desc)
+        words |= {word_key(w) for w in desc[start:end].split(",")} - {""}
+        pos = desc.find(alias_mark, end)
+    return words
+
+
 def section_key(line):
     """## 제목 줄이면 제목을 공백·하이픈·밑줄·가운뎃점·마침표를 지우고 소문자로 맞춘 문자열. 제목 줄이 아니면 None."""
     m = re.match(r"^##\s+(?!#)(.+?)\s*$", line)
@@ -258,18 +280,18 @@ def print_stats(st, as_markdown):
             print("  %-22s %s" % (k, st[k]))
 
 
-def check(lines, blocks, idx, mark):
+def check(lines, blocks, idx, mark, alias_mark=ALIAS_MARK):
     """지적을 모은다.
 
-    위치는 색인으로 적는다. line 은 위치에 쓸 줄, at 은 발췌한 줄이다.
+    위치는 색인으로 적는다. line 은 위치에 쓸 줄, at 은 발췌한 줄이다. extra 는 규칙에만 있는 칸이다(DOC-21·22).
     """
     findings = []
 
-    def add(rule, kind, where, what, how, line, excerpt, at, case="", tag=""):
+    def add(rule, kind, where, what, how, line, excerpt, at, case="", tag="", **extra):
         # tag 는 앞 판의 '종류' 칸이다. 앞 판과 맞추려고 한동안 둔다.
-        findings.append({"등급": kind, "자리": where, "무엇": what, "어떻게": how, "종류": tag,
-                         "규칙": rule, "경우": case, "위치": idx.locate_line(line), "줄": line,
-                         "발췌": excerpt, "발췌 줄": at})
+        findings.append(dict({"등급": kind, "자리": where, "무엇": what, "어떻게": how, "종류": tag,
+                              "규칙": rule, "경우": case, "위치": idx.locate_line(line), "줄": line,
+                              "발췌": excerpt, "발췌 줄": at}, **extra))
 
     # DOC-01 설명 줄에서 떨어진 줄. 변환 스크립트가 오류 없이 버린다(누락)
     for b in blocks:
@@ -383,6 +405,35 @@ def check(lines, blocks, idx, mark):
                 "경고문에 상대 개념 이름이 포함되어 있는지 확인한다", b["line"], lines[b["desc_line"] - 1].strip(),
                 b["desc_line"])
 
+    # DOC-21·22 두 개념에 겹친 별칭. 두 개념의 별칭에 같은 낱말이 있거나 한 개념의 별칭이 다른 개념 이름과 같다.
+    #      두 개념과 낱말 하나의 짝마다 한 건이고, 서로를 가리키는 경고문(DOC-06 의 points_to)이 있으면 DOC-22 로만 낸다.
+    #      별칭이 상대 이름과 같으면 그 별칭을 가진 쪽을, 아니면 문서에서 뒤에 나오는 쪽을 설명 줄로 짚는다.
+    #      별칭에 자기 이름을 넣는 것은 스타일 가이드가 권하는 형식이라 겹침이 아니다.
+    aliases = [(b, alias_words(b["desc"], alias_mark, mark), word_key(b["name"])) for b in blocks]
+    for i, (a, a_words, a_key) in enumerate(aliases):
+        for b, b_words, b_key in aliases[i + 1:]:
+            mutual = (b["name"] in points_to.get(a["line"], set()) and a["name"] in points_to.get(b["line"], set()))
+            for word in sorted((a_words & b_words) | (a_words & {b_key}) | (b_words & {a_key})):
+                a_has_b, b_has_a = word == b_key and word in a_words, word == a_key and word in b_words
+                if a_has_b != b_has_a:
+                    holder, other = (a, b) if a_has_b else (b, a)
+                else:
+                    holder, other = (b, a) if word in b_words else (a, b)
+                line = holder["desc_line"]
+                if mutual:
+                    add("DOC-22", "확인", "개념 '%s'" % holder["name"],
+                        "경고문으로 가른 별칭 겹침(낱말 '%s', 상대 개념 '%s'). 서로를 가리키는 경고문이 있어도 이 낱말로 "
+                        "질의하면 두 개념이 함께 후보가 된다" % (word, other["name"]),
+                        "두 개념이 다른 대상이면 그대로 둔다", line, lines[line - 1].strip(), line,
+                        낱말=word, **{"상대 개념": other["name"], "상대 발췌": lines[other["desc_line"] - 1].strip(),
+                                    "상대 발췌 줄": other["desc_line"]})
+                else:
+                    add("DOC-21", "경고", "개념 '%s'" % holder["name"],
+                        "별칭 겹침(낱말 '%s', 상대 개념 '%s'). 이 낱말로 질의하면 두 개념이 함께 후보가 되어 라우팅이 틀릴 수 있다"
+                        % (word, other["name"]),
+                        "같은 대상이면 별칭을 한 개념에만 남기고, 다른 대상이면 서로를 가리키는 경고문을 넣는다",
+                        line, lines[line - 1].strip(), line, 낱말=word, **{"상대 개념": other["name"]})
+
     # DOC-18 이 스킬 범위 밖 표기가 두 절(Object Type·Link Type) 안에 남은 줄. 셀 수 있는 패턴 둘만 잡고 지우지 않는다.
     #      '[SQL] 줄'은 [SQL] 표지로 시작하는 줄, '원천 괄호'는 '테이블.컬럼' 형식 괄호(SOURCE_PAREN)가 든 줄이다.
     #      범위 밖 절(Meta Type·Object Mapping) 제목은 세지 않는다. 검증만 모드는 수집이 그 절을 떼어 낸 사본으로
@@ -408,7 +459,7 @@ def check(lines, blocks, idx, mark):
             "범위 밖 표기를 지운다. 이 스킬이 만든 정의 문서는 정의 문서 검사기가 되돌려 스킬이 다시 쓰므로 이 지적은 "
             "사람이 준 정의 문서(검증만 모드)에서만 남는다", ln, line.strip(), ln, case=case)
 
-    # DOC-19 출발 개념·출발 조인 속성·도착 개념·도착 조인 속성이 모두 같은데 이름이 다른 관계. 규격 검사기의
+    # DOC-19 출발 개념·출발 연결 속성·도착 개념·도착 연결 속성이 모두 같은데 이름이 다른 관계. 규격 검사기의
     #      GOS61105(관계 완전 중복)는 이름까지 같아야 잡으므로 이름만 다른 관계는 여기서 후보로 알린다. 방향 칸은 보지 않는다.
     #      관계는 색인이 변환 스크립트처럼 읽은 Link Type 첫 표의 행 가운데 변환 스크립트가 옮기는 행(json 이 있음)이다.
     #      칸이 비었거나 방향을 읽지 못해 옮기지 않는 행은 CNV-01 이 잡으므로 뺀다. 이름이 둘 이상인 묶음의 관계마다 한 건을 낸다.
@@ -425,6 +476,34 @@ def check(lines, blocks, idx, mark):
             add("DOC-19", "확인", "%d줄(%s)" % (r.line, r.name),
                 "이름만 다른 중복 관계 후보다. 이 관계와 관계 %s의 출발(%s.%s)·도착(%s.%s)이 같다" % (others, src, srcp, tgt, tgtp),
                 "같은 연결이면 관계 하나로 합치고, 일부러 나눈 관계면 그대로 둔다", r.line, lines[r.line - 1].strip(), r.line)
+
+    # DOC-20 대표 표시 속성(이름)으로 잇는 관계. 양쪽 연결 속성 가운데 그 개념의 대표 표시 속성이면서 식별 속성이 아닌 쪽을
+    #      관계마다 한 건으로 알린다. 두 표시는 변환 스크립트처럼 첫 표에서 가린다(색인의 title_rows·pk_rows).
+    #      도착 쪽이 걸리면 규격 검사기도 코드 없는 경고(SPC-02)를 내므로 수집 스크립트가 경우 칸으로 겹침을 가른다.
+    def joins_by_title(concept, prop):
+        for c in idx.find_concepts(concept):
+            titles, pks = idx.title_rows(c) or [], idx.pk_rows(c) or []
+            if any(p.name == prop and p not in pks for p in titles):
+                return True
+        return False
+
+    for r in idx.relations:
+        if r.json is None:
+            continue
+        src, tgt = joins_by_title(r.source, r.source_prop), joins_by_title(r.target, r.target_prop)
+        if not (src or tgt):
+            continue
+        if src and tgt:
+            side = "양쪽"
+        elif tgt:
+            side = "도착 쪽"
+        else:
+            side = "출발 쪽"
+        add("DOC-20", "경고", "%d줄(%s)" % (r.line, r.name),
+            "대표 표시 속성으로 잇는 관계다(%s). 연결 속성이 식별 속성이 아니라 이름이 바뀌거나 겹치면 관계가 다른 개체로 "
+            "이어지거나 끊긴다" % side,
+            "식별 값이 있으면 식별 속성으로 잇고, 없으면 이름으로 이은 까닭을 설계 리포트 7절 연결 근거 칸에 적는다",
+            r.line, lines[r.line - 1].strip(), r.line, case=side)
 
     # DOC-11 변환되지 않는 표 — 변환 스크립트는 블록마다 첫 표만 읽고(Link Type 은 첫 절의 첫 표만)
     #      첫 표 앞에서 제목 줄(#)을 만나면 그 블록의 표를 하나도 읽지 않는다.
@@ -487,6 +566,8 @@ def main():
     ap = argparse.ArgumentParser(description="온톨로지 정의 문서에서 변환 스크립트가 오류 없이 빠뜨리거나 잘못 옮기는 줄을 찾는다.")
     ap.add_argument("path")
     ap.add_argument("--warn-mark", default="⚠", help="가이드가 정한 경고 기호 (기본 ⚠)")
+    ap.add_argument("--alias-mark", default=ALIAS_MARK,
+                    help="가이드가 정한 별칭 표지 (기본 %s). DOC-21·22 가 설명 줄에서 별칭을 읽는다" % ALIAS_MARK)
     ap.add_argument("--skill-made", action="store_true",
                     help="스킬이 1차·수정 차수에서 쓴 정의 문서. 범위 밖 절·줄을 Error로 센다")
     ap.add_argument("--stats", action="store_true",
@@ -494,6 +575,8 @@ def main():
     ap.add_argument("--json", action="store_true",
                     help="검사 결과와 통계를 JSON으로 낸다. 수집 스크립트가 읽는다")
     args = ap.parse_args()
+    if not args.alias_mark:
+        ap.error("'--alias-mark'가 비었다")
     global JSON_OUT
     JSON_OUT = args.json
 
@@ -521,7 +604,7 @@ def main():
         return 0
 
     idx = di.DefinitionIndex(lines)
-    findings = check(lines, blocks, idx, args.warn_mark)
+    findings = check(lines, blocks, idx, args.warn_mark, args.alias_mark)
     made = skill_made_reason(lines, findings) if args.skill_made else None
     if args.stats:  # --skill-made 와 함께 받으면 통계 표를 낸 뒤 사유 줄을 표준 오류에 낸다
         print_stats(st, as_markdown=True)
