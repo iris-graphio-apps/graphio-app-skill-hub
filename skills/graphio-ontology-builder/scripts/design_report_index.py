@@ -18,6 +18,7 @@ check_design_report.py, analyze_findings.py --design-report, compare_definitions
     rep.input_values()                           # 문서 정보 표 아래 입력 확인 값 묶음 {경로: 해시 앞 12자}. 없으면 None
     rep.constraint_rows()                        # 6.4절 「속성과 제약」 표 [ConstraintRow]. 표나 칸이 없으면 dri.ReportError
     dri.report_diff(prev, rep)                   # 두 리포트에서 더하거나 뺀 개념·관계와 바뀐 5.1절 행의 이름 목록
+    dri.route("`부서 · 부서명 ←(사원의 부서) 사원`")  # 5.1절 응답 경로 칸. Route(props, hops, steps, concepts, hop_counts)
     dri.design_diff(rep, di.load("정의.md"))     # 설계 리포트와 정의 문서의 이름 차이
 
 표 행은 칸 이름을 열쇠로 한 사전이다. 열쇠는 칸 이름의 norm 문자열(analyze_findings.norm: 공백·백틱을 지우고
@@ -120,14 +121,19 @@ CQ_BLOCK = ValueBlock("CQ 확인 값", re.compile(r"^(.+?)\s+([0-9a-f]{12}/[0-9a
 # 문서 정보 표 아래 묶음. input_delta.py snapshot 이 쓰고 관문 1·2·4와 증분 반영이 읽는다. 값 줄 '경로 해시앞12자'.
 # 경로에 공백이 들 수 있어 줄 끝의 해시로 가른다. 검증 분석 결과의 설계 리포트 해시도 같은 형식이다
 INPUT_BLOCK = ValueBlock("입력 확인 값", re.compile(r"^(.+\S)\s+([0-9a-f]{12})\s*$"))
-# 수정 요청서 「사람 요청과 CQ 변경」 절 표 아래 묶음. check_design_report.py --record-request-basis 만 쓴다. 값 줄 '차수 해시앞12자'.
-# 표 기준 칸의 차수가 열쇠다
-BASIS_BLOCK = ValueBlock("기준 확인 값", INPUT_BLOCK.value)
 # 해시 앞 12자가 글자로 드러난 자리. 경로 안 폴더 이름(UUID 끝 토막 같은 것)은 치지 않는다
 HASH12 = re.compile(r"(?<![\w./-])[0-9a-f]{12}(?![\w./-])")
 
+# 5.1절 응답 경로의 관계 홉. 화살표 뒤 괄호가 관계 이름이다. '→'는 관계를 출발에서 도착 쪽으로, '←'는 도착에서 출발
+# 쪽으로 거친다는 뜻이고, 경로는 조건에서 답 차례로 적는다
+ARROW = re.compile(r"\s*(→|←)\(([^)]*)\)\s*")
+NO_PATH = "경로 없음"
+# 관계 방향(SKILL.md ⑤). 5.1절 응답 경로가 그 관계를 거친 화살표를 모아 7절 '방향'을 정한다
+DIRECT_BY_WAYS = {frozenset("→"): "UNIDIRECTIONAL", frozenset("←"): "REVERSE_DIRECTIONAL",
+                  frozenset("→←"): "BIDIRECTIONAL"}
 # CQ 번호 패턴. 영문자 뒤에 숫자가 붙은 낱말(Q1·CQ-01·N3)과, 번호 사이에 올 수 있는 글자
 CQ_ID = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z]+-?\d+)(?![A-Za-z0-9_])")
+NUMERIC_CQ_ID = re.compile(r"(?<![\w.])(\d+)(?![\d.])")
 CQ_GAP = re.compile(r"(?:[\s,，·/;、~]|\([^)]*\)|（[^）]*）)*")
 SEPARATOR = re.compile(r":?-+:?")
 DIGITS = re.compile(r"\d+")
@@ -179,19 +185,19 @@ def sha12_file(path):
 def cq_list(cell):
     """CQ 칸 글자 앞머리의 CQ 번호를 나온 차례로. 번호 사이에는 구분 글자(쉼표·가운뎃점·빗금)와 괄호 묶음만 올 수
     있고, 그 밖의 글자가 나오면 거기서 멈춘다. 'CQ-01 교육별 참석 사원' 처럼 번호 뒤에 짧은 내용이 붙은 칸에서
-    내용 속 낱말을 번호로 읽지 않기 위함이다. 영문자가 붙은 번호가 없고 첫 낱말이 숫자면 그 숫자 하나."""
+    내용 속 낱말을 번호로 읽지 않기 위함이다. 영문자가 붙은 번호가 없으면 숫자뿐인 번호를 같은 규칙으로 읽는다('1, 2'는 둘,
+    '1 설비는 3대' 는 1 하나). 숫자 바로 뒤에 숫자나 마침표가 붙은 낱말('1.')은 번호가 아니다."""
     s = clean(cell)
-    found, pos = [], 0
-    for m in CQ_ID.finditer(s):
-        if not CQ_GAP.fullmatch(s[pos:m.start()]):
-            break
-        found.append(m.group(1))
-        pos = m.end()
-    if not found:
-        m = re.match(r"^(\d+)(?![\d.])", s)
-        if m:
-            found = [m.group(1)]
-    return list(dict.fromkeys(found))
+    for pattern in (CQ_ID, NUMERIC_CQ_ID):
+        found, pos = [], 0
+        for m in pattern.finditer(s):
+            if not CQ_GAP.fullmatch(s[pos:m.start()]):
+                break
+            found.append(m.group(1))
+            pos = m.end()
+        if found:
+            return list(dict.fromkeys(found))
+    return []
 
 
 def cq_set(cell):
@@ -259,6 +265,44 @@ def nfc(text):
 def first_int(text):
     m = DIGITS.search(text or "")
     return int(m.group(0)) if m else None
+
+
+class Route:
+    """5.1절 응답 경로. props 는 (개념, 속성), hops 는 화살표가 밝힌 (관계, 출발, 도착), concepts 는 거치는 개념이다.
+    steps 는 홉마다 (관계, 먼저 지나는 개념, 다음 개념, 화살표)이고 경로에 적힌 차례다."""
+
+    def __init__(self):
+        self.props, self.hops, self.steps, self.concepts, self.hop_counts = set(), [], [], set(), []
+
+    def elements(self):  # 개념 이름, (관계, 출발, 도착)
+        return set(self.concepts) | set(self.hops)
+
+
+def route(cell):
+    """5.1절 응답 경로 칸을 읽는다. 경로가 여럿이면 백틱으로 가른 조각마다 읽어 합친다. '경로 없음'으로 시작하는 조각은
+    거치는 것이 없다."""
+    out = Route()
+    text = cell or ""
+    pieces = re.findall(r"`([^`]+)`", text) or [text]
+    for piece in pieces:
+        piece = clean(piece)
+        if not piece or piece.startswith(NO_PATH):
+            continue
+        parts = ARROW.split(piece)
+        nodes, links = parts[0::3], list(zip(parts[1::3], parts[2::3]))
+        names = []
+        for node in nodes:
+            concept, _, props = node.partition(" · ")
+            concept = concept.strip()
+            names.append(concept)
+            out.concepts.add(concept)
+            out.props |= {(concept, p) for p in split_items(props) if not is_none(p)}
+        for k, (arrow, rel) in enumerate(links):
+            a, b, rel = names[k], names[k + 1], rel.strip()
+            out.hops.append((rel, a, b) if arrow == "→" else (rel, b, a))
+            out.steps.append((rel, a, b, arrow))
+        out.hop_counts.append(len(links))
+    return out
 
 
 # ── 표 읽기 ──────────────────────────────────────────────────────────────────
@@ -907,7 +951,8 @@ def prop_keys(pairs):
 def design_diff(rep, idx):
     """설계 리포트(6.1·속성·7절)와 정의 문서 색인(DefinitionIndex)의 이름 차이 [차이 한 건].
     이름이 바뀌면 짝짓지 않고 뺌·더함 두 건으로 낸다. 갈래는 더함·뺌·관계 방향·연결 속성·속성 수·구조 패턴
-    가운데 하나다."""
+    가운데 하나다. 관계 방향은 출발과 도착이 맞바뀐 관계와, 7절 '방향' 칸과 정의 문서 방향 칸이 다른 관계다(두 칸은
+    di.read_direct 로 규격 이름에 맞춰 견주고, 어느 한쪽을 읽지 못하면 견주지 않는다)."""
     out = []
     want = {clean(pick(r, "개념")): r for _, r in rep.rows("6.1") if clean(pick(r, "개념"))}
     have = {c.name: c for c in idx.concepts if c.name}
@@ -934,4 +979,7 @@ def design_diff(rep, idx):
         joins = split_join(pick(rels[k], "연결 속성"))
         if joins and joins != {got[k].source_prop, got[k].target_prop}:
             out.append(diff_row("관계", k, "연결 속성"))
+        want_dir, have_dir = di.read_direct(clean(rels[k].get("방향", ""))), di.read_direct(got[k].direct)
+        if want_dir and have_dir and want_dir != have_dir:
+            out.append(diff_row("관계", k, "관계 방향"))
     return out

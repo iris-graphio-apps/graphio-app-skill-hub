@@ -1,47 +1,90 @@
 #!/usr/bin/env python3
-"""⑥ 답 나(입력 문서 수정)에서 CQ 문서만 바뀐 경우 부합 조건의 스크립트 몫 11건 가운데 조건 15를 뺀 10건을 센다.
-조건 15(설계 리포트 전체 정합)는 check_design_report.py --stage 설계가 센다.
+"""입력 문서가 바뀐 설계 리포트를 다룬다. 바뀐 입력을 문서 종류와 다시 할 단계로 가르고(changed), 다시 가린 역할을
+3절과 대조하고(roles), 생성 중 ⑥ 답 나(입력 문서 수정)에서 CQ 문서가 바뀐 몫은 증분 반영 부합 조건의 스크립트 몫
+11건 가운데 조건 15를 뺀 10건을 센다. 조건 15(설계 리포트 전체 정합)는 check_design_report.py --stage 설계가 센다.
 규칙 번호를 내지 않는다. 걸리면 결과 보고 첫 줄 형식으로 걸린 조건과 까닭을 낸다.
 
     python3 input_delta.py snapshot <설계 리포트>
+    python3 input_delta.py changed <설계 리포트> [--map <바꿀 입력 대응표>] [--extra <경로> ...]
+    python3 input_delta.py roles <설계 리포트> --rejudged <다시 가린 역할 JSON>
     python3 input_delta.py compare <설계 리포트> --map <바꿀 입력 대응표>
     python3 input_delta.py labels <설계 리포트>
-    python3 input_delta.py pair <설계 리포트> --before <설계-리포트-증분앞.md>
+    python3 input_delta.py pair <설계 리포트> --before <설계-리포트-증분앞.md> [--no-record]
     python3 input_delta.py check <설계 리포트> --before <설계-리포트-증분앞.md>
 
-종료 코드: 0 통과, 1 조건에 걸림(①부터 다시), 2 입력 쪽 멈춤, 3 처리하지 못한 예외.
-입력-사본/ 아래 출력 파일이나 설계 리포트, 증분 앞 사본, 표준 출력(--json)을 쓰지 못하면 4(멈춤 목록의 출력 쓰기 실패와
-같은 뜻)다.
+종료 코드: 0 통과(changed·roles 는 결과가 어떻든 0), 1 CQ 문서 몫이 부합 조건에 걸림(①부터 다시), 2 입력 쪽 멈춤,
+3 처리하지 못한 예외. 입력-사본/ 아래 출력 파일이나 설계 리포트, 증분 앞 사본, 표준 출력(--json)을 쓰지 못하면
+4(멈춤 목록의 출력 쓰기 실패와 같은 뜻)다.
+
+문서 종류와 다시 할 단계(changed·compare 가 입력마다 낸다). 3절 역할 칸으로 가른다
+
+    CQ 문서                                  증분 반영(compare 부터 부합 조건으로 가름)
+    참고 문서(용어 자료 역할을 맡음)          ②부터
+    참고 문서(업무 범위 역할만 맡음)          ③부터
+    참고 문서(판정 불가)                      없음
+    참고 문서(역할을 아직 가리지 않은 새 문서) ②부터
+    원천 역할 문서(원천(참고)·정형 원천·비정형 원천만 맡음)  없음
+    스타일 가이드·서식 가이드                ⑦부터
+    내용 해시가 같고 경로만 바뀐 파일         경로만
+    바뀌지 않은 입력                          없음
+
+    한 문서가 역할을 여럿 맡으면 가장 앞 단계를 쓴다.
 
 하위 명령과 부합 조건(조건 번호 뒤 괄호가 그 조건의 뜻이다)
 
     snapshot  ① 답 뒤 한 번. 설계 리포트 3절 입력마다 '경로 해시앞12자' 줄을 문서 정보 표 아래 입력 확인 값 묶음(HTML
               주석)에 직접 쓴다. CQ 문서만 입력-사본/<해시>-<파일 이름> 으로 복사하고 필수 CQ 기준을
               입력-사본/필수-CQ-기준.json 에 남긴다. 증분 반영 때는 조건 1~14를 지난 뒤 관문 1 앞에 다시 돌린다
-    compare   조건 1(바뀐 입력이 CQ 문서뿐)·2(CQ 문서 짝이 정해짐). 입력을 같음·내용 바뀜·새 파일·뺌·경로만 바뀜으로
-              가른다. 지나면 CQ 사본과 새 CQ 문서의 차이를 덩어리마다 입력-사본/CQ-차이.md 에 쓰고, 번호 형식 낱말과
-              CQ 명세에 없는 옛 줄을 [표시] 줄로 미리 표시한다. 설계 리포트를 출력 폴더의 설계-리포트-증분앞.md(pair·
-              check 의 --before)로 바이트 그대로 복사하고 detail 「증분 앞 사본」에 그 경로를 담는다(사람용 출력이면
-              표준 오류에 한 줄). 바뀐 입력이 없으면 증분 반영을 하지 않으므로 복사하지 않는다
+    changed   입력마다 같음·내용 바뀜·새 파일·뺌·경로만 바뀜과 3절 역할, 문서 종류, 다시 할 단계를 낸다. 파일을 쓰지
+              않는다. 3절 경로의 파일이 없어졌고 대응표가 그 입력의 새 경로를 적지 않았으면 멈추지 않고 '뺌'으로 낸다(결정
+              115). 대응표가 적은 새 경로나 --extra 경로의 파일이 없을 때만 입력 쪽 멈춤이다. compare 는 대응표로 밝히지
+              않은 빠짐을 그대로 입력 쪽 멈춤으로 본다. --extra 는 3절에 없는 참고 문서 경로이고 '새 파일'로 낸다(no 는 null)
+    roles     다시 가린 역할 JSON({"inputs": [{"no", "path", "roles", "grounds"}]})을 3절 역할 판정 표와 대조한다.
+              같은 문서의 역할 값이 달라지거나, 역할을 맡은 문서가 빠지거나, 3절에서 이미 다른 문서가 맡은 역할을 맡는
+              새 문서가 더해지면 role_changed 가 참이다. 새 문서가 맡은 역할이 모두 3절에서 어느 문서도 맡지 않았던
+              미제공 역할이면 역할 변경이 아니고(결정 84 고침, 결정 기록 61번) filled 에 그 문서 종류의 다시 할 단계와
+              함께 낸다. 뺀 문서는 roles 를 빈 목록으로 적고, 3절에 없는 새 문서는 no 를 null 로 둔다. CQ 문서와 두
+              가이드는 역할을 가리지 않으므로 대조하지 않는다(CQ 문서를 더하거나 빼는 것은 CQ 변경이다). '판정 불가'는
+              역할을 맡지 않은 것으로 보고, 원천(참고)·정형 원천·비정형 원천은 같은 원천 역할로 본다. 원천 역할만
+              맡던 문서가 빠진 것은 역할 변경이 아니고(결정 131, 결정 기록 65번) source_dropped 에 낸다.
+              파일을 쓰지 않고 멈추지 않는다
+    compare   조건 1(바뀐 입력을 문서 종류로 가름)·2(CQ 문서 짝이 정해짐). 조건 1은 걸리지 않는다. CQ 밖 입력이 바뀌면
+              inputs 의 단계를 알린다. CQ 문서가 바뀌었으면 CQ 사본과 새 CQ 문서의 차이를 덩어리마다
+              입력-사본/CQ-차이.md 에 쓰고, 번호 형식 낱말과 CQ 명세에 없는 옛 줄을 [표시] 줄로 미리 표시한다. 바뀐
+              입력이 있으면 설계 리포트를 출력 폴더의 설계-리포트-증분앞.md(pair·check 의 --before)로 바이트 그대로 복사하고
+              detail 「증분 앞 사본」에 그 경로를 담는다(사람용 출력이면 표준 오류에 한 줄)
     labels    조건 3(꼬리표가 덩어리마다 하나). 입력-사본/CQ-차이-꼬리표.md 를 센다. 처음 걸리면 한 번 다시 붙이게 한다
-    pair      조건 6(CQ 번호 안정). 증분 앞 사본의 CQ 명세와 지금 설계 리포트의 CQ 명세를 대조해(명세 비교)
-              입력-사본/CQ-짝.json 에 쓴다
+    pair      조건 6(CQ 번호 안정). --before 설계 리포트의 CQ 명세와 <설계 리포트>의 CQ 명세를 대조해(명세 비교)
+              짝·더함·뺌·바뀜 목록을 <설계 리포트> 폴더의 입력-사본/CQ-짝.json 에 쓴다(check 가 읽음). --no-record 면 그
+              파일을 쓰지 않는다. --json 이면 옵션과 관계없이 같은 목록을 detail 「명세 비교」에 모두 낸다.
+              ⑥ 증분 반영은 지금 설계 리포트와 증분 앞 사본으로 부른다. 검증 분석 뒤 --note 는 N차 설계 리포트를 출력 폴더
+              밖 임시 파일로 복사해 4절 CQ 명세를 지금 CQ 문서로 다시 쓰고(CQ 문서 경로가 바뀌었으면 사본 3절의 그 CQ 행
+              경로도 새 경로로, 입력 No.는 그대로) pair <그 사본> --before <N차 설계 리포트> --no-record --json 으로 부른다
     check     조건 5(필수 CQ 기준 그대로)·8(새 답 요소 0건)·9(새 구조 0건)·10(필수 CQ 경로 있음)·11(필수 아닌 CQ
               경로 없음 사유). 모두 지나면 조건 14(근거 CQ 다시 셈)로 근거 CQ를 잃은 요소를 lost_basis 로 낸다
+
+CQ 문서와 다른 입력이 함께 바뀌었으면 CQ 몫의 labels·pair·check 를 먼저 지나고 나서 CQ 밖 입력의 단계를 이어 간다.
+조건 9는 바뀌지 않은 CQ의 구조 칸이 증분 앞 사본과 같아야 지나기 때문이다.
 
 바꿀 입력 대응표(--map)는 JSON 객체다. 열쇠는 설계 리포트 3절 입력 No. 이고, 적지 않은 입력은 그대로 둔다.
 답 데이터로 받은 답 나는 check_design_report.py --stage 멈춤 --answers 가 대조를 지난 뒤
 이 형식(<이름>-입력대응-<stop>-<seq>.json)으로 써 준다.
 
     {"2": "<새 경로>"}                             그 입력의 새 경로(내용 바뀜·경로만 바뀜·교체)
-    {"5": {"경로": "<새 경로>", "역할": "CQ"}}     3절에 없는 새 파일. 역할을 CQ 로 지정해야 CQ 문서로 본다
+    {"5": {"경로": "<새 경로>", "역할": "CQ"}}     3절에 없는 새 파일. 역할을 CQ 로 지정해야 CQ 문서로 본다.
+                                                   다른 역할(예 '용어 자료')을 적으면 changed 가 그 역할로 가른다
     {"1": {"뺌": "<옛 경로>"}}                     입력을 뺌. 옛 경로를 밝힌다
 
 꼬리표 파일에는 덩어리마다 '덩어리 <번호>: 질문 행(<CQ 번호>)' 또는 '덩어리 <번호>: 질문 밖(<종류>)' 한 줄을 적고,
 CQ-차이.md 의 [표시] 줄을 그대로 옮겨 둔다. 표시 줄을 지우면 조건 3에 걸린다.
 
 --json 이면 표준 출력에 JSON 하나를 낸다. 칸은 code·passed·message_ko·model_hint·detail 과 하위 명령마다
-inputs(snapshot)·kinds(compare)·lost_basis(check) 이다. code 는 멈춤 목록 1장 표의 코드 이름이고 통과하면 null 이다.
+inputs(snapshot 은 '경로 (해시)' 글 목록, changed·compare 는 입력마다 {no, label, path, roles, kind, change, stage})·
+kinds(compare)·role_changed·changes(roles, 행은 {no, path, before, after, change, grounds})·filled(roles, changes 행에
+stage 를 더한 행)·source_dropped(roles, changes 행과 같은 칸)·lost_basis(check) 이다. pair 의 detail 「명세 비교」는 CQ-짝.json 과 같은 객체다. 칸은 pairs([앞 행, 뒤 행]
+목록)·added·removed(행 목록)·changed({cq, 갈래} 목록, 갈래는 문장 바뀜·값 칸 바뀜·등급 바뀜)이고 행은 {출처, 번호, 질문,
+값, 등급}이다. 사람용 출력이면 detail 칸마다 표준 오류에 한 줄(글이 아닌 값은 JSON)로 낸다.
+code 는 멈춤 목록 1장 표의 코드 이름이고 통과하면 null 이다.
 """
 import argparse
 import difflib
@@ -64,6 +107,24 @@ ATTEMPT_FILE = "꼬리표-시도.json"  # labels 시도 횟수. compare 가 새 
 CQ_ROLE = "CQ"
 KINDS = ("같음", "내용 바뀜", "새 파일", "뺌", "경로만 바뀜")
 
+# 문서 종류와 다시 할 단계. 3절 역할 값 → (문서 종류, 단계)이고, 표에 없는 역할과 역할을 아직 가리지 않은 새 문서는
+# UNJUDGED 다. 한 문서가 역할을 여럿 맡으면 STAGES 차례로 가장 앞 단계를 쓴다
+INCREMENTAL, NO_STAGE, PATH_ONLY = "증분 반영", "없음", "경로만"
+STAGES = (INCREMENTAL, "②부터", "③부터", "⑦부터", NO_STAGE)
+SOURCE_KIND, REF_KIND = "원천 역할 문서", "참고 문서"
+SOURCE_ROLES = ("원천(참고)", "정형 원천", "비정형 원천")
+UNJUDGED_ROLE = "판정 불가"
+FILLED = "미제공 역할을 채움"   # 3절에서 어느 문서도 맡지 않았던 역할만 맡는 새 문서. 역할 변경이 아니다
+SOURCE_DROPPED = "원천 역할 문서가 빠짐"   # 원천 역할만 맡던 문서를 뺌. 생성 재료가 아니라 역할 변경이 아니다(결정 131)
+SOURCE_ONLY = frozenset({"원천"})       # role_key 가 원천 역할 이름 셋을 하나로 본 값
+FIXED_ROLES = (CQ_ROLE, "스타일 가이드", "서식 가이드")   # 받은 자리로 정해져 역할을 가리지 않는 입력
+ROUTE = {CQ_ROLE: ("CQ 문서", INCREMENTAL), "스타일 가이드": ("스타일 가이드", "⑦부터"),
+         "서식 가이드": ("서식 가이드", "⑦부터"), "용어 자료": (REF_KIND, "②부터"), "업무 범위": (REF_KIND, "③부터"),
+         UNJUDGED_ROLE: (REF_KIND, NO_STAGE), **{r: (SOURCE_KIND, NO_STAGE) for r in SOURCE_ROLES}}
+UNJUDGED = (REF_KIND, "②부터")
+KIND_LABEL = {"CQ 문서": "CQ 문서", REF_KIND: "참고 문서", SOURCE_KIND: "참고 문서", "스타일 가이드": "스타일 가이드",
+              "서식 가이드": "서식 가이드"}   # 문서 종류 → 문서 정보 표 행 이름
+
 EXIT_PASS, EXIT_BLOCKED, EXIT_INPUT, EXIT_SKILL, EXIT_ENV = 0, 1, 2, 3, 4
 STOP_CODE = {EXIT_BLOCKED: "DELTA_CONDITION", EXIT_INPUT: "DELTA_INPUT", EXIT_SKILL: "SKILL_UNEXPECTED",
              EXIT_ENV: "OUTPUT_WRITE_FAILED"}
@@ -71,17 +132,24 @@ HINT = {EXIT_BLOCKED: "증분 반영을 하지 않는다. 입력 목록을 고�
         EXIT_INPUT: "증분 반영을 하지 않는다. 입력 목록을 고쳐 ①부터 다시 한다",
         EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알린다",
         EXIT_ENV: "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 수행한다"}
+# changed·roles 는 증분 반영 걸음이 아니어서 입력 쪽 멈춤의 안내를 따로 둔다
+INPUT_HINT = {"changed": "바꿀 입력 대응표('--map')에 적은 새 경로와 '--extra'로 준 경로에 파일이 있는지, 설계 리포트에 입력 "
+                         "확인 값 묶음이 있는지 확인한 뒤 같은 하위 명령을 다시 수행한다",
+              "roles": "다시 가린 역할 JSON의 형식을 확인한 뒤 같은 하위 명령을 다시 수행한다"}
+ROUTE_NEXT = ("바뀐 입력마다 'inputs'의 'stage' 단계부터 이어 가고, 내용이 바뀌거나 더하거나 뺀 참고 문서는 역할을 다시 "
+              "가려 'roles'로 대조한다")
 NEXT = {"snapshot": "설계 리포트에 쓴 입력 확인 값 묶음은 고치거나 지우지 않고 다음 단계로 간다",
+        "changed": ROUTE_NEXT + ". 'CQ 문서'의 '증분 반영'은 'compare'부터 부합 조건으로 가른다",
         "compare": "'CQ-차이.md'의 덩어리마다 꼬리표를 붙여 'CQ-차이-꼬리표.md'에 쓰고 'labels'를 수행한다",
         "labels": "증분 앞 사본('compare'가 남긴 '설계-리포트-증분앞.md')은 고치지 않고, 바뀐 CQ 문서대로 4절 CQ 명세 행을 "
                   "다시 적은 뒤 'pair'를 수행한다",
         "pair": "바뀐 CQ의 나머지 행을 다시 적은 뒤 'check'를 수행한다",
-        "check": "'lost_basis' 요소를 ⑥ 개별 확인 항목으로 한 건씩 올리고(기본값 '지움') 설계 리포트를 고친 뒤 'snapshot'을 다시 "
+        "check": "'lost_basis' 요소를 ⑥ 개별 확인 항목으로 한 건씩 올리고(기본값 '지움') 설계 리포트를 고치고, 7절 '방향 근거'를 "
+                 "바뀐 5.1절 경로에 맞추고 거치는 쪽을 잃은 관계는 '방향'도 맞춘 뒤 'snapshot'을 다시 "
                  "돌리고 관문 1을 수행한다"}
 
-ARROW = re.compile(r"\s*(→|←)\(([^)]*)\)\s*")
 SOURCE_LINE = re.compile(r"(?<![\d.])(\d+)\s*줄|:(\d+)(?!\d)")   # CQ 명세 출처 칸 위치의 줄 번호('12줄'·'파일:12')
-NO_PATH = "경로 없음"
+NO_PATH = dri.NO_PATH
 REASONS = tuple(r for r in af.CQ_REASONS if r != dri.NONE)   # 미응답 사유 닫힌 값('해당 없음' 뺌)
 
 
@@ -200,41 +268,6 @@ class Item:
         self.role, self.path = role, path
 
 
-class Route:
-    """5.1절 응답 경로. props 는 (개념, 속성), hops 는 (관계, 출발, 도착), concepts 는 거치는 개념이다."""
-
-    def __init__(self):
-        self.props, self.hops, self.concepts, self.hop_counts = set(), [], set(), []
-
-    def elements(self):  # 개념 이름, (관계, 출발, 도착)
-        return set(self.concepts) | set(self.hops)
-
-
-def route(cell):
-    """5.1절 응답 경로 칸을 읽는다. 경로가 여럿이면 백틱으로 가른 조각마다 읽어 합친다."""
-    out = Route()
-    text = cell or ""
-    pieces = re.findall(r"`([^`]+)`", text) or [text]
-    for piece in pieces:
-        piece = dri.clean(piece)
-        if not piece or piece.startswith(NO_PATH):
-            continue
-        parts = ARROW.split(piece)
-        nodes, links = parts[0::3], list(zip(parts[1::3], parts[2::3]))
-        names = []
-        for node in nodes:
-            concept, _, props = node.partition(" · ")
-            concept = concept.strip()
-            names.append(concept)
-            out.concepts.add(concept)
-            out.props |= {(concept, p) for p in dri.split_items(props) if not dri.is_none(p)}
-        for k, (arrow, rel) in enumerate(links):
-            a, b = names[k], names[k + 1]
-            out.hops.append((rel.strip(), a, b) if arrow == "→" else (rel.strip(), b, a))
-        out.hop_counts.append(len(links))
-    return out
-
-
 class DeltaReport(dri.Report):
     """증분 반영이 읽는 설계 리포트. 3절 입력, 5.1절 경로, 절별 열쇠 행을 더 읽는다."""
     rule, grades = None, {}
@@ -264,11 +297,11 @@ class DeltaReport(dri.Report):
         return next((r for _, r in self.rows("5.1") if dri.cq_number(dri.pick(r, "CQ")) == cq), None)
 
     def paths(self, cqs):
-        return [(c, route(dri.pick(self.cq_row(c), "응답 경로")) if self.cq_row(c) is not None else None)
+        return [(c, dri.route(dri.pick(self.cq_row(c), "응답 경로")) if self.cq_row(c) is not None else None)
                 for c in cqs]
 
     def paths_all(self):
-        return [(dri.cq_number(dri.pick(r, "CQ")), route(dri.pick(r, "응답 경로"))) for _, r in self.rows("5.1")
+        return [(dri.cq_number(dri.pick(r, "CQ")), dri.route(dri.pick(r, "응답 경로"))) for _, r in self.rows("5.1")
                 if dri.cq_number(dri.pick(r, "CQ"))]
 
     def keyed_rows(self, sec):
@@ -386,6 +419,13 @@ class Mapping:
         e = self.data.get(no)
         return isinstance(e, dict) and (dri.clean(str(e.get("역할", ""))).upper() == CQ_ROLE or e.get("CQ") is True)
 
+    def role(self, no):
+        """3절에 없는 새 파일에 대응표가 적은 역할. CQ 로 지정했으면 'CQ', 적지 않았으면 빈 글자."""
+        e = self.data.get(no)
+        if self.designated_cq(no):
+            return CQ_ROLE
+        return dri.clean(str(e.get("역할", ""))) if isinstance(e, dict) else ""
+
     def names_old(self, no):
         e = self.data.get(no)
         return isinstance(e, dict) and isinstance(e.get("뺌"), str) and bool(e["뺌"].strip())
@@ -423,18 +463,168 @@ def classify(old, new):  # old: {입력 No.: (경로, 해시)}, new: 대응표�
     return out
 
 
-def merged_roles(rep, mapping):  # compare 안, cond1 앞
+def merged_roles(rep, mapping):
     roles = dict(rep.roles())  # 3절 입력 No. → 역할
-    roles.update({no: CQ_ROLE for no in mapping.new_numbers(roles) if mapping.designated_cq(no)})
+    roles.update({no: mapping.role(no) for no in mapping.new_numbers(roles)})
     return roles
 
 
-def cond1(kinds, roles):
-    bad = [no for no, k in sorted(kinds.items(), key=lambda x: str(x[0]))
-           if k not in ("같음", "경로만 바뀜") and roles.get(no) != CQ_ROLE]
-    if bad:
-        return fail(1, "바뀐 입력이 CQ 문서뿐", "CQ 문서가 아닌 입력이 바뀌었다: 입력 No.%s" % ", ".join(map(str, bad)))
-    return None
+# ── 조건 1: 문서 종류 가르기(changed·compare) ────────────────────────────────
+
+def split_roles(cell):
+    """3절 역할 칸의 역할 값 목록. 겸한 역할은 쉼표나 가운뎃점으로 이어 적는다."""
+    return [r for r in re.split(r"\s*[,，、·]\s*", dri.clean(cell)) if r]
+
+
+def doc_route(roles):
+    """역할 값 목록 → (문서 종류, 다시 할 단계)."""
+    found = [ROUTE.get(r, UNJUDGED) for r in roles] or [UNJUDGED]
+    return min(found, key=lambda kind_stage: STAGES.index(kind_stage[1]))
+
+
+def entry(no, path, roles, change):
+    kind, stage = doc_route(roles)
+    if change == "같음":
+        stage = NO_STAGE
+    elif change == "경로만 바뀜":
+        stage = PATH_ONLY
+    return {"no": no, "label": KIND_LABEL[kind], "path": os.path.abspath(path), "roles": roles, "kind": kind,
+            "change": change, "stage": stage}
+
+
+def routes(roles, old, new, kinds):
+    """입력마다 문서 종류와 다시 할 단계. roles 는 merged_roles, old·new·kinds 는 classify 의 입력과 결과다."""
+    return [entry(no, new.get(no) or old[no][0], split_roles(roles.get(no, "")), kinds[no])
+            for no in sorted(kinds, key=str)]
+
+
+def extra_routes(rep, old, new, extra):
+    """--extra 로 받은 3절 밖 참고 문서. 3절이나 대응표에 이미 있는 경로는 다시 내지 않는다."""
+    known = {os.path.realpath(p) for p in list(new.values()) + [p for p, _ in old.values()]}
+    out = []
+    for raw in extra or ():
+        path = rep.resolve(raw)
+        if os.path.realpath(path) in known:
+            continue
+        if not os.path.exists(path):
+            raise InputStop("더한 입력 파일이 없다", detail=path)
+        known.add(os.path.realpath(path))
+        out.append(entry(None, path, [], "새 파일"))
+    return out
+
+
+def route_line(r):
+    where = "입력 No.%s" % r["no"] if r["no"] is not None else "새 입력 %s" % r["path"]
+    roles = "(%s)" % ", ".join(r["roles"]) if r["roles"] else ""
+    return "%s %s%s %s: %s" % (where, r["kind"], roles, r["change"], r["stage"])
+
+
+def changed(rep, args):
+    mapping = Mapping.load(args.map, rep) if args.map else Mapping({}, rep)
+    old = old_inputs(rep)
+    new = mapping.apply(old)
+    # --note 는 사람에게 대응표를 받는 길이 없어 3절 파일이 없어진 것을 뺌으로 읽는다(결정 115). compare 는 그대로 멈춘다
+    gone = [no for no in old if no in new and not mapping.path_of(no) and not os.path.exists(new[no])]
+    for no in gone:
+        del new[no]
+    rows = routes(merged_roles(rep, mapping), old, new, classify(old, new)) + extra_routes(rep, old, new, args.extra)
+    differ = [r for r in rows if r["change"] != "같음"]
+    message = ("입력 %d건 가운데 바뀐 입력은 %d건이다" % (len(rows), len(differ)) if differ
+               else "입력 %d건 가운데 바뀐 입력이 없다" % len(rows))
+    hint = None
+    if gone:
+        hint = (NEXT["changed"] + ". 3절 경로에 파일이 없어 '뺌'으로 가린 입력(No.%s)이 있다. 다른 경로의 파일로 바꾼 것이면 "
+                "'--map'에 3절 입력 No.와 새 경로를 주고 같은 하위 명령을 다시 수행한다" % ", ".join(map(str, gone)))
+    return Outcome(EXIT_PASS, [message] + [route_line(r) for r in rows], {"inputs": rows}, message=message, hint=hint)
+
+
+# ── roles: 역할 재판정 대조 ──────────────────────────────────────────────────
+
+def role_key(roles):
+    """대조 열쇠. 판정 불가는 역할을 맡지 않은 것이고, 원천 역할 이름 셋은 3절 뼈대 이름과 입력 문서 읽기 문서 이름이
+    갈려 쓰이므로 하나로 본다."""
+    return frozenset("원천" if r in SOURCE_ROLES else r for r in roles if r != UNJUDGED_ROLE)
+
+
+def read_rejudged(path):
+    data = read_json(path, "다시 가린 역할 JSON을")
+    rows = data.get("inputs") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise InputStop("다시 가린 역할 JSON을 읽지 못했다", detail="%s: 'inputs' 가 객체 목록이 아니다" % path)
+    out = []
+    for r in rows:
+        roles, no = r.get("roles"), r.get("no")
+        if isinstance(roles, str):
+            roles = split_roles(roles)
+        if not isinstance(roles, list) or not all(isinstance(x, str) for x in roles):
+            raise InputStop("다시 가린 역할 JSON을 읽지 못했다", detail="%s: 'roles' 가 글 목록이 아니다: %r" % (path, r))
+        if no is not None and not str(no).strip().isdigit():
+            raise InputStop("다시 가린 역할 JSON을 읽지 못했다", detail="%s: 'no' 가 3절 입력 No.나 null 이 아니다: %r" % (path, r))
+        out.append({"no": int(no) if no is not None else None, "path": r.get("path"),
+                    "roles": [dri.clean(x) for x in roles if dri.clean(x)], "grounds": r.get("grounds")})
+    return out
+
+
+def role_changes(rep, rejudged):
+    """(역할 변경, 미제공 역할을 채운 새 문서, 원천 역할만 맡던 빠진 문서). 행은 {no, path, before, after, change, grounds}이고
+    채운 문서 행에는 그 문서 종류의 다시 할 단계(stage)가 더 붙는다. 3절에 없는 문서가 맡은 역할이 모두 3절의 어느 문서도
+    맡지 않았던 역할이면 채운 문서다(결정 기록 61번). 원천 역할(원천(참고)·정형 원천·비정형 원천)만 맡던 문서가 빠진 것은
+    생성 재료가 빠진 것이 아니라 역할 변경이 아니다(결정 기록 65번). CQ 문서와 두 가이드는 대조하지 않는다."""
+    written = {no: (item.path, split_roles(item.role)) for no, item in rep.inputs()}
+    held = set().union(*(role_key(roles) for _, roles in written.values()))
+    changes, filled, dropped = [], [], []
+    for r in rejudged:
+        path, before = written.get(r["no"], (r["path"], []))
+        if set(before + r["roles"]) & set(FIXED_ROLES):
+            continue
+        old, now = role_key(before), role_key(r["roles"])
+        if old == now:
+            continue
+        row = {"no": r["no"], "path": r["path"] or path, "before": before, "after": r["roles"], "grounds": r["grounds"]}
+        if r["no"] not in written and not now & held:
+            filled.append(dict(row, change=FILLED, stage=doc_route(r["roles"])[1]))
+            continue
+        if old == SOURCE_ONLY and not now:
+            dropped.append(dict(row, change=SOURCE_DROPPED))
+            continue
+        row["change"] = "역할 값 바뀜" if old and now else "역할을 맡은 문서가 빠짐" if old else "역할을 맡은 문서가 더해짐"
+        changes.append(row)
+    return changes, filled, dropped
+
+
+def role_line(c):
+    where = "입력 No.%s" % c["no"] if c["no"] is not None else "새 입력 %s" % c["path"]
+    change = "%s, %s" % (c["change"], c["stage"]) if "stage" in c else c["change"]
+    return "%s: %s → %s(%s)" % (where, ", ".join(c["before"]) or "역할 없음", ", ".join(c["after"]) or "역할 없음", change)
+
+
+FILLED_HINT = ("미제공 역할을 채운 새 입력은 역할 변경이 아니다. 다시 가린 역할과 근거를 사람에게 보이고(검증 분석 뒤는 그 입력 "
+               "변경 요청의 계획 행 판단 근거, 생성 중은 다시 보인 ⑥의 3절 역할 판정 표) 'filled'의 'stage' 단계부터 이어 간다")
+
+
+SOURCE_DROPPED_HINT = ("원천 역할만 맡던 문서를 뺀 것은 역할 변경이 아니다. 검증 분석 뒤는 그 입력 변경 요청을 보류하지 않고 계획서 "
+                      "'no_change'에 「원천 구조 문서는 생성 재료가 아니어서 바꿀 곳 없음」을 적으며 계획 행을 만들지 않는다. 생성 중은 "
+                      "다시 보인 ⑥의 3절 역할 판정 표에 보인다")
+
+
+def roles_cmd(rep, args):
+    found, filled, dropped = role_changes(rep, read_rejudged(args.rejudged))
+    lines = [role_line(c) for c in found + filled + dropped]
+    message = "역할이 바뀐 입력이 %d건 있다" % len(found) if found else "역할이 바뀐 입력이 없다"
+    if filled:
+        message += ". 미제공 역할을 채운 새 입력이 %d건 있다" % len(filled)
+    if dropped:
+        message += ". 원천 역할만 맡던 입력이 %d건 빠졌다" % len(dropped)
+    hints = []
+    if found:
+        hints.append("다시 가린 역할과 근거를 사람에게 보이고 ①부터 다시 할지 승인을 받는다. 검증 분석 뒤는 그 입력 변경 요청을 "
+                     "'보류(재생성 승인 필요)'로 두고, 생성 중은 ⑥ 개별 확인 항목으로 묻는다")
+    hints += [FILLED_HINT] if filled else []
+    hints += [SOURCE_DROPPED_HINT] if dropped else []
+    hint = ". ".join(hints) or "역할 변경이 아니다. 'changed'의 'stage' 단계부터 이어 간다"
+    return Outcome(EXIT_PASS, [message] + lines,
+                   {"role_changed": bool(found), "changes": found, "filled": filled, "source_dropped": dropped},
+                   message=message, hint=hint)
 
 
 def cond2(kinds, roles, old, mapping, rep):
@@ -549,25 +739,34 @@ def write_diff(rep, kinds, roles, old, new):
 def compare(rep, args):
     mapping = Mapping.load(args.map, rep)
     old = old_inputs(rep)
-    kinds = classify(old, mapping.apply(old))
+    new = mapping.apply(old)
+    kinds = classify(old, new)
     if all(k == "같음" for k in kinds.values()):
         return Outcome(EXIT_PASS, ["바뀐 입력이 없다"], {"kinds": {}}, hint="⑥ 답을 다시 받는다")
     roles = merged_roles(rep, mapping)
-    blocked = cond1(kinds, roles) or cond2(kinds, roles, old, mapping, rep)
+    blocked = cond2(kinds, roles, old, mapping, rep)
     if blocked:
         return blocked
-    new = mapping.apply(old)
-    n = write_diff(rep, kinds, roles, old, new)
-    changed = ["입력 No.%s(%s)" % (no, k) for no, k in sorted(kinds.items(), key=lambda x: str(x[0])) if k != "같음"]
-    moved = [os.path.abspath(new[no]) for no, k in sorted(kinds.items(), key=lambda x: str(x[0])) if k == "경로만 바뀜"]
-    first = "부합 조건 1·2를 지났다: %s. 차이 덩어리는 %d건이다" % (", ".join(changed), n)
+    rows = [r for r in routes(roles, old, new, kinds) if r["change"] != "같음"]
+    cq = any(r["stage"] == INCREMENTAL for r in rows)
+    others = [r for r in rows if r["stage"] != INCREMENTAL]
+    n = write_diff(rep, kinds, roles, old, new) if cq else 0
+    listed = ["입력 No.%s(%s)" % (r["no"], r["change"]) for r in rows]
+    moved = [r["path"] for r in rows if r["change"] == "경로만 바뀜"]
+    tail = "차이 덩어리는 %d건이다" % n if cq else "CQ 문서는 바뀌지 않아 차이 덩어리가 없다"
+    first = "부합 조건 1·2를 지났다: %s. %s" % (", ".join(listed), tail)
+    if cq:
+        hint = NEXT["compare"] + (". CQ 밖 입력은 'check'를 지난 뒤 'inputs'의 'stage' 단계부터 이어 간다" if others else "")
+    else:
+        hint = "CQ 문서는 바뀌지 않아 'labels'·'pair'·'check'를 하지 않는다. " + ROUTE_NEXT
     before = os.path.join(rep.folder, BEFORE_FILE)
     try:
         shutil.copyfile(rep.path, before)
     except OSError as e:
         raise OutputFail("증분 앞 사본을 쓰지 못했다", detail=str(e))
-    return Outcome(EXIT_PASS, [first] + moved, {"kinds": {str(k): v for k, v in kinds.items()}, "paths": moved},
-                   detail={"증분 앞 사본": before})
+    return Outcome(EXIT_PASS, [first] + moved + [route_line(r) for r in others],
+                   {"kinds": {str(k): v for k, v in kinds.items()}, "paths": moved, "inputs": rows},
+                   hint=hint, detail={"증분 앞 사본": before})
 
 
 # ── labels: 조건 3 ───────────────────────────────────────────────────────────
@@ -656,7 +855,8 @@ def is_changed(old, new):  # 질문 원문·값 뜻·단위·등급 가운데 �
     return (old.text, old.value, old.grade) != (new.text, new.value, new.grade)
 
 
-def pair_cqs(old_rows, new_rows, rep_folder):  # 행: (출처, 번호, 질문 원문, 값 뜻·단위, 등급)
+def pair_cqs(old_rows, new_rows):
+    """명세 비교 결과. CQ-짝.json 과 --json detail 「명세 비교」에 같은 객체로 낸다. 번호가 겹치면 Blocked."""
     by_key = {(r.src, r.no): r for r in old_rows}
     pairs, added = [], []
     for r in new_rows:
@@ -669,20 +869,23 @@ def pair_cqs(old_rows, new_rows, rep_folder):  # 행: (출처, 번호, 질문 �
         return fail(6, "CQ 번호 안정", "더한 번호가 기존 번호와 겹친다: %s" % ", ".join("%s" % no for _, no in sorted(clash, key=str)))
     changed = [{"cq": n.key(), "갈래": "문장 바뀜" if o.text != n.text else "값 칸 바뀜" if o.value != n.value
                 else "등급 바뀜"} for o, n in pairs if is_changed(o, n)]
-    write_json(os.path.join(rep_folder, COPIES, PAIR_FILE),  # check 가 읽음
-               {"pairs": [[o.as_dict(), n.as_dict()] for o, n in pairs], "added": [r.as_dict() for r in added],
-                "removed": [r.as_dict() for r in removed], "changed": changed})
-    return pairs, added, removed
+    return {"pairs": [[o.as_dict(), n.as_dict()] for o, n in pairs], "added": [r.as_dict() for r in added],
+            "removed": [r.as_dict() for r in removed], "changed": changed}
 
 
-def pair(rep, before):
-    result = pair_cqs(spec_cqs(before), spec_cqs(rep, matched_names(rep)), rep.folder)
+NO_RECORD_HINT = ("기록 파일을 쓰지 않았다. 'detail'의 '명세 비교'에서 바뀐 CQ('changed'의 갈래)·더한 CQ('added')·뺀 CQ"
+                  "('removed')를 CQ 번호와 바뀜 종류마다 요청으로 적는다")
+
+
+def pair(rep, before, record=True):
+    result = pair_cqs(spec_cqs(before), spec_cqs(rep, matched_names(rep)))
     if isinstance(result, Blocked):
         return result
-    pairs, added, removed = result
-    changed = sum(1 for o, n in pairs if is_changed(o, n))
-    return Outcome(EXIT_PASS, ["부합 조건 6을 지났다: 짝 %d건(바뀜 %d건), 더함 %d건, 뺌 %d건"
-                               % (len(pairs), changed, len(added), len(removed))])
+    if record:
+        write_json(os.path.join(copies_of(rep), PAIR_FILE), result)  # check 가 읽음
+    first = "부합 조건 6을 지났다: 짝 %d건(바뀜 %d건), 더함 %d건, 뺌 %d건" % (
+        len(result["pairs"]), len(result["changed"]), len(result["added"]), len(result["removed"]))
+    return Outcome(EXIT_PASS, [first], hint=None if record else NO_RECORD_HINT, detail={"명세 비교": result})
 
 
 # ── check: 조건 5·8·9·10·11, 그리고 14 ───────────────────────────────────────
@@ -765,6 +968,9 @@ def cond8(rep, before, cqs):
 def cond9(rep, before, cqs):
     props = before.names("5.1", "사용 속성").union(before.names("6.3", "속성"))
     rels = set(before.rel_keys("7"))  # (관계, 출발, 도착)
+    # 7절 방향이 허용하는 화살표. 방향을 읽지 못한 관계는 여기서 보지 않고 관문 1이 센다
+    ways = {d: w for w, d in dri.DIRECT_BY_WAYS.items()}
+    allowed = {k: ways.get(di.read_direct(dri.clean(r.get("방향", "")))) for k, r in before.keyed_rows("7")}
     for cq, path in rep.paths(cqs.changed()):  # 5.1 경로: 사용 속성과 홉 (관계, 출발, 도착)
         if path is None:
             return "%s의 5.1절 행이 없다" % cq
@@ -772,6 +978,9 @@ def cond9(rep, before, cqs):
             return "%s 경로에 기존에 없는 속성" % cq
         if [h for h in path.hops if h not in rels]:
             return "%s 경로의 홉이 7절 관계와 다르다" % cq
+        turned = [h for h, (_, _, _, arrow) in zip(path.hops, path.steps) if allowed.get(h) and arrow not in allowed[h]]
+        if turned:
+            return "%s 경로가 7절 관계 '%s'의 방향이 허용하지 않는 쪽으로 거친다" % (cq, turned[0][0])
         written = dri.first_int(dri.pick(rep.cq_row(cq), "홉 수"))
         if written is not None and path.hop_counts and written != max(path.hop_counts):
             return "%s 홉 수 칸이 응답 경로의 홉 수와 다르다" % cq
@@ -834,20 +1043,34 @@ def check(rep, before, cqs):
 
 def parse_args():
     ap = argparse.ArgumentParser(
-        description="⑥에서 CQ 문서만 바뀐 경우 증분 반영 부합 조건의 스크립트 몫을 센다. 규칙 번호를 내지 않는다.")
+        description="바뀐 입력을 문서 종류와 다시 할 단계로 가르고 다시 가린 역할을 대조하며, CQ 문서가 바뀐 몫은 증분 반영 "
+                    "부합 조건의 스크립트 몫을 센다. 규칙 번호를 내지 않는다.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     helps = {"snapshot": "① 답 뒤 입력 확인 값 묶음을 설계 리포트에 쓰고 CQ 문서 사본을 남긴다",
-             "compare": "부합 조건 1·2: 바뀐 입력 가르기와 CQ 문서 짝",
+             "changed": "입력마다 바뀐 종류, 3절 역할, 문서 종류, 다시 할 단계",
+             "roles": "다시 가린 역할을 3절 역할 판정 표와 대조",
+             "compare": "부합 조건 1·2: 바뀐 입력을 문서 종류로 가르기와 CQ 문서 짝",
              "labels": "부합 조건 3: 차이 덩어리마다 꼬리표 하나",
              "pair": "부합 조건 6: CQ 명세 짝짓기와 번호 안정",
              "check": "부합 조건 5·8·9·10·11과 14"}
-    for name in ("snapshot", "compare", "labels", "pair", "check"):
+    for name in ("snapshot", "changed", "roles", "compare", "labels", "pair", "check"):
         sp = sub.add_parser(name, help=helps[name]); sp.add_argument("report", help="설계 리포트")
         sp.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다")
-        if name == "compare":
-            sp.add_argument("--map", required=True, metavar="파일", help="바꿀 입력 대응표(JSON). 3절 입력 No. → 새 경로")
+        if name in ("changed", "compare"):
+            sp.add_argument("--map", required=name == "compare", metavar="파일",
+                            help="바꿀 입력 대응표(JSON). 3절 입력 No. → 새 경로")
+        if name == "changed":
+            sp.add_argument("--extra", nargs="+", action="extend", default=[], metavar="경로",
+                            help="3절에 없는 참고 문서 경로")
+        if name == "roles":
+            sp.add_argument("--rejudged", required=True, metavar="파일",
+                            help="다시 가린 역할 JSON({\"inputs\": [{\"no\", \"path\", \"roles\", \"grounds\"}]})")
         if name in ("pair", "check"):
-            sp.add_argument("--before", required=True, metavar="파일", help="증분 앞 사본(설계-리포트-증분앞.md)")
+            sp.add_argument("--before", required=True, metavar="파일",
+                            help="증분 앞 사본(설계-리포트-증분앞.md). --note 의 명세 비교는 N차 설계 리포트")
+        if name == "pair":
+            sp.add_argument("--no-record", action="store_true",
+                            help="입력-사본/CQ-짝.json 을 쓰지 않는다(--note 의 명세 비교)")
     return ap.parse_args()
 
 
@@ -855,13 +1078,17 @@ def main(args):
     rep = read_report(args.report)
     if args.cmd == "snapshot":
         return snapshot(rep)
+    if args.cmd == "changed":
+        return changed(rep, args)
+    if args.cmd == "roles":
+        return roles_cmd(rep, args)
     if args.cmd == "compare":
         return compare(rep, args)
     if args.cmd == "labels":
         return labels(rep)
     before = read_report(args.before, "증분 앞 사본을")
     if args.cmd == "pair":
-        return pair(rep, before)
+        return pair(rep, before, record=not args.no_record)
     cqs = CQs(read_json(os.path.join(copies_of(rep), PAIR_FILE), "CQ 짝 기록을"))  # 없으면 종료 코드 2
     return check(rep, before, cqs)
 
@@ -885,7 +1112,8 @@ def emit(args, out):
         print("\n".join(lines))
         sys.stdout.flush()
         for name, value in extra.items():  # 표준 출력 첫 줄은 결과 보고 첫 줄이라 덧붙이는 줄은 표준 오류로 낸다
-            print("%s: %s" % (name, value), file=sys.stderr)
+            text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+            print("%s: %s" % (name, text), file=sys.stderr)
     return code
 
 
@@ -905,7 +1133,8 @@ def write_stdout_json(body):
 
 def fail_out(args, code, message, detail):
     if getattr(args, "json", False):
-        body = {"code": STOP_CODE[code], "passed": False, "message_ko": message, "model_hint": HINT[code],
+        hint = INPUT_HINT.get(getattr(args, "cmd", None), HINT[code]) if code == EXIT_INPUT else HINT[code]
+        body = {"code": STOP_CODE[code], "passed": False, "message_ko": message, "model_hint": hint,
                 "detail": {"종료 코드": code, "하위 명령": getattr(args, "cmd", None), "까닭": detail}}
         if not write_stdout_json(body):
             return EXIT_ENV

@@ -1,0 +1,20 @@
+{
+  "kind": "수정 계획서",
+  "created": "<YYYY-MM-DD>",
+  "edition": 1,
+  "skill_version": "0.5.3",
+  "request_file": "<이름>-온톨로지-수정-요청-<N>차.json",
+  "base": {
+    "design_report": "<설계 리포트 경로>",
+    "definition": "<정의 문서 경로>",
+    "analysis": "<검증 분석 결과 경로>",
+    "cq": [],
+    "inputs": []
+  },
+  "plan_round": 0,
+  "basis_sha12": {},
+  "plans": [],
+  "no_change": [],
+  "decisions": [],
+  "past_plans": []
+}

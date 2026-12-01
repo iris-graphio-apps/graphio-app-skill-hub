@@ -44,7 +44,10 @@ message_ko·model_hint 가 더 붙는다.
 --json 의 '확인 필요 자리'는 '확인 필요' 표기마다 {위치, 줄, 발췌(표기가 시작한 줄 전체)} 이고 통계 '확인 필요 표기' 건수와
 수가 같다. 수집 스크립트가 검증 분석 결과 4절 DOC-10 행으로 넘긴다.
 
-검사를 마친 --json({"읽힘": true, "통계", "걸린 것", "확인 필요 자리"})에도 멈춤 목록의 세 칸이 더 붙는다. Error 가 있으면 code 는
+--json 의 '별칭 표지 찾음'은 개념 설명 줄 가운데 별칭 표지가 든 줄이 하나라도 있는지(참·거짓)다. 거짓이면 DOC-21·22 가
+견줄 별칭이 없었던 것이라, 수집 스크립트가 검증 리포트 4.1절 No.1 지적 내용에 그 사실을 적는다.
+
+검사를 마친 --json({"읽힘": true, "통계", "걸린 것", "확인 필요 자리", "별칭 표지 찾음"})에도 멈춤 목록의 세 칸이 더 붙는다. Error 가 있으면 code 는
 DOC_ERRORS, message_ko 는 '정의 문서 검사에서 Error n건', model_hint 는 '⑧ 걸음 3에서 Error를 고친 뒤 다시 검사'다.
 Error 가 없으면 code·model_hint 는 null 이고 message_ko 는 '정의 문서 검사에서 Error가 없다'이다.
 검사기가 예상하지 못한 오류로 멈추면 --json 은 {"읽힘": false} 에 code(SKILL_UNEXPECTED)·message_ko·model_hint 를
@@ -459,23 +462,28 @@ def check(lines, blocks, idx, mark, alias_mark=ALIAS_MARK):
             "범위 밖 표기를 지운다. 이 스킬이 만든 정의 문서는 정의 문서 검사기가 되돌려 스킬이 다시 쓰므로 이 지적은 "
             "사람이 준 정의 문서(검증만 모드)에서만 남는다", ln, line.strip(), ln, case=case)
 
-    # DOC-19 출발 개념·출발 연결 속성·도착 개념·도착 연결 속성이 모두 같은데 이름이 다른 관계. 규격 검사기의
+    # DOC-19 같은 두 개념을 같은 두 연결 속성으로 잇는데 이름이 다른 관계. 출발·도착을 맞바꾼 관계도 같은 연결로 본다.
+    #      방향은 연결이 아니라 탐색 쪽이라, 같은 연결을 두 쪽으로 거치면 관계 하나의 방향을 양방향으로 둔다. 규격 검사기의
     #      GOS61105(관계 완전 중복)는 이름까지 같아야 잡으므로 이름만 다른 관계는 여기서 후보로 알린다. 방향 칸은 보지 않는다.
     #      관계는 색인이 변환 스크립트처럼 읽은 Link Type 첫 표의 행 가운데 변환 스크립트가 옮기는 행(json 이 있음)이다.
     #      칸이 비었거나 방향을 읽지 못해 옮기지 않는 행은 CNV-01 이 잡으므로 뺀다. 이름이 둘 이상인 묶음의 관계마다 한 건을 낸다.
     groups = {}
     for r in idx.relations:
         if r.json is not None:
-            groups.setdefault((r.source, r.source_prop, r.target, r.target_prop), []).append(r)
-    for (src, srcp, tgt, tgtp), same in groups.items():
+            groups.setdefault(frozenset({(r.source, r.source_prop), (r.target, r.target_prop)}), []).append(r)
+    for same in groups.values():
         names = sorted({r.name for r in same})
         if len(names) < 2:
             continue
         for r in same:
             others = ", ".join("'%s'" % n for n in names if n != r.name)
+            swapped = any((o.source, o.target) != (r.source, r.target) for o in same if o.name != r.name)
             add("DOC-19", "확인", "%d줄(%s)" % (r.line, r.name),
-                "이름만 다른 중복 관계 후보다. 이 관계와 관계 %s의 출발(%s.%s)·도착(%s.%s)이 같다" % (others, src, srcp, tgt, tgtp),
-                "같은 연결이면 관계 하나로 합치고, 일부러 나눈 관계면 그대로 둔다", r.line, lines[r.line - 1].strip(), r.line)
+                "이름만 다른 중복 관계 후보다. 이 관계와 관계 %s의 두 개념과 연결 속성이 같다(이 관계의 출발(%s.%s)·도착(%s.%s))%s"
+                % (others, r.source, r.source_prop, r.target, r.target_prop,
+                   ". 출발과 도착을 맞바꾼 관계도 같은 연결로 본다" if swapped else ""),
+                "같은 연결이면 관계 하나로 합치고 거치는 쪽이 둘이면 방향을 양방향으로 둔다. 일부러 나눈 관계면 그대로 둔다",
+                r.line, lines[r.line - 1].strip(), r.line)
 
     # DOC-20 대표 표시 속성(이름)으로 잇는 관계. 양쪽 연결 속성 가운데 그 개념의 대표 표시 속성이면서 식별 속성이 아닌 쪽을
     #      관계마다 한 건으로 알린다. 두 표시는 변환 스크립트처럼 첫 표에서 가린다(색인의 title_rows·pk_rows).
@@ -621,6 +629,7 @@ def main():
     if args.json:  # 기존 세 칸(읽힘·통계·걸린 것)과 DOC-10 자리 목록을 두고 멈춤 목록의 세 칸을 더한다
         why = (["정의 문서 검사에서 Error %d건" % len(errors)] if errors else []) + ([made] if made else [])
         if not write_json({"읽힘": True, "통계": st, "걸린 것": findings, "확인 필요 자리": pending_marks(lines, idx),
+                           "별칭 표지 찾음": any(args.alias_mark in (b["desc"] or "") for b in blocks),
                            "code": "DOC_ERRORS" if failed else None,
                            "message_ko": ". ".join(why) if why else "정의 문서 검사에서 Error가 없다",
                            "model_hint": "⑧ 걸음 3에서 Error를 고친 뒤 다시 검사한다" if failed else None}):

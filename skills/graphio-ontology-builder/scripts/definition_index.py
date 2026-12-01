@@ -330,7 +330,8 @@ def _cell(cells, idx):
     return cells[idx].strip()
 
 
-def _read_direct(value):
+def read_direct(value):
+    """방향 칸 글자를 규격 이름(DIRECTS) 하나로 읽는다. 규격 이름과 DIRECT_ALIASES 의 표기를 받고, 읽지 못하면 None."""
     raw = (value or "").strip()
     long_name = raw.upper().replace("-", "_")
     if long_name in DIRECTS:
@@ -517,7 +518,7 @@ class DefinitionIndex:
                 r.direct = _cell(cells, ci["lt_direct"])
                 # 여섯 칸이 모두 있고 방향을 읽을 수 있어야 옮긴다
                 if (all((r.name, r.source, r.source_prop, r.target, r.target_prop, r.direct))
-                        and _read_direct(r.direct)):
+                        and read_direct(r.direct)):
                     r.json, n = n, n + 1
                 self.relations.append(r)
 

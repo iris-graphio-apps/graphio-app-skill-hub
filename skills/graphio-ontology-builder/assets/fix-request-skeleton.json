@@ -1,0 +1,11 @@
+{
+  "kind": "수정 요청서",
+  "created": "<YYYY-MM-DD>",
+  "edition": 1,
+  "skill_version": "0.5.3",
+  "analysis": null,
+  "plan": null,
+  "basis_sha12": {},
+  "requests": [],
+  "applied": []
+}

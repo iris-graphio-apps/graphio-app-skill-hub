@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """설계 원칙 관문 검사 공용 모듈. 도구가 아니다. check_design_report.py 가 불러 쓴다.
 
-설계 리포트의 설계 원칙 칸(6.1절 정의 근거, 7절 뜻 근거·관계 종류, 6.4절 「속성과 제약」 표)을 보고, 관문 4에서는
-정의 문서 속성 설명의 [제약] 구간을 그 표와 대조한다. 규칙 번호를 내지 않고 관문 결과의 빠짐·어긋남만 더한다.
+설계 리포트의 설계 원칙 칸(6.1절 정의 근거, 7절 뜻 근거·관계 종류, 6.4절 「속성과 제약」 표)과 7절 방향 칸(방향·방향
+근거를 5.1절 응답 경로와 대조)을 보고, 관문 4에서는 정의 문서 속성 설명의 [제약] 구간을 그 표와 대조한다. 규칙 번호를
+내지 않고 관문 결과의 빠짐·어긋남만 더한다.
 DSN-01·DSN-08 후보는 관문을 멈추지 않고 목록으로만 돌려준다. check_design_report.py 를 가져다 쓰지 않는다(그 파일이
 이 모듈을 부르므로 가져다 쓰면 순환 참조가 된다).
 
@@ -58,6 +59,15 @@ CONSTRAINT_KEYS = ("단위", "허용값", "필수 여부", "다중성", "참조"
 NOT_WRITTEN = (dri.NONE, NOT_GIVEN)     # 이 값인 표 칸은 [제약] 구간에 적지 않는다
 # DSN-08 후보. 속성 유형마다 늘 적어야 하는 칸이고, 그 칸이 비었거나 '해당 없음'이면 후보다('확인 필요'는 후보가 아니다)
 REQUIRED_BY_KIND = {"수치형": "단위", "코드·상태형": "허용값"}
+
+DIRECT_BY_WAYS = dri.DIRECT_BY_WAYS    # 거친 화살표('→' 출발에서 도착, '←' 도착에서 출발) 묶음 → 7절 방향
+WAYS = ("→", "←")               # 방향 근거 칸에 적는 차례
+WAYS_JOIN = " / "
+# 방향 근거 칸의 사람 수정 표기와 대조하는 12절 칸 값(결정 130). 12절은 fix_plan.py log 가 그린다
+HUMAN_MARK = re.compile(r"사람 수정\(12절 No\.\s*([^)\s][^)]*?)\s*\)")
+LOG_SECTION = "12"
+HUMAN_DECIDED = "사람 수정"
+APPLIED_STATE = "적용"
 
 Pair = namedtuple("Pair", "kind no pattern")
 
@@ -244,6 +254,130 @@ def _check_pair(res, where, kind, cell, pairs):
                                        % (kind, _quoted(listed), _quoted(allowed))})
 
 
+# ── 관계 방향 ─────────────────────────────────────────────────────────────────
+
+def _ways_text(ways):
+    """{화살표: [CQ 번호]} 를 방향 근거 칸 형식 '→ CQ-01, CQ-03 / ← CQ-02' 로."""
+    return WAYS_JOIN.join("%s %s" % (w, ", ".join(ways[w])) for w in WAYS if ways.get(w))
+
+
+def _read_ways(cell):
+    """방향 근거 칸을 {화살표: CQ 번호 집합} 으로. 화살표가 없으면 None."""
+    found = re.findall(r"([→←])\s*([^→←]*)", dri.clean(cell))
+    if not found:
+        return None
+    out = {}
+    for arrow, rest in found:
+        out.setdefault(arrow, set()).update(dri.cq_list(rest))
+    return out
+
+
+def _human_mark(rep, cell, name):
+    """방향 근거 칸의 `사람 수정(12절 No.<번호>)`. 표기가 없으면 None, 있으면 (12절에 맞는 행이 있는지, 없으면 그 까닭).
+    맞는 행은 No.가 그 번호이고 정한 쪽이 '사람 수정'으로 시작하며 적용 상태가 '적용'이고 대상이나 연쇄 대상에 관계 이름이
+    든 행이다. ⑥ 답 '다'와 `--note` 요청으로 사람이 남긴 관계와 방향은 5.1절 경로와 대조하지 않는다(결정 130)."""
+    m = HUMAN_MARK.search(cell)
+    if m is None:
+        return None
+    no = m.group(1)
+    row = next((r for n, r in rep.rows(LOG_SECTION) if str(n) == no), None)
+    if row is None:
+        return False, "12절에 No.%s 행이 없다" % no
+    decided, state = dri.clean(dri.pick(row, "정한 쪽")), dri.clean(dri.pick(row, "적용 상태"))
+    targets = dri.clean(dri.pick(row, "대상")) + " " + dri.clean(dri.pick(row, "연쇄 대상"))
+    if not decided.startswith(HUMAN_DECIDED):
+        return False, "12절 No.%s 행의 정한 쪽이 '%s'으로 시작하지 않는다(적힌 값 '%s')" % (no, HUMAN_DECIDED, decided)
+    if state != APPLIED_STATE:
+        return False, "12절 No.%s 행의 적용 상태가 '%s'이 아니다(적힌 값 '%s')" % (no, APPLIED_STATE, state)
+    if name not in targets:
+        return False, "12절 No.%s 행의 대상과 연쇄 대상에 이 관계의 이름이 없다(관계 '%s')" % (no, name)
+    return True, None
+
+
+def _walk_paths(rep, res, rels):
+    """5.1절 응답 경로의 관계 홉을 7절 관계에 맞춰 {(관계, 출발, 도착): {화살표: [CQ 번호]}} 로 모은다. 거친 쪽은 경로가
+    지나는 차례(조건에서 답)와 7절 출발·도착 자리로 정하고, 경로에 적힌 화살표가 그 쪽과 다르면 어긋남이다. 7절에 이름과
+    양끝이 같은 관계가 없는 홉도 어긋남이다."""
+    walked = {}
+    for no, r in rep.rows("5.1"):
+        cq = dri.cq_number(dri.pick(r, "CQ"))
+        for rel, first, then, arrow in dri.route(dri.pick(r, "응답 경로")).steps:
+            where = "5.1절 No.%s %s 응답 경로의 '%s' 홉" % (no, cq or "(CQ 번호 없음)", rel)
+            if (rel, first, then) in rels:
+                key, way = (rel, first, then), "→"
+            elif (rel, then, first) in rels:
+                key, way = (rel, then, first), "←"
+            else:
+                res.mismatches.append({"자리": where, "까닭": "7절에 이름이 '%s'이고 양끝이 '%s'·'%s'인 관계가 없다"
+                                                           % (rel, first, then)})
+                continue
+            if arrow != way:
+                res.mismatches.append({"자리": where, "까닭": "경로가 '%s'에서 '%s'로 가는데 7절 출발 → 도착이 %s → %s라 "
+                                                           "화살표는 '%s'여야 한다. '→'는 출발에서 도착 쪽, '←'는 도착에서 출발 "
+                                                           "쪽으로 거친다는 뜻이다" % (first, then, key[1], key[2], way)})
+            cqs = walked.setdefault(key, {}).setdefault(way, [])
+            if cq and cq not in cqs:
+                cqs.append(cq)
+    return walked
+
+
+def _check_directions(rep, res):
+    """7절 '방향'·'방향 근거' 칸을 5.1절 응답 경로와 대조한다. 칸이 없거나 비었으면 빠짐이다. 방향이 규격 이름 셋 밖이거나,
+    경로가 거친 쪽으로 정한 방향(DIRECT_BY_WAYS)과 다르거나, 방향 근거가 거친 쪽마다의 CQ 와 다르거나, 경로가 거치지
+    않는 관계이면 어긋남이다. 방향 근거가 12절 행과 맞는 `사람 수정(12절 No.<번호>)`이면 경로와 대조하지 않고 방향 값만
+    본다. 그 표기가 12절 행과 맞지 않으면 어긋남이다(결정 130)."""
+    rows, have = _rows_with(rep, res, "7", "관계 설계", ("방향", "방향 근거"))
+    rels = {}
+    for no, r in rows:
+        name = dri.clean(r.get("관계", ""))
+        if not dri.is_none(name):
+            rels[(name, dri.clean(r.get("출발", "")), dri.clean(r.get("도착", "")))] = (no, r)
+    walked = _walk_paths(rep, res, rels)
+    for key, (no, r) in rels.items():
+        where = "7절 No.%s '%s'" % (no, key[0])
+        cell = dri.clean(r.get("방향근거", "")) if "방향 근거" in have else ""
+        human = _human_mark(rep, cell, key[0])
+        if human is not None and human[0]:
+            _check_direct_value(res, where, r, have)
+            continue
+        ways = walked.get(key, {})
+        if not ways:
+            res.mismatches.append({"자리": where, "까닭": "5.1절 응답 경로가 거치지 않는 관계다. CQ가 요구하지 않는 관계는 "
+                                                       "만들지 않는다. 사람이 ⑥ 답 '다'나 '--note' 요청으로 남긴 관계면 방향 근거 "
+                                                       "칸에 '사람 수정(12절 No.<번호>)'을 적는다"})
+        direct = _check_direct_value(res, where, r, have)
+        if direct and ways and direct != DIRECT_BY_WAYS[frozenset(ways)]:
+            res.mismatches.append({"자리": where + " 방향",
+                                   "까닭": "5.1절 응답 경로가 거친 쪽(%s)으로 정한 방향은 '%s'인데 '%s'이다"
+                                           % (_ways_text(ways), DIRECT_BY_WAYS[frozenset(ways)], direct)})
+        if "방향 근거" not in have:
+            continue
+        if _blank(cell):
+            res.missing.append(where + " 방향 근거")
+        elif human is not None:
+            res.mismatches.append({"자리": where + " 방향 근거",
+                                   "까닭": "적힌 값 '%s'의 사람 수정 기록이 12절과 맞지 않는다. %s" % (cell, human[1])})
+        elif ways and _read_ways(cell) != {w: set(c) for w, c in ways.items()}:
+            res.mismatches.append({"자리": where + " 방향 근거",
+                                   "까닭": "적힌 값 '%s'가 5.1절 응답 경로가 거친 쪽과 CQ('%s')와 다르다"
+                                           % (cell, _ways_text(ways))})
+
+
+def _check_direct_value(res, where, r, have):
+    """7절 '방향' 칸이 비었으면 빠짐, 규격 이름 셋 밖이면 어긋남. 쓸 수 있는 값이면 그 값, 아니면 None."""
+    if "방향" not in have:
+        return None
+    direct = dri.clean(r.get("방향", ""))
+    if _blank(direct):
+        res.missing.append(where + " 방향")
+    elif direct not in di.DIRECTS:
+        res.mismatches.append({"자리": where + " 방향", "까닭": "적힌 값 '%s'는 방향 닫힌 값(%s) 가운데 하나가 아니다"
+                                                            % (direct, _quoted(di.DIRECTS))})
+    else:
+        return direct
+    return None
+
+
 # ── 「속성과 제약」 표 ────────────────────────────────────────────────────────
 
 def _constraint_rows(rep, res):
@@ -273,6 +407,14 @@ def _check_constraint_cells(rep, res, rows):
                 res.mismatches.append({"자리": "%s %s" % (where, col),
                                        "까닭": "'%s'는 이 칸에 쓰지 않는다. 입력 문서가 적지 않았으면 '%s', 그 제약이 없는 속성이면 "
                                                "'%s'로 적는다" % (word, dri.UNSURE, dri.NONE)})
+        for col in CONSTRAINT_KEYS:
+            value = row.cells[col]
+            read = None if _blank(value) or value in NOT_WRITTEN else _unreadable(col, value)
+            if read is not None:
+                res.mismatches.append({"자리": "%s %s" % (where, col),
+                                       "까닭": "값 '%s'를 정의 문서 [제약] 구간에 같은 글자로 옮기면 같은 값으로 읽히지 않는다(읽힌 "
+                                               "항목 %s). 쌍반점(;) 뒤 토막에 쌍점(:)이 들거나 쌍반점으로 끝나는 값은 다르게 "
+                                               "읽힌다" % (value, read)})
         ref = row.cells["참조"]
         if not _blank(ref) and ref not in REF_WORDS and ref not in concepts:
             res.mismatches.append({"자리": "%s 참조" % where,
@@ -286,24 +428,41 @@ def _check_constraint_cells(rep, res, rows):
 
 
 def _written(desc):
-    """속성 설명 끝 [제약] 구간의 ([(항목, 값)], 형식 문제 목록). 구간이 없으면 (None, [])."""
+    """속성 설명 끝 [제약] 구간의 ([(항목, 값)], 형식 문제 목록). 구간이 없으면 (None, []).
+    쌍반점으로 나눈 토막 가운데 쌍점이 든 토막만 새 항목을 연다. 쌍점이 없는 토막은 쌍반점째 앞 항목 값에 붙여, 쌍반점이 든
+    6.4절 값을 같은 글자로 옮긴 구간이 그 값으로 읽힌다. 빈 토막(끝에 붙은 쌍반점 등)은 건너뛴다. 관문 1은 6.4절 값을 이
+    함수로 다시 읽어(_unreadable) 같은 값으로 읽히지 않는 칸을 막는다."""
     text = _squash(desc)
     count = text.count(CONSTRAINT_MARK)
     if not count:
         return None, []
     problems = ["[제약] 구간이 %d개다. 속성 설명 끝에 하나만 둔다" % count] if count > 1 else []
-    items = []
-    for piece in (x.strip() for x in text.split(CONSTRAINT_MARK, 1)[1].split(";")):
-        if not piece:
+    pieces = []
+    for piece in text.split(CONSTRAINT_MARK, 1)[1].split(";"):
+        if not piece.strip():
             continue
+        if ":" in piece or not pieces:
+            pieces.append(piece)
+        else:
+            pieces[-1] += ";" + piece
+    items = []
+    for piece in pieces:
         key, sep, value = piece.partition(":")
         if not sep or not key.strip():
-            problems.append("'<항목>: <값>' 형식이 아닌 토막이 있다('%s')" % piece)
+            problems.append("'<항목>: <값>' 형식이 아닌 토막이 있다('%s')" % piece.strip())
         else:
             items.append((key.strip(), value.strip()))
     if not items and not problems:
         problems.append("항목이 없는 [제약] 구간이 있다")
     return items, problems
+
+
+def _unreadable(key, value):
+    """6.4절 칸 값을 [제약] 구간에 같은 글자로 옮겼을 때 관문 4가 다르게 읽으면 읽힌 항목과 형식 문제를 적은 글, 같게 읽으면 None."""
+    items, problems = _written("%s %s: %s" % (CONSTRAINT_MARK, key, value))
+    if not problems and items == [(key, _squash(value))]:
+        return None
+    return ", ".join(["'%s: %s'" % kv for kv in items] + problems)
 
 
 def constraint_problems(row, desc):
@@ -362,6 +521,7 @@ def _check(rep, res, idx):
     sources = _basis_sources(rep)
     _check_concepts(rep, res, sources)
     _check_relations(rep, res, sources, pairs)
+    _check_directions(rep, res)
     rows = _constraint_rows(rep, res)
     if rows is None:
         return
@@ -376,7 +536,9 @@ def _check(rep, res, idx):
 def check_design_stage(rep, res):
     """관문 1(--stage 설계). 6.1절 정의 근거와 7절 뜻 근거가 비었으면 빠짐, CQ 번호나 입력 문서 이름으로 시작하지 않으면
     어긋남이다. 7절 관계 종류가 비었으면 빠짐, 짝 표의 관계 종류 밖이거나 구조 패턴 칸의 패턴과 짝이 아니면 어긋남이다.
-    6.4절 「속성과 제약」 표는 빈칸을 빠짐으로, 닫힌 값 밖의 값과 6.1절에 없는 개념·참조를 어긋남으로 센다. 설계 리포트가
+    7절 방향·방향 근거가 비었으면 빠짐, 5.1절 응답 경로와 맞지 않으면 어긋남이다(_check_directions).
+    6.4절 「속성과 제약」 표는 빈칸을 빠짐으로, 닫힌 값 밖의 값과 6.1절에 없는 개념·참조, [제약] 구간에 같은 글자로 옮기면
+    관문 4가 같은 값으로 읽지 못하는 제약 값(쌍반점 뒤 토막에 쌍점이 든 값 등)을 어긋남으로 센다. 설계 리포트가
     밝힌 속성(5.1절 사용 속성, 6.3절, 6.1절 식별 속성, 7절 연결 속성)마다 표 행이 없으면 빠짐이다."""
     _check(rep, res, None)
 

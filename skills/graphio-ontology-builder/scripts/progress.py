@@ -33,8 +33,8 @@ counts}(counts 는 --count 로 받은 건수, 없으면 빈 객체)로 done 끝�
 
 wait: 진행 상태 파일이 없으면 done 이 비고 stage·stage_key·step·started_at 이 null 인 새 파일로 시작하고, 있으면
 읽는다(읽지 못하거나 JSON 객체가 아니면 거절). 지금 걸음이 없어도 거절하지 않는다. 실행 첫머리의 되묻기
-(overwrite·resume)는 start roles 앞에 서기 때문이다. 멈춤 질문 파일을 읽어(읽지 못하거나 JSON 객체가 아니거나 stop 이
-s1·s6·overwrite·resume·request·unreadable 밖이면 거절) waiting_stop 에 stop 값을, waiting_file 에 그 파일 이름(경로를 뺀
+(overwrite)는 start roles 앞에 서기 때문이다. 멈춤 질문 파일을 읽어(읽지 못하거나 JSON 객체가 아니거나 stop 이
+s1·s6·overwrite·unreadable 밖이면 거절) waiting_stop 에 stop 값을, waiting_file 에 그 파일 이름(경로를 뺀
 이름)을 적는다. done·stage·stage_key·step·started_at 은 그대로다(같은 출력 폴더에 남은 앞 실행의 done 을 묻기 전에
 지우지 않음). 표준 출력에는 내지 않는다.
 
@@ -66,7 +66,7 @@ TABLE_HEAD = ("원문자", "걸음 식별자", "쓰는 차수·모드", "done[] 
 MARKS = "①②③④⑤⑥⑦⑧"
 ALWAYS, NEVER, ON_NEW_ROUND = "늘", "아님", "--new-round를 받을 때"  # 'done[] 비움' 칸 값
 COUNT_SLOT = "<n>건"   # 진행 표지 문구의 건수 자리(references/dialog-output.md 4장 표의 `<n>건`. 칸을 읽을 때 백틱은 뗀다)
-STOP_MARKS = ("s1", "s6", "overwrite", "resume", "request", "unreadable")
+STOP_MARKS = ("s1", "s6", "overwrite", "unreadable")
 NUMBER = re.compile(r"[0-9]+")
 
 Step = collections.namedtuple("Step", "mark key clear phrase")

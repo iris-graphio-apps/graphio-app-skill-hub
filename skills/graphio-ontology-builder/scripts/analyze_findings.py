@@ -691,7 +691,7 @@ def contract_findings(lines, heads, listed):
     if not rows:
         why = next((re.sub(r"^[-*]\s*", "", ln.strip()) for ln in lines[span[0]:span[1]] if "미수행" in ln), "")
         return None, why or "검증 리포트 6절 표에 행 없음"
-    ni, ei, _, _, _, _, si, _ = need(head, "검증 리포트 6절", "No.", "요소", "식별 속성", "대표 표시 속성", "조인 쌍",
+    ni, ei, _, _, _, _, si, _ = need(head, "검증 리포트 6절", "No.", "요소", "식별 속성", "대표 표시 속성", "연결 속성 쌍",
                                      "연결 근거", "충족 여부", "해결 방안")
     bad = ["%s: '%s'" % (cell(r, ei) or "(요소 이름 없음)", cell(r, si)) for r in rows if cell(r, si) not in CONTRACT_STATES]
     if bad:
@@ -940,6 +940,7 @@ def previous_findings(lines, span, grade):
             raise PreviousError("%s 요약표 %d번째 행의 형식이 다르다" % (grade, k))
         summary[k] = {"식별자": r["지적 식별자"], "규칙": r["규칙"], "위치": r["위치"], "문제 설명": r["문제 설명"],
                       "등급": grade, "번호": "%s-%d" % (grade, k)}
+        check_alias(summary[k], "%s 요약표 %d번째 행" % (grade, k))
     notes = {}
     for ln in body:
         m = re.fullmatch(r"※ No\.(\d+)(?:~(\d+))? 발생 경로: (.*)", unesc(ln))
@@ -998,7 +999,18 @@ def previous_infos(lines, span):
             raise PreviousError("조치 대상 외 항목 표 %d번째 행의 형식이 다르다" % k)
         out.append({"규칙": r["규칙"], "외부 코드": r["외부 코드"], "위치": r["위치"], "문제 설명": r["문제 설명"],
                     "발생 경로": r["발생 경로"], "등급": "Info", "번호": "Info-%d" % k})
+        check_alias(out[-1], "조치 대상 외 항목 표 %d번째 행" % k)
     return out
+
+
+def check_alias(f, where):
+    """앞 검증 분석 결과에서 읽은 DOC-21·22 지적의 문제 설명에서 대조 열쇠의 상대 개념과 낱말을 읽을 수 있는지 본다.
+    읽지 못하면 손으로 고친 행이라 PreviousError."""
+    if f["규칙"] in ALIAS_RULES:
+        try:
+            alias_pair(f)
+        except ValueError as e:
+            raise PreviousError("%s의 %s" % (where, e))
 
 
 def old_output(lines):
@@ -1101,6 +1113,21 @@ def excerpt(route):
     return m.group(1) if m else route
 
 
+# 위치가 두 개념 가운데 한쪽만 가리키는 규칙. 상대 개념과 낱말은 수집 스크립트가 문제 설명 틀(cf.DOC_TEXT)에 채운 괄호에서 읽는다
+ALIAS_RULES = ("DOC-21", "DOC-22")
+ALIAS_TEXT = {rule: re.compile(re.escape(cf.DOC_TEXT[(rule, "")][0]).replace(re.escape("{낱말}"), "(?P<word>.+)")
+                               .replace(re.escape("{상대 개념}"), "(?P<other>.+)"), re.S)
+              for rule in ALIAS_RULES}
+
+
+def alias_pair(f):
+    """DOC-21·22 지적의 (상대 개념, 낱말). 문제 설명이 수집 스크립트의 문제 설명 틀과 다르면 ValueError."""
+    m = ALIAS_TEXT[f["규칙"]].fullmatch(f["문제 설명"])
+    if not m:
+        raise ValueError("%s 문제 설명에서 낱말과 상대 개념을 읽지 못했다" % f["규칙"])
+    return m.group("other"), m.group("word")
+
+
 def match_key(f):
     """앞 검증 분석 결과와 이번 검증 분석 결과의 지적을 대조하는 열쇠(findings-analysis-format.md '앞 검증 분석 결과 대조'). 줄 번호는 넣지 않는다."""
     rule, route = f["규칙"], f.get("발생 경로", "")
@@ -1127,6 +1154,10 @@ def match_key(f):
         return (rule, el, m.group(1) if m else route)
     if rule.startswith(("SPC-", "GDE-")):
         return (rule, code_key(f.get("외부 코드")), el)
+    if rule in ALIAS_RULES:  # 겹침은 두 개념의 짝이라, 블록 차례가 바뀌어 위치와 상대 개념이 서로 바뀌어도 같은 열쇠가 되게 묶음으로 센다
+        other, word = alias_pair(f)
+        own = [dict(values).get("name") for head, values in el if head == "개념"] if all(len(x) == 2 for x in el) else []
+        return (rule, tuple(sorted((own[0], other))), word) if len(own) == 1 and len(el) == 1 else (rule, el, other, word)
     return (rule, el)
 
 
@@ -1175,6 +1206,9 @@ def finding_id(f):
             pieces = (rule, el, match_key(f)[2])
         elif rule.startswith(("SPC-", "GDE-")):
             pieces = (rule, ", ".join(code_key(f.get("외부 코드"))), el)
+        elif rule in ALIAS_RULES:
+            other, word = alias_pair(f)
+            pieces = (rule, el, "상대 개념 '%s'" % other, "낱말 '%s'" % word)
         else:
             pieces = (rule, el)
     return " · ".join(pieces)

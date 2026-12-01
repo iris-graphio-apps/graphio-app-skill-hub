@@ -16,7 +16,8 @@
 
 --json 이면 검증 분석 스크립트가 읽는 형식으로 낸다. 검증 분석 스크립트는 collect() 를 모듈로 불러도 같은 dict 를 받는다.
 
-    검사 결과      4.1 표의 No.1·No.2 행 [{No., 검사 항목, 검사 대상, 결과, 지적 내용}]
+    검사 결과      4.1 표의 No.1·No.2 행 [{No., 검사 항목, 검사 대상, 결과, 지적 내용}]. 정의 문서 설명 줄 어디에도 별칭
+                   표지가 없으면 No.1 지적 내용 끝에 별칭 표지를 찾지 못해 DOC-21·22 를 검사하지 못했다는 문장(NO_ALIAS)을 붙인다
     자동 채움 주석  4.1 표 아래 '※ No.2 자동 채움:' 줄 목록. 변환이 실패하면 비어 있다
     지적 목록      4.2 행 [{No., 규칙, 외부 코드, 위치, 문제 설명, 발생 경로, 해결 방안, 참고 자료, 줄}].
                    값은 세로줄을 막지 않은 원문이고, 줄은 위치에 적은 줄 번호다
@@ -72,6 +73,8 @@ CONVERTER_FILES = ("build_graphio_json.py", "validate_graphio_json.py")
 TIMEOUT = 300       # 하위 스크립트 하나에 주는 시간(초)
 MARK = "⚠"          # 정의 문서 검사기의 기본 경고 기호
 ALIAS_MARK = "[별칭]"  # 정의 문서 검사기의 기본 별칭 표지(DOC-21·22). 기본값이면 수집 조건 줄에 적지 않아 지난 줄과 같다
+# 받은 스타일 가이드에 별칭 표지가 없으면 DOC-21·22 가 아무것도 찾지 못하므로 검사하지 못한 것을 No.1 지적 내용에 밝힌다
+NO_ALIAS = "별칭 표지('%s')를 찾지 못해 DOC-21·22를 검사하지 못했다."
 NONE = "해당 없음"
 NO_CQ = "없음"              # 수집 조건 줄의 'CQ 문서 없음'. --cq 없이 수집했다(이 스킬 흐름 밖에서 불렀거나 CQ를 파일로만 받기 전의 옛 폴더)
 COLUMNS = ("No.", "규칙", "외부 코드", "위치", "문제 설명", "발생 경로", "해결 방안", "참고 자료")
@@ -113,7 +116,7 @@ DOC_TEXT = {
     ("DOC-18", "[SQL] 줄"): ("이 스킬 범위 밖 표기가 남아 있다([SQL] 줄). 지우지 않고 알린다.", "1"),
     ("DOC-18", "원천 괄호"): ("이 스킬 범위 밖 표기가 남아 있다(원천 괄호). 지우지 않고 알린다.", "1"),
     # DOC-19 는 Info 라 해결 방안이 '해당 없음'이다. 짝이 되는 관계는 이름이 달라 문제 설명에 적지 않고 같은 문제 설명의 행끼리 본다
-    ("DOC-19", ""): ("출발·도착 개념과 연결 속성이 같고 이름만 다른 관계가 있다. 같은 연결을 두 이름으로 둔 것일 수 있다.", NONE),
+    ("DOC-19", ""): ("같은 두 개념을 같은 연결 속성으로 잇고(출발·도착을 맞바꾼 관계 포함) 이름만 다른 관계가 있다. 같은 연결을 두 이름으로 둔 것일 수 있다.", NONE),
     # DOC-20 의 경우는 대표 표시 속성으로 잇는 쪽이다. 문제 설명에 어느 쪽인지 적는다(rule-catalog.md 3절)
     ("DOC-20", "출발 쪽"): (
         "출발 쪽 연결 속성이 대표 표시 속성이고 식별 속성이 아니다. 이름이 바뀌거나 겹치면 관계가 다른 개체로 이어지거나 "
@@ -843,6 +846,9 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
             raise CollectError("정의 문서 검사기가 정의 문서를 읽지 못했다: %s" % checked.get("까닭", "까닭 없음"))
         idx = di.DefinitionIndex(text.splitlines())
         doc, no1 = doc_rows(rules, checked)
+        alias_seen = checked.get("별칭 표지 찾음")
+        if not isinstance(alias_seen, bool):
+            raise MismatchError("정의 문서 검사기 출력에 '별칭 표지 찾음' 칸이 없다. 검사기 판본을 확인한다")
 
         if scripts:
             out = os.path.join(tmp, "definition.json")
@@ -877,6 +883,8 @@ def collect(definition, converter=None, spec_skipped=False, warn_mark=None, cq=(
 
     first = row_numbers([r["No."] for r in doc])
     no1_text = first or NONE
+    if not alias_seen:
+        no1_text += ". " + NO_ALIAS % (cond["별칭 표지"] or ALIAS_MARK)
 
     if no2["결과"] == "미수행":
         no2_value, no2_text = "미수행", "converter 스킬 없음"
