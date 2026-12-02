@@ -24,7 +24,7 @@
              「가린 개인정보」를 낸다
     log      설계 리포트 12절 표 몸통만 요청서와 계획서에서 다시 그린다. 표 머리글, 12절의 다른 글, 다른 절은 바이트 그대로 둔다.
              설계 리포트 차수가 E 이면 생성 시작 차수 G 는 생성 중 요청(stop 이 있는 요청)의 basis 가운데 E 이하에서 가장 큰 값이고
-             없으면 1 이다. 첫째 몫은 basis 가 G 인 s6 요청 가운데 출처가 '멈춤 질문'이 아닌 것을 요청 ID 차례로, 둘째 몫은 G 이상
+             없으면 1 이다. 첫째 몫은 basis 가 G 인 s3·s4·s5·s6 요청 가운데 출처가 '멈춤 질문'이 아닌 것을 요청 ID 차례로, 둘째 몫은 G 이상
              E 미만의 차수 k 마다 계획서 k차의 '가능' 행 가운데 설계 리포트 자리가 '해당 없음'이 아닌 것을 계획 No. 차례로 그린다.
              k 가 E-1 보다 작으면 요청서 k+1차 applied[] 에 plan_edition k 로 적힌 계획 No. 의 행만 그리고, 요청서 k+1차가 없으면
              그 차수는 그리지 않는다(검증만 모드가 차수를 올리면 반영하지 않은 계획서가 남는다). ① 답과 「질문」은 그리지 않는다
@@ -96,6 +96,7 @@ import unicodedata
 
 import check_design_report as cdr  # 개인정보 패턴(personal_data·PII_PATTERNS·PII_MASK)과 파일 해시(sha12)는 이 모듈 것을 쓴다
 import collect_findings as cf      # 표 칸 막기(esc)와 읽기(split_row)
+import design_options as opt         # 옵션 변경 요청의 바꿀 내용과 재생성 승인(결정 158)
 import design_report_index as dri  # 설계 리포트 문서 정보 표·입력 확인 값 묶음·12절 자리
 import analyze_findings as af      # 검증 분석 결과 문서 정보 표
 import rule_catalog as rc          # 스킬 판본과 재생성 경계
@@ -119,7 +120,7 @@ OLD_SECTION = "사람 요청과 CQ 변경"  # 옛 형식 요청서의 절 이름
 NONE = dri.NONE
 NO_FILE = "없음"  # 입력 묶음 해시에서 파일이 없는 경로의 값
 
-SOURCES = ("사람 요청", "CQ 변경(CQ 번호)", "CQ 변경(CQ 문서)", "입력 변경", "멈춤 답", "멈춤 질문", "사전 지시")
+SOURCES = ("사람 요청", "CQ 변경(CQ 번호)", "CQ 변경(CQ 문서)", "입력 변경", "옵션 변경", "멈춤 답", "멈춤 질문", "사전 지시")
 FINDING_SOURCE = re.compile(r"검증 분석 결과 [1-9]\d*차 (Error|Warning)-[1-9]\d*\([A-Z]{3}-\d{2}\)")
 HUMAN, QUESTION = "사람 요청", "멈춤 질문"
 GEN_SOURCES = ("멈춤 답", "멈춤 질문", "사전 지시")
@@ -557,7 +558,13 @@ RESOLUTION = {"decision": one_of((ACCEPTED, REJECTED, INPUT_CHANGED)), "at": DAT
               "reason": TEXT.or_null(), "input_sha12": HEX.or_null(), "hold_reason": TEXT.or_null(), "proposal": TEXT.or_null(),
               "plan_nos": PLAN_NUMBERS}
 DROP_RECORD = {"at": DATE_FIELD, "plan_round": NATURAL.or_null(), "hold_reason": TEXT.or_null(), "proposal": TEXT.or_null()}
-STOP_RECORD = {"stop": one_of(("s1", "s6")), "seq": POSITIVE, "label": TEXT}
+STOP_RECORD = {"stop": one_of(("s1", "s3", "s4", "s5", "s6")), "seq": POSITIVE, "label": TEXT}
+# ①·③~⑤ 멈춤 요청의 stop.label 닫힌 값(결정 150·201). ③~⑤ 는 s6 과 함께 12절 첫째 몫에 그린다
+STAGE_LABELS = {"s1": ("참고 문서 역할 가리기(①)",), "s3": ("원천 확인(③)",), "s4": ("원천 확인(④)",),
+                "s5": ("원천 확인(⑤)", "홉 수 상한(⑤)")}
+DRAWN_STOPS = ("s3", "s4", "s5", "s6")
+SIX_LABEL, SIX_ROUND, BATCH_TAIL = "설계안 확인", re.compile(r"⑥\([1-9]\d*차\)"), "일괄"   # s6 멈춤 이름과 일괄 승인(결정 205)
+UNLISTED_HEAD = "물음:"   # ① 명세에 없는 물음 항목의 열쇠 앞머리. 이 ① 요청만 12절에 그린다(결정 192)
 SHOWN = {"options": TEXT, "default": TEXT, "grounds": TEXT}
 APPLIED = {"id": POSITIVE, "applied_edition": POSITIVE, "plan_edition": POSITIVE,
            "plan_no": Field("P-<n> 또는 '재생성'", lambda v: v == REGEN_PLAN_NO or (isinstance(v, str) and PLAN_NO.fullmatch(v)),
@@ -581,6 +588,12 @@ PAST = {"plan_no": PLAN_NUMBER, "request_ids": IDS, "feasibility": one_of(FEASIB
 
 
 FAULT_LABELS = {"계획_No": "계획 No."}  # 어긋남 행 덧붙임 칸 이름. 그 밖은 밑줄을 빈칸으로 바꾼 이름이다
+
+
+def drawn_request(row):
+    """12절 첫째 몫에 그리는 생성 중 요청인가. ③~⑥ 요청과, 대상이 '물음:' 열쇠인 ① 요청이다(결정 192)."""
+    stop = row.get("stop") if isinstance(row.get("stop"), dict) else {}
+    return stop.get("stop") in DRAWN_STOPS or (stop.get("stop") == "s1" and str(row.get("target_key") or "").startswith(UNLISTED_HEAD))
 
 
 def fault(where, why, **more):
@@ -673,18 +686,73 @@ def request_row_faults(row, where, edition, faults, hold_hash=False):
             faults.append(fault(join(where, "source"), "생성 중 요청의 출처는 '멈춤 답' · '멈춤 질문' · '사전 지시' 가운데 하나다"))
         if isinstance(row.get("shown"), dict):
             check_object(row["shown"], SHOWN, join(where, "shown"), faults)
-        if isinstance(stop, dict) and stop.get("stop") == "s6" and source != QUESTION:
+        if isinstance(stop, dict) and drawn_request(row) and source != QUESTION:
             for key in ("shown", "chosen", "decided_by", "applied_state"):
                 if row.get(key) is None:
-                    faults.append(fault(join(where, key), "12절에 그리는 s6 요청에는 이 칸을 적는다"))
+                    faults.append(fault(join(where, key), "12절에 그리는 %s 요청에는 이 칸을 적는다" % stop.get("stop")))
+        if isinstance(stop, dict) and stop.get("stop") in STAGE_LABELS and stop.get("label") not in STAGE_LABELS[stop["stop"]]:
+            faults.append(fault(join(where, "stop.label"), "%s 요청의 멈춤 이름은 %s 가운데 하나다"
+                                % (stop["stop"], ", ".join("'%s'" % v for v in STAGE_LABELS[stop["stop"]]))))
+        if isinstance(stop, dict) and stop.get("stop") == "s6" and stop.get("label") != SIX_LABEL \
+                and not SIX_ROUND.fullmatch(str(stop.get("label"))):
+            faults.append(fault(join(where, "stop.label"), "s6 요청의 멈춤 이름은 '%s'이거나 '⑥(<n>차)'다" % SIX_LABEL))
+        if str(row.get("decided_by") or "").endswith(" · " + BATCH_TAIL) and row.get("chosen") != "가":
+            faults.append(fault(join(where, "chosen"), "정한 쪽이 '%s'로 끝나는 요청(⑥ 일괄 승인)의 고른 값은 '가'다"
+                                % BATCH_TAIL))
     else:
         if source in GEN_SOURCES:
             faults.append(fault(join(where, "stop"), "출처가 생성 중 멈춤인 요청에는 stop 칸을 적는다"))
         for key in GEN_ONLY:
             if row.get(key) is not None:
                 faults.append(fault(join(where, key), "수정 단계 요청에는 적지 않는다(null)"))
+    if source == opt.OPTION_SOURCE:
+        option_row_faults(row, where, faults)
     if (source == QUESTION) != (row.get("reply") is not None):
         faults.append(fault(join(where, "reply"), "출처가 '멈춤 질문'인 요청에만 스킬의 대답을 적는다"))
+
+
+def option_row_faults(row, where, faults):
+    """출처 '옵션 변경' 요청(결정 158·168). 바꿀 내용은 '<원천 참고 범위|경로 홉 수 상한> <앞 값> → <뒤 값>'이다. 원천 참고
+    범위의 바뀌기 전이나 뒤가 3·4이면 '보류(재생성 승인 필요)', 거절로 풀린 '일반', '삭제'만 받는다. 다른 보류로 두고 승인해
+    재생성 승인을 비켜 가지 못하게 한다. 그 밖의 옵션 변경은 재생성 승인을 묻지 않으므로 '일반'과 '삭제'만 받는다. 앞 값과
+    뒤 값이 같은 요청은 바꿀 것이 없어 받지 않는다(결정 191). 앞 값과 기준 차수 설계 리포트 2절 값의 대조는
+    option_basis_faults 가 한다."""
+    parsed = opt.parse_change(row.get("change"))
+    if parsed is None:
+        faults.append(fault(join(where, "change"), "옵션 변경 요청의 바꿀 내용은 '<원천 참고 범위|경로 홉 수 상한> <앞 값> → <뒤 "
+                                                   "값>'이다(원천 참고 범위는 1~4)"))
+        return
+    regen, status = opt.needs_regen(*parsed), row.get("status")
+    if parsed[1] == parsed[2] and status != DROPPED:
+        faults.append(fault(join(where, "change"), "옵션 변경 요청의 앞 값과 뒤 값이 같아 바꿀 것이 없다", 적힌_값=row.get("change")))
+    marks = row.get("resolutions") or []
+    rejected = status == NORMAL and bool(marks) and isinstance(marks[-1], dict) and marks[-1].get("decision") == REJECTED
+    if regen and not (status in (NEED_REGEN, DROPPED) or rejected):
+        faults.append(fault(join(where, "status"), "원천 참고 범위의 바뀌기 전이나 뒤가 3·4인 옵션 변경은 '%s'로 둔다(거절로 풀린 "
+                                                   "'일반'과 '삭제'는 받는다)" % NEED_REGEN, 상태=status))
+    if not regen and status not in (NORMAL, DROPPED):
+        faults.append(fault(join(where, "status"), "이 옵션 변경은 재생성 승인을 묻지 않으므로 '일반'으로 둔다", 상태=status))
+
+
+def option_basis_faults(req, folder):
+    """옵션 변경 요청(삭제 제외)의 앞 값이 그 요청 기준 차수 설계 리포트 2절 값과 같은가(결정 168). 그 설계 리포트가 없거나
+    2절을 읽지 못하면 이 대조는 건너뛴다(기준 차수 설계 리포트는 fill_basis, 2절은 관문이 센다)."""
+    out = []
+    for i, row in enumerate(req.get("requests") or []):
+        if not isinstance(row, dict) or row.get("source") != opt.OPTION_SOURCE or row.get("status") == DROPPED:
+            continue
+        parsed, path = opt.parse_change(row.get("change")), folder.get("설계 리포트", row.get("basis"))
+        if parsed is None or path is None:
+            continue
+        try:
+            now = opt.read_options(dri.read_report(path))
+        except (opt.OptionRowError, dri.di.ReadError):
+            continue
+        value = now.source_use if parsed[0] == "source_use" else now.max_hops
+        if parsed[1] != value:
+            out.append(fault("requests[%d].change" % i, "옵션 변경의 앞 값이 기준 차수 설계 리포트 2절 값과 다르다",
+                             요청_ID=row.get("id"), 적힌_값=parsed[1], 맞아야_할_값=value))
+    return out
 
 
 def request_faults(req, edition, hold_hash=False, coverage=True):
@@ -977,7 +1045,7 @@ def render_request(req, json_path):
                      r["hold_reason"], r["proposal"], records_text(r)) for r in sorted(fixing, key=lambda r: r["id"])])
     lines += ["", "### 3.2 생성 중 멈춤 요청", ""]
     if making:
-        lines += ["생성 중 참고 문서 역할 가리기(①)와 설계안 확인(⑥) 멈춤에서 받은 답과 질문을 요청 ID 차례로 모두 보인다. 이 "
+        lines += ["생성 중 참고 문서 역할 가리기(①), 단계 끝 원천 확인·홉 수 상한(③~⑤), 설계안 확인(⑥) 멈춤에서 받은 답과 질문을 요청 ID 차례로 모두 보인다. 이 "
                   "요청은 계획을 거치지 않고 생성이 바로 반영했다. 「질문」 요청의 대답 칸은 스킬이 한 대답이다.", ""]
     lines += table(("No.", "출처", "기준", "멈춤", "대상 키", "바꿀 내용", "보인 선택지", "보인 기본값", "고른 값", "정한 쪽", "적용 상태",
                     "대답"),
@@ -1285,6 +1353,7 @@ def cmd_add(args):
     req["requests"].extend(fresh)
     for rid, basis in fill_basis(req, folder, fresh):
         faults.append(fault("rows", "기준 차수의 설계 리포트가 출력 폴더에 없다", 요청_ID=rid, 기준=basis))
+    faults += prefixed(option_basis_faults({"requests": fresh}, folder), "수정 요청서")
     faults += prefixed(request_faults(req, n, coverage=not faults), "수정 요청서")
     if faults:
         raise form_stop("수정 요청서에 더할 행의 형식이 맞지 않아 더하지 않았다", faults)
@@ -1353,7 +1422,7 @@ def cmd_log(args):
         applied[k] = {(a["plan_edition"], a["plan_no"]) for a in req["applied"]}
     starts = [r["basis"] for r in latest.values() if is_generation(r) and r["basis"] <= e]
     g = max(starts, default=1)
-    asked = sorted((r for r in latest.values() if is_generation(r) and r["basis"] == g and r["stop"]["stop"] == "s6"
+    asked = sorted((r for r in latest.values() if is_generation(r) and r["basis"] == g and drawn_request(r)
                     and r["source"] != QUESTION), key=lambda r: r["id"])
     rows = [generation_row(r) for r in asked]
     drawn = []
@@ -1467,6 +1536,7 @@ class PlanCase:
             faults += prefixed(more, "수정 계획서")
         if isinstance(self.req.get("plan"), str) and resolve_path(self.folder_path, self.req["plan"]) != self.plan_path:
             faults.append(fault("수정 요청서 plan", "같은 차수 수정 계획서를 가리키지 않는다", 적힌_값=self.req["plan"]))
+        faults += prefixed(option_basis_faults(self.req, self.folder), "수정 요청서")
         return faults, unplanned
 
     def basis_values(self):
@@ -1810,7 +1880,7 @@ def cmd_regen(args):
     names = sorted({REPORT_NAME.fullmatch(nfc(raw)).group(1) for raw in listing(folder_path) if REPORT_NAME.fullmatch(nfc(raw))})
     if len(names) > 1:
         raise Stop(PLAN_INPUT, "출력 폴더에 설계 리포트 이름 앞부분이 둘 이상이다", detail={"폴더": folder_path, "이름": names})
-    detail = {"승인된 재생성 요청": [], "옮긴 요청": [], "요청서": None, "쓴 파일": []}
+    detail = {"승인된 재생성 요청": [], "옮긴 요청": [], "요청서": None, "쓴 파일": [], "옵션 변경": []}
     if not names:
         return None, "승인된 재생성 요청이 없다", "덮어쓰기 확인을 묻는다", detail, EXIT_PASS
     folder = Folder(folder_path, names[0])
@@ -1820,7 +1890,9 @@ def cmd_regen(args):
         return None, "승인된 재생성 요청이 없다", "덮어쓰기 확인을 묻는다", detail, EXIT_PASS
     req = load_request(req_path, n)
     approved = [r for r in req["requests"] if approved_regen(r)]
-    detail.update({"승인된 재생성 요청": [r["id"] for r in approved], "요청서": req_path})
+    detail.update({"승인된 재생성 요청": [r["id"] for r in approved], "요청서": req_path,
+                   "옵션 변경": [{"요청 ID": r["id"], "바꿀 내용": r["change"]} for r in approved
+                                 if r.get("source") == opt.OPTION_SOURCE]})
     if not approved:
         return None, "승인된 재생성 요청이 없다", "덮어쓰기 확인을 묻는다", detail, EXIT_PASS
     if not args.start:
@@ -1842,7 +1914,9 @@ def cmd_regen(args):
     written += write_views(nxt, to_path)
     detail.update({"옮긴 요청": [r["id"] for r in moving], "요청서": to_path, "쓴 파일": written})
     return (None, "재생성을 시작하는 다음 차수 요청서를 썼다(옮긴 요청 %d건)" % len(moving),
-            "①부터 생성하고 멈춤 답은 이 요청서에 다음 차수 기준으로 적는다", detail, EXIT_PASS)
+            "①부터 생성하고 멈춤 답은 이 요청서에 다음 차수 기준으로 적는다. 설계 옵션은 'design_options.py resolve --mode create "
+            "--prev-design <앞 차수 설계 리포트> --requests <앞 차수 수정 요청서>'로 정한다(승인한 옵션 변경은 출처 '요청 <ID>')",
+            detail, EXIT_PASS)
 
 
 def cmd_view(args):

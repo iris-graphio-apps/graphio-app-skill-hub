@@ -30,6 +30,7 @@ from collections import namedtuple
 import analyze_findings as af
 import definition_index as di
 import design_report_index as dri
+import option_gate as og
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATTERNS_PATH = os.path.normpath(os.path.join(HERE, "..", "references", "structure-patterns.md"))
@@ -63,11 +64,8 @@ REQUIRED_BY_KIND = {"수치형": "단위", "코드·상태형": "허용값"}
 DIRECT_BY_WAYS = dri.DIRECT_BY_WAYS    # 거친 화살표('→' 출발에서 도착, '←' 도착에서 출발) 묶음 → 7절 방향
 WAYS = ("→", "←")               # 방향 근거 칸에 적는 차례
 WAYS_JOIN = " / "
-# 방향 근거 칸의 사람 수정 표기와 대조하는 12절 칸 값(결정 130). 12절은 fix_plan.py log 가 그린다
-HUMAN_MARK = re.compile(r"사람 수정\(12절 No\.\s*([^)\s][^)]*?)\s*\)")
-LOG_SECTION = "12"
-HUMAN_DECIDED = "사람 수정"
-APPLIED_STATE = "적용"
+HUMAN = og.MARK_BY_NAME["사람 수정"]     # 방향 근거·뜻 근거 칸의 사람 수정 표기(결정 130·161)
+HUMAN_MARKS = (HUMAN, og.DIRECT)        # 단계 끝 멈춤의 「직접 입력」 답으로 남긴 관계도 같은 방식으로 받는다(결정 163·164)
 
 Pair = namedtuple("Pair", "kind no pattern")
 
@@ -131,10 +129,10 @@ def relation_kind_pairs(path=None):
             raise PairTableError("구조 패턴 문서 %s 짝 표 %d줄의 칸 수가 머리글과 다르거나 빈 칸이 있다" % (path, i + 1))
         kind, no, pattern = values
         if not no.isdigit() or names.get(int(no)) != pattern:
-            raise PairTableError("구조 패턴 문서 %s 짝 표 %d줄의 구조 패턴 No.%s '%s'가 3.1 패턴 목록의 No.와 이름에 맞지 않다"
+            raise PairTableError("구조 패턴 문서 %s 짝 표 %d줄의 구조 패턴 No.%s(이름 '%s')가 3.1 패턴 목록의 No.와 이름에 맞지 않다"
                                  % (path, i + 1, no, pattern))
         if any(p.kind == kind for p in pairs):
-            raise PairTableError("구조 패턴 문서 %s 짝 표 %d줄의 관계 종류 '%s'가 앞 행과 겹친다" % (path, i + 1, kind))
+            raise PairTableError("구조 패턴 문서 %s 짝 표 %d줄의 관계 종류(값 '%s')가 앞 행과 겹친다" % (path, i + 1, kind))
         pairs.append(Pair(kind, int(no), pattern))
     lost = sorted(set(names) - {p.no for p in pairs})
     if lost:
@@ -221,6 +219,16 @@ def _check_concepts(rep, res, sources):
             _check_basis(res, "6.1절 No.%s '%s' 정의 근거" % (no, name), dri.pick(r, "정의 근거"), sources)
 
 
+def _mark_mismatch(res, row_where, cell, text, why):
+    """7절 한 행의 칸(cell)에 적은 12절 표기가 12절과 맞지 않는 어긋남을 더한다. 같은 행의 다른 칸이 같은 까닭(why)으로 이미
+    어긋났으면 새로 더하지 않고 그 어긋남의 자리에 칸 이름을 잇는다(결정 191). 한 12절 행의 잘못을 칸마다 따로 적지 않는다."""
+    for m in res.mismatches:
+        if m["자리"].startswith(row_where + " ") and m["까닭"].endswith(why):
+            m["자리"] += "·" + cell
+            return
+    res.mismatches.append({"자리": "%s %s" % (row_where, cell), "까닭": text})
+
+
 def _check_relations(rep, res, sources, pairs):
     rows, have = _rows_with(rep, res, "7", "관계 설계", ("관계 종류", "뜻 근거"))
     kinds = [p.kind for p in pairs]
@@ -230,7 +238,12 @@ def _check_relations(rep, res, sources, pairs):
             continue
         where = "7절 No.%s '%s'" % (no, name)
         if "뜻 근거" in have:
-            _check_basis(res, where + " 뜻 근거", dri.pick(r, "뜻 근거"), sources)
+            _check_meaning(rep, res, where, dri.pick(r, "뜻 근거"), sources, name)
+        for mark, n in og.find_marks(dri.pick(r, "연결 근거")):
+            why = og.mark_fault(rep, mark, n, og.element_key("관계", name), "이 관계의 이름이",
+                                name if mark is HUMAN else None)
+            if why:
+                _mark_mismatch(res, where, "연결 근거", "'%s' 표기가 12절과 맞지 않는다. %s" % (mark.name, why), why)
         if "관계 종류" not in have:
             continue
         kind = dri.clean(dri.pick(r, "관계 종류"))
@@ -238,9 +251,24 @@ def _check_relations(rep, res, sources, pairs):
             res.missing.append(where + " 관계 종류")
         elif kind not in kinds:
             res.mismatches.append({"자리": where + " 관계 종류",
-                                   "까닭": "적힌 값 '%s'는 관계 종류 닫힌 값(%s) 가운데 하나가 아니다" % (kind, _quoted(kinds))})
+                                   "까닭": "적힌 값('%s')은 관계 종류 닫힌 값(%s) 가운데 하나가 아니다" % (kind, _quoted(kinds))})
         else:
             _check_pair(res, where, kind, dri.clean(dri.pick(r, "구조 패턴")), pairs)
+
+
+def _check_meaning(rep, res, row_where, cell, sources, name):
+    """7절 뜻 근거. 사람이 남긴 관계는 `사람 수정(12절 No.<번호>)`이나 `직접 입력(12절 No.<번호>)`으로 시작할 수 있고, 그
+    표기는 12절 행과 대조한다(결정 161·164). 표기로 시작하지 않으면 정의 근거와 같은 규칙(CQ 번호나 입력 문서 이름으로
+    시작)이다."""
+    text = dri.nfc(dri.clean(cell))
+    if any(text.startswith(m.name + "(") for m in HUMAN_MARKS):
+        human = _human_mark(rep, text, name)
+        if human is not None and not human[0]:
+            _mark_mismatch(res, row_where, "뜻 근거", "적힌 값 '%s'의 %s 기록이 12절과 맞지 않는다. %s"
+                           % (text, human[2].name, human[1]), human[1])
+        if human is not None:
+            return
+    _check_basis(res, row_where + " 뜻 근거", cell, sources)
 
 
 def _check_pair(res, where, kind, cell, pairs):
@@ -250,7 +278,7 @@ def _check_pair(res, where, kind, cell, pairs):
     allowed = [x.kind for x in pairs if x.pattern in listed]
     if listed and kind not in allowed:
         res.mismatches.append({"자리": where + " 관계 종류",
-                               "까닭": "'%s'는 구조 패턴 칸의 패턴(%s)과 짝이 아니다. 짝인 관계 종류는 %s이다"
+                               "까닭": "관계 종류 값('%s')은 구조 패턴 칸의 패턴(%s)과 짝이 아니다. 짝인 관계 종류는 %s이다"
                                        % (kind, _quoted(listed), _quoted(allowed))})
 
 
@@ -273,25 +301,17 @@ def _read_ways(cell):
 
 
 def _human_mark(rep, cell, name):
-    """방향 근거 칸의 `사람 수정(12절 No.<번호>)`. 표기가 없으면 None, 있으면 (12절에 맞는 행이 있는지, 없으면 그 까닭).
-    맞는 행은 No.가 그 번호이고 정한 쪽이 '사람 수정'으로 시작하며 적용 상태가 '적용'이고 대상이나 연쇄 대상에 관계 이름이
-    든 행이다. ⑥ 답 '다'와 `--note` 요청으로 사람이 남긴 관계와 방향은 5.1절 경로와 대조하지 않는다(결정 130)."""
-    m = HUMAN_MARK.search(cell)
-    if m is None:
+    """칸의 `사람 수정(12절 No.<번호>)`이나 `직접 입력(12절 No.<번호>)`. 표기가 없으면 None, 있으면 (12절에 맞는 행이
+    있는지, 없으면 그 까닭, 표기). 맞는 행은 No.가 그 번호이고 대상이나 연쇄 대상에 관계 이름이 들며 적용 상태가 '적용'이고,
+    '사람 수정'이면 정한 쪽이 '사람 수정'으로, '직접 입력'이면 멈춤이 단계 끝 멈춤이고 고른 값이 '직접 입력'이며 정한 쪽이
+    '사람'으로 시작하고 원문이 있는 행이다(option_gate.mark_fault). ⑥ 답 '다'와 `--note` 요청, 단계 끝 멈춤의 「직접 입력」
+    답으로 사람이 남긴 관계와 방향은 5.1절 경로와 대조하지 않는다(결정 130·164)."""
+    found = [(mark, no) for mark, no in og.find_marks(cell) if mark in HUMAN_MARKS]
+    if not found:
         return None
-    no = m.group(1)
-    row = next((r for n, r in rep.rows(LOG_SECTION) if str(n) == no), None)
-    if row is None:
-        return False, "12절에 No.%s 행이 없다" % no
-    decided, state = dri.clean(dri.pick(row, "정한 쪽")), dri.clean(dri.pick(row, "적용 상태"))
-    targets = dri.clean(dri.pick(row, "대상")) + " " + dri.clean(dri.pick(row, "연쇄 대상"))
-    if not decided.startswith(HUMAN_DECIDED):
-        return False, "12절 No.%s 행의 정한 쪽이 '%s'으로 시작하지 않는다(적힌 값 '%s')" % (no, HUMAN_DECIDED, decided)
-    if state != APPLIED_STATE:
-        return False, "12절 No.%s 행의 적용 상태가 '%s'이 아니다(적힌 값 '%s')" % (no, APPLIED_STATE, state)
-    if name not in targets:
-        return False, "12절 No.%s 행의 대상과 연쇄 대상에 이 관계의 이름이 없다(관계 '%s')" % (no, name)
-    return True, None
+    mark, no = found[0]
+    why = og.mark_fault(rep, mark, no, og.element_key("관계", name), "이 관계의 이름이", name if mark is HUMAN else None)
+    return (why is None, why, mark)
 
 
 def _walk_paths(rep, res, rels):
@@ -344,7 +364,8 @@ def _check_directions(rep, res):
         if not ways:
             res.mismatches.append({"자리": where, "까닭": "5.1절 응답 경로가 거치지 않는 관계다. CQ가 요구하지 않는 관계는 "
                                                        "만들지 않는다. 사람이 ⑥ 답 '다'나 '--note' 요청으로 남긴 관계면 방향 근거 "
-                                                       "칸에 '사람 수정(12절 No.<번호>)'을 적는다"})
+                                                       "칸에 '사람 수정(12절 No.<번호>)'을, 단계 끝 멈춤의 「직접 입력」 답으로 "
+                                                       "남긴 관계면 '직접 입력(12절 No.<번호>)'을 적는다"})
         direct = _check_direct_value(res, where, r, have)
         if direct and ways and direct != DIRECT_BY_WAYS[frozenset(ways)]:
             res.mismatches.append({"자리": where + " 방향",
@@ -355,11 +376,11 @@ def _check_directions(rep, res):
         if _blank(cell):
             res.missing.append(where + " 방향 근거")
         elif human is not None:
-            res.mismatches.append({"자리": where + " 방향 근거",
-                                   "까닭": "적힌 값 '%s'의 사람 수정 기록이 12절과 맞지 않는다. %s" % (cell, human[1])})
+            _mark_mismatch(res, where, "방향 근거", "적힌 값 '%s'의 %s 기록이 12절과 맞지 않는다. %s"
+                           % (cell, human[2].name, human[1]), human[1])
         elif ways and _read_ways(cell) != {w: set(c) for w, c in ways.items()}:
             res.mismatches.append({"자리": where + " 방향 근거",
-                                   "까닭": "적힌 값 '%s'가 5.1절 응답 경로가 거친 쪽과 CQ('%s')와 다르다"
+                                   "까닭": "적힌 값('%s')이 5.1절 응답 경로가 거친 쪽과 CQ('%s')와 다르다"
                                            % (cell, _ways_text(ways))})
 
 
@@ -371,7 +392,7 @@ def _check_direct_value(res, where, r, have):
     if _blank(direct):
         res.missing.append(where + " 방향")
     elif direct not in di.DIRECTS:
-        res.mismatches.append({"자리": where + " 방향", "까닭": "적힌 값 '%s'는 방향 닫힌 값(%s) 가운데 하나가 아니다"
+        res.mismatches.append({"자리": where + " 방향", "까닭": "적힌 값('%s')은 방향 닫힌 값(%s) 가운데 하나가 아니다"
                                                             % (direct, _quoted(di.DIRECTS))})
     else:
         return direct
@@ -401,24 +422,24 @@ def _check_constraint_cells(rep, res, rows):
             value = row.cells[col]
             if not _blank(value) and value not in values:
                 res.mismatches.append({"자리": "%s %s" % (where, col),
-                                       "까닭": "적힌 값 '%s'는 닫힌 값(%s) 가운데 하나가 아니다" % (value, _quoted(values))})
+                                       "까닭": "적힌 값('%s')은 닫힌 값(%s) 가운데 하나가 아니다" % (value, _quoted(values))})
         for col, word in FREE_NOT.items():
             if row.cells[col] == word:
                 res.mismatches.append({"자리": "%s %s" % (where, col),
-                                       "까닭": "'%s'는 이 칸에 쓰지 않는다. 입력 문서가 적지 않았으면 '%s', 그 제약이 없는 속성이면 "
+                                       "까닭": "이 값('%s')은 이 칸에 쓰지 않는다. 입력 문서가 적지 않았으면 '%s', 그 제약이 없는 속성이면 "
                                                "'%s'로 적는다" % (word, dri.UNSURE, dri.NONE)})
         for col in CONSTRAINT_KEYS:
             value = row.cells[col]
             read = None if _blank(value) or value in NOT_WRITTEN else _unreadable(col, value)
             if read is not None:
                 res.mismatches.append({"자리": "%s %s" % (where, col),
-                                       "까닭": "값 '%s'를 정의 문서 [제약] 구간에 같은 글자로 옮기면 같은 값으로 읽히지 않는다(읽힌 "
+                                       "까닭": "이 값('%s')을 정의 문서 [제약] 구간에 같은 글자로 옮기면 같은 값으로 읽히지 않는다(읽힌 "
                                                "항목 %s). 쌍반점(;) 뒤 토막에 쌍점(:)이 들거나 쌍반점으로 끝나는 값은 다르게 "
                                                "읽힌다" % (value, read)})
         ref = row.cells["참조"]
         if not _blank(ref) and ref not in REF_WORDS and ref not in concepts:
             res.mismatches.append({"자리": "%s 참조" % where,
-                                   "까닭": "적힌 값 '%s'는 6.1절 개념 이름도 %s도 아니다" % (ref, _quoted(REF_WORDS))})
+                                   "까닭": "적힌 값('%s')은 6.1절 개념 이름도 %s도 아니다" % (ref, _quoted(REF_WORDS))})
         concept = row.cells["개념"]
         if not _blank(concept) and concept not in concepts:
             res.mismatches.append({"자리": "%s 개념" % where, "까닭": "6.1절 개념 목록에 없는 개념이다"})
@@ -502,13 +523,14 @@ def _check_definition(res, rows, idx):
     """관문 4. 정의 문서 속성마다 표 행이 있는지는 부르는 쪽이 빠짐으로 세고, 여기서는 정의 문서에 없는 표 행과
     [제약] 구간을 본다. 같은 속성의 행이 여럿이면 앞 행으로 대조한다(뒤 행은 표 검사가 어긋남으로 셌다)."""
     defined = {(c.name, p.name) for c in idx.concepts for p in c.children if c.name and p.name}
+    named = {dri.squeeze_name_key(k): k for k in defined}     # 설계 리포트 이름은 띄어 쓸 수 있어 공백을 빼고 견준다(결정 171)
     first = {}
     for row in rows:
-        if all(row.key) and row.key not in defined:
+        if all(row.key) and dri.squeeze_name_key(row.key) not in named:
             res.mismatches.append({"자리": _row_where(row), "까닭": "정의 문서에 없는 속성의 행이다"})
-        first.setdefault(row.key, row)
-    for key, row in first.items():
-        for prop in idx.find_properties(*key) if all(key) else ():
+        first.setdefault(dri.squeeze_name_key(row.key), row)
+    for skey, row in first.items():
+        for prop in _find_property(idx, named[skey]) if skey in named else ():
             for why in constraint_problems(row, idx.prop_desc(prop.parent, prop)):
                 res.mismatches.append({"자리": "%s 설명의 [제약] 구간" % prop.location(), "까닭": why})
     return defined
@@ -518,6 +540,9 @@ def _check_definition(res, rows, idx):
 
 def _check(rep, res, idx):
     pairs = relation_kind_pairs()    # 짝 표가 어긋나면 res 를 고치기 전에 스킬 쪽 실패로 멈춘다
+    hop_limits = og.check(rep, res)
+    if hasattr(res, "hop_limits"):
+        res.hop_limits = hop_limits
     sources = _basis_sources(rep)
     _check_concepts(rep, res, sources)
     _check_relations(rep, res, sources, pairs)
@@ -526,11 +551,16 @@ def _check(rep, res, idx):
     if rows is None:
         return
     _check_constraint_cells(rep, res, rows)
+    for row in og.unexplained_rows(rep, rows):
+        res.mismatches.append({"자리": _row_where(row), "까닭": "5.1절 사용 속성, 6.1절 식별 속성, 6.3절, 7절 연결 속성 어디에도 "
+                                                               "밝히지 않은 속성의 행이다. CQ가 요구하거나 규격이 요구하는 "
+                                                               "속성만 둔다(결정 154)"})
     wanted = rep.props(include_title=False)
     if idx is not None:
         wanted |= _check_definition(res, rows, idx)
-    have = {row.key for row in rows}
-    res.missing += ["6.4절 「속성과 제약」 표의 '%s › %s' 행" % key for key in sorted(wanted - have)]
+    have = {dri.squeeze_name_key(row.key) for row in rows}
+    res.missing += ["6.4절 「속성과 제약」 표의 '%s › %s' 행" % key for key in sorted(wanted)
+                    if dri.squeeze_name_key(key) not in have]
 
 
 def check_design_stage(rep, res):
@@ -566,19 +596,25 @@ def _name_key_candidates(idx, kinds):
     out = []
     for concept in idx.concepts:
         for prop in idx.pk_rows(concept) or ():
-            if kinds.get((concept.name, prop.name)) == NAME_KIND:
+            if kinds.get(dri.squeeze_name_key((concept.name, prop.name))) == NAME_KIND:
                 out.append({"규칙": "DSN-01", "위치": prop.location(),
                             "까닭": "「속성과 제약」 표의 속성 유형이 명칭형인 속성을 식별 속성으로 두었다"})
     for rel in idx.relations:
         sides = []
         for side, concept, prop in (("출발", rel.source, rel.source_prop), ("도착", rel.target, rel.target_prop)):
             titles = {t.name for c in idx.find_concepts(concept) for t in idx.title_rows(c) or ()}
-            if kinds.get((concept, prop)) == NAME_KIND and prop not in titles:
+            if kinds.get(dri.squeeze_name_key((concept, prop))) == NAME_KIND and prop not in titles:
                 sides.append("%s 쪽 '%s'" % (side, prop))
         if sides:
             out.append({"규칙": "DSN-01", "위치": rel.location(),
                         "까닭": "%s 연결 속성이 「속성과 제약」 표에서 명칭형이고 대표 표시 속성이 아니다" % ", ".join(sides)})
     return out
+
+
+def _find_property(idx, key):
+    """설계 리포트 (개념, 속성) 이름으로 정의 문서 속성을 찾는다. 공백을 뺀 글자로 견준다(결정 171)."""
+    want = dri.squeeze_name_key(key)
+    return [p for c in idx.concepts for p in c.children if dri.squeeze_name_key((c.name, p.name)) == want]
 
 
 def _constraint_candidates(rows, idx):
@@ -593,7 +629,7 @@ def _constraint_candidates(rows, idx):
         if col is None or not (_blank(row.cells[col]) or row.cells[col] == dri.NONE):
             continue
         state = "비었다" if _blank(row.cells[col]) else "'%s'이다" % dri.NONE
-        found = idx.find_properties(*row.key) if idx is not None and all(row.key) else []
+        found = _find_property(idx, row.key) if idx is not None and all(row.key) else []
         for where in [p.location() for p in found] or [_prop_where(row.key)]:
             out.append({"규칙": "DSN-08", "위치": where,
                         "까닭": "속성 유형이 %s인데 「속성과 제약」 표 6.4절 No.%s %s 칸이 %s" % (kind, row.no, col, state)})
@@ -606,7 +642,7 @@ def principle_candidates(rep, definition_path=None):
     셀 수 있는 DSN-08 후보만 낸다. '확인 필요'로 적은 칸은 후보가 아니다. 6.4절 표가 없으면 빈 목록이다."""
     rows = _readable_rows(rep)
     idx = di.load(definition_path) if definition_path else None
-    kinds = {}
+    kinds = {}      # 6.4절은 사람용(띄어 쓴) 이름이라 공백을 뺀 열쇠로 정의 문서 이름과 맞춘다(결정 171)
     for row in rows:
-        kinds.setdefault(row.key, row.cells["속성 유형"])
+        kinds.setdefault(dri.squeeze_name_key(row.key), row.cells["속성 유형"])
     return (_name_key_candidates(idx, kinds) if idx is not None else []) + _constraint_candidates(rows, idx)

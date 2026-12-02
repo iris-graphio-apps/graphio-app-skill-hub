@@ -69,7 +69,8 @@ NONE = "해당 없음"
 
 # 판정값. report-conventions.md 4장이 정한 닫힌 목록이라 여기서 늘리지 않는다.
 CQ_VERDICTS = ("응답 가능", "부분 응답", "응답 불가")
-CQ_REASONS = ("해당 없음", "설계 누락", "규격 제약")
+# 원천 근거 없음은 원천 참고 범위 4에서 사람이 뺀 요소(결정 156), 설계 방침은 스킬 방침으로 만들지 않은 집계·판정 값(결정 181)
+CQ_REASONS = ("해당 없음", "설계 누락", "규격 제약", "원천 근거 없음", "설계 방침")
 # 검증 리포트 6절(인계 조건 충족) 충족 여부 칸의 값. report-conventions.md 4장의 닫힌 목록이다.
 CONTRACT_STATES = ("충족", "미충족")
 # 5절 판정값으로 정하는 규칙. (필수 여부, 판정값) 이 열쇠다.
@@ -85,6 +86,15 @@ CHECKS = {"3": "가이드 준수 검사", "4": "CQ-구조 정합성 검사", "5"
           "7": "설계 원칙 검사"}
 CHECK_ROWS = ("1", "2") + tuple(CHECKS)
 RESULT_RE = re.compile(r"통과|지적 [1-9]\d*건|미수행")
+# 4.1 No.5 결과 칸은 앞머리 값 뒤에 상한 예외·직접 입력 표기를 붙일 수 있다(결정 207). 통과 판정과 집계는 앞머리 값으로 센다
+HOP_RESULT_RE = re.compile(r"(통과|지적 [1-9]\d*건|미수행)((?:, (?:상한 예외 [1-9]\d*건|직접 입력)\(12절 No\.[^()]+\))*)")
+HOP_RESULT_ROW = "5"
+
+
+def result_head(n, value):
+    """4.1 No.n 결과 칸의 앞머리 값('통과'·'지적 <n>건'·'미수행'). 정해진 형식이 아니면 None."""
+    m = (HOP_RESULT_RE if n == HOP_RESULT_ROW else RESULT_RE).fullmatch(value)
+    return m.group(1) if m and n == HOP_RESULT_ROW else (value if m else None)
 # 4.1 No.7 결과를 이 규칙의 4.2절 스킬 행 수로 다시 센다
 PRINCIPLE_RULES = tuple("DSN-%02d" % n for n in range(1, 9))
 
@@ -274,11 +284,26 @@ def need(head, where, *names):
 
 # ── 위치 확인 ────────────────────────────────────────────────────────────────
 
+# 개념·속성·관계 이름은 정의 문서 등록 이름(공백 없음)이고 위치는 설계 리포트의 사람용 이름으로 적힐 수 있어, 공백을 뺀
+# 글자로 찾는다(dri.same_name, 결정 187). 데이터 구조·컬럼·매핑은 스킬 범위 밖 절이라 글자 그대로 찾는다.
+def find_concepts(idx, name):
+    return [c for c in idx.concepts if dri.same_name(c.name, name)]
+
+
+def find_properties(idx, concept, name):
+    return [p for c in find_concepts(idx, concept) for p in c.children if dri.same_name(p.name, name)]
+
+
+def find_relations(idx, name=None, source=None, target=None):
+    return [r for r in idx.relations if all(want is None or dri.same_name(have, want)
+                                            for have, want in ((r.name, name), (r.source, source), (r.target, target)))]
+
+
 # 요소가 있어야 하는 머리말과 그 요소를 찾는 법
 FINDERS = {
-    "개념": lambda idx, v: idx.find_concepts(v["name"]),
-    "개념 › 속성": lambda idx, v: idx.find_properties(v["concept"], v["name"]),
-    "관계": lambda idx, v: idx.find_relations(v["name"], v["source"], v["target"]),
+    "개념": lambda idx, v: find_concepts(idx, v["name"]),
+    "개념 › 속성": lambda idx, v: find_properties(idx, v["concept"], v["name"]),
+    "관계": lambda idx, v: find_relations(idx, v["name"], v["source"], v["target"]),
     "데이터 구조": lambda idx, v: idx.find_structures(v["name"]),
     "데이터 구조 › 컬럼": lambda idx, v: idx.find_columns(v["structure"], v["name"]),
     "매핑": lambda idx, v: idx.find_mappings(v["concept"], v["structure"]),
@@ -286,11 +311,15 @@ FINDERS = {
 }
 
 
+NAMED_HEADS = ("개념", "개념 › 속성", "관계")     # 찾은 요소의 정의 문서 이름으로 위치를 다시 적는 머리말
+
+
 def check_part(idx, head, values, where, part):
-    """위치 한 조각을 정의 문서에서 확인하고 줄 번호를 채운 문자열을 돌려준다."""
+    """위치 한 조각을 정의 문서에서 확인하고 줄 번호를 채운 문자열을 돌려준다. 개념·속성·관계는 정의 문서 이름으로 적는다."""
     fix = "%s 위치 칸" % where
     if head in FINDERS:
-        lines = sorted({e.line for e in FINDERS[head](idx, values)})
+        found = FINDERS[head](idx, values)
+        lines = sorted({e.line for e in found})
         if not lines:
             raise InputError("%s 위치의 요소를 정의 문서에서 찾지 못했다: %s" % (where, part), fix)
         if values["line"] is None:
@@ -301,21 +330,23 @@ def check_part(idx, head, values, where, part):
         elif values["line"] not in lines:
             raise InputError("%s 위치의 줄 번호가 정의 문서와 다르다: %s(정의 문서 %s줄)"
                              % (where, part, "·".join(map(str, lines))), fix)
+        if head in NAMED_HEADS:
+            return next(e for e in found if e.line == values["line"]).location(values["line"])
         return di.location(head, **values)
     # '(없음)' 형식은 상위 요소가 있는지와 그 요소가 없는지를 본다
     if head == "개념(없음)":
-        present = idx.find_concepts(values["name"])
+        present = find_concepts(idx, values["name"])
     elif head == "개념 › 속성(없음)":
-        if not idx.find_concepts(values["concept"]):
+        if not find_concepts(idx, values["concept"]):
             raise InputError("%s 위치의 개념을 정의 문서에서 찾지 못했다: %s" % (where, part), fix)
-        present = idx.find_properties(values["concept"], values["name"])
+        present = find_properties(idx, values["concept"], values["name"])
     elif head == "관계(없음)":
         for name in (values["source"], values["target"]):
-            if not idx.find_concepts(name):
+            if not find_concepts(idx, name):
                 raise InputError("%s 위치의 개념을 정의 문서에서 찾지 못했다: %s" % (where, part), fix)
-        present = idx.find_relations(source=values["source"], target=values["target"])
+        present = find_relations(idx, source=values["source"], target=values["target"])
         if values.get("join"):
-            present = [r for r in present if values["join"] in (r.source_prop, r.target_prop)]
+            present = [r for r in present if any(dri.same_name(values["join"], p) for p in (r.source_prop, r.target_prop))]
     elif head == "데이터 구조(없음)":
         present = idx.find_structures(values["name"])
     elif head == "매핑(없음)":
@@ -418,7 +449,7 @@ def recollect(args, lines, heads):
     missing = [n for n in CHECK_ROWS if n not in results]
     if missing:
         raise InputError("검증 리포트 4.1절 표에 No.%s 행이 없다" % "·".join(missing), "검증 리포트 4.1절")
-    bad = ["No.%s '%s'" % (n, results[n]["결과"]) for n in CHECKS if not RESULT_RE.fullmatch(results[n]["결과"])]
+    bad = ["No.%s '%s'" % (n, results[n]["결과"]) for n in CHECKS if result_head(n, results[n]["결과"]) is None]
     if bad:
         raise InputError("검증 리포트 4.1절 결괏값이 정해진 값(통과·지적 <n>건·미수행)이 아니다: %s" % ", ".join(bad),
                          "검증 리포트 4.1절")
@@ -646,10 +677,12 @@ def cq_findings(args, lines, heads, idx, rules):
                 raise InputError("%s 판정이 응답 가능인데 위치나 해결 방안에 '해당 없음' 밖의 값이 있다" % where,
                                  "검증 리포트 5절")
             continue
-        if norm(location) in ("", norm(NONE)) or norm(fix) in ("", norm(NONE)):
-            raise InputError("%s 판정이 %s인데 위치나 해결 방안이 비어 있다" % (where, verdict), "검증 리포트 5절")
         reasons = set(re.split(r"\s*·\s*", cell(r, ri)))
         rule = CQ_RULE[(is_req, verdict)] if "설계 누락" in reasons else OUTSIDE_RULE[is_req]
+        # 해결 방안이 '해당 없음'인 규칙(CQS-08)으로 가는 행은 해결 방안 칸에 '해당 없음'을 받는다(결정 174)
+        needs_fix = bool(rules.solutions(rule))
+        if norm(location) in ("", norm(NONE)) or (needs_fix and norm(fix) in ("", norm(NONE))) or norm(fix) == "":
+            raise InputError("%s 판정이 %s인데 위치나 해결 방안이 비어 있다" % (where, verdict), "검증 리포트 5절")
         gap = cell(r, mi)
         located = place(idx, location, where, cq=True)
         # 위치가 이미 'CQ 번호' 로 시작하므로 CQ 칸 앞의 같은 번호는 되풀이하지 않는다.
@@ -757,7 +790,7 @@ def recount(lines, heads, results, res, listed, counted, map_counts):
             state = ("미수행" if spec["결과"] == "미수행"
                      else "통과" if spec["결과"] == "성공" and spec["규격 Error"] == 0 else "지적")
         else:
-            value = results[n]["결과"]
+            value = result_head(n, results[n]["결과"])
             state = "통과" if value == "통과" else "미수행" if value == "미수행" else "지적"
         passed, failed, skipped = (passed + (state == "통과"), failed + (state == "지적"),
                                    skipped + (state == "미수행"))

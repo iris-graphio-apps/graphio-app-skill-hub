@@ -50,9 +50,9 @@
 | mode | `--create`·`--note`·`--apply`·`--verify` 가운데 하나. 안내 호출은 빈 글자 |
 | reached | 마친 마지막 단계. 본보기는 표 아래 |
 | status | 완료·멈춤 대기·입력 필요·실패(스킬 쪽)·실패(환경)·중단 |
-| stop_reason | code([`stop-catalog.md`](stop-catalog.md) 1장 표의 코드), message_ko(사람용 한 줄), detail(표준 오류 원문·예외 이름) |
+| stop_reason | code([`stop-catalog.md`](stop-catalog.md) 1장 표의 코드), message_ko(사람용 한 줄), detail(표준 오류 원문·예외 이름). `status`가 '멈춤 대기'이면 code는 `ANSWER_WAIT`이고 detail은 기다리는 멈춤 질문 파일 이름이다. `status`가 '완료'이면 code는 null, detail은 빈 글자이고, message_ko는 명령마다 정한 한 줄이다(`--create` 「생성을 마쳤다」, `--note` 「수정 계획을 세웠다」, `--apply` 「수정 계획대로 고쳐 다음 차수를 냈다」, `--verify` 「고친 정의 문서를 다시 검증했다」). 멈춤 목록의 코드는 멈춘 까닭이라 완료에는 두지 않는다 |
 | ignored_sections | 검증만 모드가 입력 정의 문서에서 무시한 범위 밖 절의 이름 목록. 원소 하나가 절 이름 하나다(`["Meta Type", "Object Mapping"]`처럼 적는다). 없으면 빈 목록 |
-| outputs | 설계 리포트·정의 문서·검증 리포트·검증 분석 결과·수정 요청서(JSON 원본)·수정 요청서 보기(Markdown)·수정 계획서(JSON 원본)·수정 계획서 보기(Markdown)·누적 이름 대응표 경로. 해당하는 문서가 없으면 null. 안내 호출은 빈 객체(`{}`). 본보기는 표 아래 |
+| outputs | 설계 리포트·정의 문서·검증 리포트·검증 분석 결과·원천 대조 보고서(원천 참고 범위 2~4)·수정 요청서(JSON 원본)·수정 요청서 보기(Markdown)·수정 계획서(JSON 원본)·수정 계획서 보기(Markdown)·누적 이름 대응표 경로. 해당하는 문서가 없으면 null. 안내 호출은 빈 객체(`{}`). 본보기는 표 아래 |
 | counts | error, warning, no_human_check('사람 확인 없음' 건수) |
 | next[] | action(행동 코드), label(사람에게 보일 한 줄), condition(이 행동을 고를 조건 한 줄. 없으면 빈 글자), args(행동에 넘길 인자 객체. 없으면 `{}`) |
 | leftovers[] | 남은 산출물의 역할(`role`)·경로(`path`)·버전(`edition`, 본보기의 '1차'처럼 적음)·쓸 수 있는지(`usable`). 본보기는 표 아래 |

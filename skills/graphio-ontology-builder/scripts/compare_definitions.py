@@ -20,7 +20,9 @@
 references/fix-procedure.md 6장, 2절 외부 수정 줄 형식은 references/design-report-format.md 2절 외부 수정 소절에 있다.
 
 이름 대응표는 설계 리포트 12절 이번 차수 행 가운데 앞 값과 뒤 값이 모두 이름으로 적힌 행이다(앞 값이 옛 이름, 뒤 값이
-새 이름). 그 가운데 같은 종류·같은 개념(속성)·같은 양끝(관계) 안에서 앞 값은 N차 정의 문서에만, 뒤 값은 N+1차에만
+새 이름). 설계 리포트는 사람용(띄어 쓴) 이름을, 정의 문서는 등록 이름을 쓰므로 앞 값·뒤 값은 공백을 뺀 글자로 정의 문서 요소
+이름과 짝짓고 대응표에는 정의 문서 이름을 적는다. 기록이 블록 이름을 가리키는지도 공백을 빼고 견준다(결정 187).
+그 가운데 같은 종류·같은 개념(속성)·같은 양끝(관계) 안에서 앞 값은 N차 정의 문서에만, 뒤 값은 N+1차에만
 있는 요소의 행만 읽는다. 연결 속성이나 대표 표시 속성을 이미 있는 다른 속성으로 바꾼 행은 두 요소가 두 문서에 다 있어
 이름 바꿈으로 읽지 않는다. 이번 차수 행은 문서 정보 표 「앞 차수 설계 리포트」 12절에 없는 No.의 행이고, 그 행이 「해당 없음」이면
 12절 모든 행이다. 12절 No.는 생성 중 ⑥ 요청이면 요청 ID, `--apply` 행이면 `<k>차 P-<n>`(수정 계획서 차수와 계획 No.)이라
@@ -97,8 +99,12 @@ def bounded(text, start, end):
     return any(rest.startswith(j) and (len(rest) == len(j) or not WORD.match(rest[len(j)])) for j in JOSA)
 
 
-def in_prose(name, text):
-    """산문 text 에 name 이 낱말로 들어 있는가."""
+def in_prose(name, text, spaced=False):
+    """산문 text 에 name 이 낱말로 들어 있는가. spaced 면 name 글자 사이에 공백이 끼어 있어도 같은 이름으로 본다. 기록은
+    설계 리포트의 사람용(띄어 쓴) 이름으로, 블록은 정의 문서 등록 이름으로 적히기 때문이다(결정 187)."""
+    if spaced and name:
+        pattern = r"\s*".join(re.escape(ch) for ch in dri.squeeze_name(name))
+        return any(bounded(text, m.start(), m.end()) for m in re.finditer(pattern, text))
     i = text.find(name) if name else -1
     while i >= 0:
         if bounded(text, i, i + len(name)):
@@ -163,15 +169,15 @@ def outside_parens(text):
 
 def mentions(text, name):
     """기록 글자 text 가 요소 이름 name 을 가리키는가. 괄호 안 관계 양끝·컬럼 이름은 그 요소의 기록으로 보지 않으므로
-    괄호 안 글자를 먼저 뺀다. 남은 글자에서 작은따옴표 안 이름은 글자 그대로(화살표로 이은 매핑 이름은 양쪽도),
-    따옴표 밖 글자는 낱말로 찾는다."""
+    괄호 안 글자를 먼저 뺀다. 남은 글자에서 작은따옴표 안 이름은 그 이름 그대로(화살표로 이은 매핑 이름은 양쪽도),
+    따옴표 밖 글자는 낱말로 찾는다. 두 경우 모두 공백을 빼고 견준다(결정 187)."""
     if not name:
         return False
     text = outside_parens(text)
     for quoted in re.findall(r"'([^']*)'", text):
-        if name in {quoted.strip()} | {x.strip() for x in re.split(r"\s*(?:←|→)\s*", quoted)}:
+        if any(dri.same_name(name, q) for q in [quoted.strip()] + [x.strip() for x in re.split(r"\s*(?:←|→)\s*", quoted)]):
             return True
-    return in_prose(name, re.sub(r"'[^']*'", " ", text))
+    return in_prose(name, re.sub(r"'[^']*'", " ", text), spaced=True)
 
 
 # ── 블록 ─────────────────────────────────────────────────────────────────────
@@ -336,6 +342,13 @@ def names(idx):
     return {k for k in out if name_of(k)}
 
 
+def registered(name, keys):
+    """12절 앞 값·뒤 값 이름(설계 리포트의 사람용 이름일 수 있다)을 정의 문서 요소 이름 가운데 공백을 빼면 같은 이름 하나로
+    바꾼다. 없거나 여럿이면 그대로 둔다(결정 187)."""
+    found = {name_of(k) for k in keys if dri.same_name(name_of(k), name)}
+    return found.pop() if len(found) == 1 else name
+
+
 def same_place(key, new, moved):
     """N차 열쇠 key 의 이름만 new 로 바꾼 N+1차 열쇠. 속한 개념·양끝은 이번 차수에 바꾼 개념 이름(moved)으로 맞춘다."""
     def now(concept):
@@ -356,7 +369,7 @@ def rename_pairs(rows, before, after):
     바꾸었으면 N차 요소의 속한 개념·양끝을 그 바꿈대로 옮긴 뒤 두 문서에 다 있는지 본다."""
     old_keys, new_keys = names(before), names(after)
     values = [(name_value(dri.pick(row, "앞 값")), name_value(dri.pick(row, "뒤 값"))) for _, row in rows]
-    values = [(old, new) for old, new in values if old and new]
+    values = [(registered(old, old_keys), registered(new, new_keys)) for old, new in values if old and new]
     moved = {old: new for old, new in values
              if ("개념", old) in old_keys - new_keys and ("개념", new) in new_keys - old_keys}
     carried = {k: same_place(k, name_of(k), moved) for k in old_keys}

@@ -11,6 +11,7 @@
     python3 input_delta.py labels <설계 리포트>
     python3 input_delta.py pair <설계 리포트> --before <설계-리포트-증분앞.md> [--no-record]
     python3 input_delta.py check <설계 리포트> --before <설계-리포트-증분앞.md>
+    python3 input_delta.py source_rows <설계 리포트> --names <원천 문서 이름> [...] [--source-report <원천 대조 보고서>]
 
 종료 코드: 0 통과(changed·roles 는 결과가 어떻든 0), 1 CQ 문서 몫이 부합 조건에 걸림(①부터 다시), 2 입력 쪽 멈춤,
 3 처리하지 못한 예외. 입력-사본/ 아래 출력 파일이나 설계 리포트, 증분 앞 사본, 표준 출력(--json)을 쓰지 못하면
@@ -23,7 +24,8 @@
     참고 문서(업무 범위 역할만 맡음)          ③부터
     참고 문서(판정 불가)                      없음
     참고 문서(역할을 아직 가리지 않은 새 문서) ②부터
-    원천 역할 문서(원천(참고)·정형 원천·비정형 원천만 맡음)  없음
+    원천 역할 문서(원천(참고)·정형 원천·비정형 원천만 맡음)  원천 참고 범위 1·2는 없음, 3·4는 ②부터(설계 리포트 2절 값표
+                                             design_options.SOURCE_USE 의 redo_on_source_change, 결정 157)
     스타일 가이드·서식 가이드                ⑦부터
     내용 해시가 같고 경로만 바뀐 파일         경로만
     바뀌지 않은 입력                          없음
@@ -95,7 +97,9 @@ import shutil
 import sys
 
 import definition_index as di
+import design_options as opt
 import design_report_index as dri
+import option_gate as og
 import analyze_findings as af  # 미응답 사유 닫힌 값은 검증 분석 스크립트 한 곳
 
 COPIES = "입력-사본"
@@ -115,7 +119,8 @@ SOURCE_KIND, REF_KIND = "원천 역할 문서", "참고 문서"
 SOURCE_ROLES = ("원천(참고)", "정형 원천", "비정형 원천")
 UNJUDGED_ROLE = "판정 불가"
 FILLED = "미제공 역할을 채움"   # 3절에서 어느 문서도 맡지 않았던 역할만 맡는 새 문서. 역할 변경이 아니다
-SOURCE_DROPPED = "원천 역할 문서가 빠짐"   # 원천 역할만 맡던 문서를 뺌. 생성 재료가 아니라 역할 변경이 아니다(결정 131)
+SOURCE_DROPPED = "원천 역할 문서가 빠짐"   # 원천 역할만 맡던 문서를 뺌. 역할 변경이 아니다(결정 131)
+SOURCE_ADDED = "원천 역할 문서가 더해짐"   # 원천 역할만 맡는 새 문서. 역할 변경이 아니다(결정 157)
 SOURCE_ONLY = frozenset({"원천"})       # role_key 가 원천 역할 이름 셋을 하나로 본 값
 FIXED_ROLES = (CQ_ROLE, "스타일 가이드", "서식 가이드")   # 받은 자리로 정해져 역할을 가리지 않는 입력
 ROUTE = {CQ_ROLE: ("CQ 문서", INCREMENTAL), "스타일 가이드": ("스타일 가이드", "⑦부터"),
@@ -144,6 +149,8 @@ NEXT = {"snapshot": "설계 리포트에 쓴 입력 확인 값 묶음은 고치�
         "labels": "증분 앞 사본('compare'가 남긴 '설계-리포트-증분앞.md')은 고치지 않고, 바뀐 CQ 문서대로 4절 CQ 명세 행을 "
                   "다시 적은 뒤 'pair'를 수행한다",
         "pair": "바뀐 CQ의 나머지 행을 다시 적은 뒤 'check'를 수행한다",
+        "source_rows": "'rows'의 요소마다 바뀐 원천 문서로 다시 판정해 수정 계획 행으로 적는다(원천 위치만 바뀌면 '정비', 원천 "
+                       "연결 키가 사라지거나 값 4에서 판정이 '없음'·'확인 필요'로 바뀌면 '결정 필요')",
         "check": "'lost_basis' 요소를 ⑥ 개별 확인 항목으로 한 건씩 올리고(기본값 '지움') 설계 리포트를 고치고, 7절 '방향 근거'를 "
                  "바뀐 5.1절 경로에 맞추고 거치는 쪽을 잃은 관계는 '방향'도 맞춘 뒤 'snapshot'을 다시 "
                  "돌리고 관문 1을 수행한다"}
@@ -519,6 +526,40 @@ def route_line(r):
     return "%s %s%s %s: %s" % (where, r["kind"], roles, r["change"], r["stage"])
 
 
+def source_stage(rep):
+    """원천 역할 문서가 바뀌었을 때 다시 할 단계. 설계 리포트 2절 원천 참고 범위 값표(design_options.SOURCE_USE)의
+    redo_on_source_change 다. 1·2는 '없음', 3·4는 '②부터'(결정 157). 2절 행을 읽지 못하면 None(문서 종류 표의 '없음' 그대로)."""
+    try:
+        return opt.SOURCE_USE[opt.read_options(rep).source_use].redo_on_source_change
+    except opt.OptionRowError:
+        return None
+
+
+def source_rows(rep, args):
+    """바뀌거나 빠진 원천 역할 문서(--names)를 원천 위치 칸에서 가리키는 설계 리포트 6.5절 행과 원천 대조 보고서 3절 행을 모두
+    낸다. 파일을 쓰지 않고 멈추지 않는다. 다시 판정하는 일은 모델이 --note 에서 한다(결정 157)."""
+    names = [dri.nfc(os.path.basename(n)) for n in args.names]
+    known = list(dict.fromkeys(og.source_documents(rep) + names))   # 앞머리가 같은 다른 원천 문서를 가르려고 함께 본다(결정 167)
+
+    def hits(where, no, kind, element, verdict, place):
+        place = dri.nfc(dri.clean(place).replace("`", ""))
+        found = og.place_document(place, known)
+        return [{"자리": "%s No.%s" % (where, no), "요소 종류": kind, "요소": element, "판정": verdict, "원천 위치": place}] \
+            if found and found[0] in names else []
+
+    out = []
+    for no, r, kind, element in og.record_rows(rep):
+        out += hits("설계 리포트 6.5절", no, kind, element, dri.clean(dri.pick(r, "원천 판정")), dri.pick(r, "원천 위치"))
+    if args.source_report:
+        report = read_report(args.source_report, "원천 대조 보고서를")
+        for no, r in report.rows("3", "판정"):
+            out += hits("원천 대조 보고서 3절", no, dri.clean(dri.pick(r, "요소 종류")), dri.clean(dri.pick(r, "요소")),
+                        dri.clean(dri.pick(r, "판정")), dri.pick(r, "원천 위치"))
+    message = "바뀐 원천 문서를 가리키는 행이 %d건이다" % len(out) if out else "바뀐 원천 문서를 가리키는 행이 없다"
+    return Outcome(EXIT_PASS, [message] + ["%s %s '%s' %s (%s)" % (r["자리"], r["요소 종류"], r["요소"], r["판정"], r["원천 위치"])
+                                          for r in out], {"rows": out}, message=message)
+
+
 def changed(rep, args):
     mapping = Mapping.load(args.map, rep) if args.map else Mapping({}, rep)
     old = old_inputs(rep)
@@ -528,6 +569,10 @@ def changed(rep, args):
     for no in gone:
         del new[no]
     rows = routes(merged_roles(rep, mapping), old, new, classify(old, new)) + extra_routes(rep, old, new, args.extra)
+    redo = source_stage(rep)
+    for r in rows:
+        if r["kind"] == SOURCE_KIND and r["change"] not in ("같음", "경로만 바뀜") and redo:
+            r["stage"] = redo
     differ = [r for r in rows if r["change"] != "같음"]
     message = ("입력 %d건 가운데 바뀐 입력은 %d건이다" % (len(rows), len(differ)) if differ
                else "입력 %d건 가운데 바뀐 입력이 없다" % len(rows))
@@ -572,7 +617,8 @@ def role_changes(rep, rejudged):
     생성 재료가 빠진 것이 아니라 역할 변경이 아니다(결정 기록 65번). CQ 문서와 두 가이드는 대조하지 않는다."""
     written = {no: (item.path, split_roles(item.role)) for no, item in rep.inputs()}
     held = set().union(*(role_key(roles) for _, roles in written.values()))
-    changes, filled, dropped = [], [], []
+    changes, filled, dropped, added = [], [], [], []
+    redo = source_stage(rep) or NO_STAGE
     for r in rejudged:
         path, before = written.get(r["no"], (r["path"], []))
         if set(before + r["roles"]) & set(FIXED_ROLES):
@@ -581,15 +627,18 @@ def role_changes(rep, rejudged):
         if old == now:
             continue
         row = {"no": r["no"], "path": r["path"] or path, "before": before, "after": r["roles"], "grounds": r["grounds"]}
+        if r["no"] not in written and now == SOURCE_ONLY:
+            added.append(dict(row, change=SOURCE_ADDED, stage=redo))
+            continue
         if r["no"] not in written and not now & held:
             filled.append(dict(row, change=FILLED, stage=doc_route(r["roles"])[1]))
             continue
         if old == SOURCE_ONLY and not now:
-            dropped.append(dict(row, change=SOURCE_DROPPED))
+            dropped.append(dict(row, change=SOURCE_DROPPED, stage=redo))
             continue
         row["change"] = "역할 값 바뀜" if old and now else "역할을 맡은 문서가 빠짐" if old else "역할을 맡은 문서가 더해짐"
         changes.append(row)
-    return changes, filled, dropped
+    return changes, filled, dropped, added
 
 
 def role_line(c):
@@ -602,28 +651,33 @@ FILLED_HINT = ("미제공 역할을 채운 새 입력은 역할 변경이 아니
                "변경 요청의 계획 행 판단 근거, 생성 중은 다시 보인 ⑥의 3절 역할 판정 표) 'filled'의 'stage' 단계부터 이어 간다")
 
 
-SOURCE_DROPPED_HINT = ("원천 역할만 맡던 문서를 뺀 것은 역할 변경이 아니다. 검증 분석 뒤는 그 입력 변경 요청을 보류하지 않고 계획서 "
-                      "'no_change'에 「원천 구조 문서는 생성 재료가 아니어서 바꿀 곳 없음」을 적으며 계획 행을 만들지 않는다. 생성 중은 "
-                      "다시 보인 ⑥의 3절 역할 판정 표에 보인다")
+SOURCE_DROPPED_HINT = ("원천 역할만 맡는 문서를 빼거나 더한 것은 역할 변경이 아니다. 'stage'와 설계 리포트 2절 원천 참고 범위대로 "
+                      "처리한다(fix-procedure.md 원천 역할 문서 변경 표). 1이면 계획서 'no_change'에 「원천 참고 범위 1이라 원천 문서를 "
+                      "쓰지 않아 바꿀 곳 없음」만 적고, 2이면 '입력 변경' 계획 행 하나로 다음 차수 ⑧이 원천 대조 보고서를 다시 내며, "
+                      "3·4이면 'source_rows'로 그 문서를 가리키는 행을 찾아 다시 판정해 계획한다. 생성 중은 다시 보인 ⑥의 3절 역할 "
+                      "판정 표에 보인다")
 
 
 def roles_cmd(rep, args):
-    found, filled, dropped = role_changes(rep, read_rejudged(args.rejudged))
-    lines = [role_line(c) for c in found + filled + dropped]
+    found, filled, dropped, added = role_changes(rep, read_rejudged(args.rejudged))
+    lines = [role_line(c) for c in found + filled + dropped + added]
     message = "역할이 바뀐 입력이 %d건 있다" % len(found) if found else "역할이 바뀐 입력이 없다"
     if filled:
         message += ". 미제공 역할을 채운 새 입력이 %d건 있다" % len(filled)
     if dropped:
         message += ". 원천 역할만 맡던 입력이 %d건 빠졌다" % len(dropped)
+    if added:
+        message += ". 원천 역할만 맡는 입력이 %d건 더해졌다" % len(added)
     hints = []
     if found:
         hints.append("다시 가린 역할과 근거를 사람에게 보이고 ①부터 다시 할지 승인을 받는다. 검증 분석 뒤는 그 입력 변경 요청을 "
                      "'보류(재생성 승인 필요)'로 두고, 생성 중은 ⑥ 개별 확인 항목으로 묻는다")
     hints += [FILLED_HINT] if filled else []
-    hints += [SOURCE_DROPPED_HINT] if dropped else []
+    hints += [SOURCE_DROPPED_HINT] if dropped or added else []
     hint = ". ".join(hints) or "역할 변경이 아니다. 'changed'의 'stage' 단계부터 이어 간다"
     return Outcome(EXIT_PASS, [message] + lines,
-                   {"role_changed": bool(found), "changes": found, "filled": filled, "source_dropped": dropped},
+                   {"role_changed": bool(found), "changes": found, "filled": filled, "source_dropped": dropped,
+                    "source_added": added},
                    message=message, hint=hint)
 
 
@@ -982,7 +1036,7 @@ def cond9(rep, before, cqs):
         if turned:
             return "%s 경로가 7절 관계 '%s'의 방향이 허용하지 않는 쪽으로 거친다" % (cq, turned[0][0])
         written = dri.first_int(dri.pick(rep.cq_row(cq), "홉 수"))
-        if written is not None and path.hop_counts and written != max(path.hop_counts):
+        if written is not None and path.hop_counts and written != dri.route_hops(path):
             return "%s 홉 수 칸이 응답 경로의 홉 수와 다르다" % cq
     for sec in ("6.1", "6.3", "7", "9.1", "9.2"):
         if rep.section_text(sec) != before.section_text(sec):
@@ -1002,8 +1056,8 @@ def cond11(rep, before, cqs):
         if rep.is_required(c) or rep.path_of(c) != NO_PATH:
             continue
         reason = rep.unanswered_reason(c)  # 5.1 행 사유
-        if reason not in ("규격 제약",):
-            return "%s 경로 없음 사유(%s)가 '규격 제약'이 아니다" % (c, reason)
+        if reason == "설계 누락":
+            return "%s 경로 없음 사유가 '설계 누락'이다" % c
     return None
 
 
@@ -1052,8 +1106,9 @@ def parse_args():
              "compare": "부합 조건 1·2: 바뀐 입력을 문서 종류로 가르기와 CQ 문서 짝",
              "labels": "부합 조건 3: 차이 덩어리마다 꼬리표 하나",
              "pair": "부합 조건 6: CQ 명세 짝짓기와 번호 안정",
-             "check": "부합 조건 5·8·9·10·11과 14"}
-    for name in ("snapshot", "changed", "roles", "compare", "labels", "pair", "check"):
+             "check": "부합 조건 5·8·9·10·11과 14",
+             "source_rows": "바뀌거나 빠진 원천 역할 문서를 가리키는 6.5절·원천 대조 보고서 행(결정 157)"}
+    for name in ("snapshot", "changed", "roles", "compare", "labels", "pair", "check", "source_rows"):
         sp = sub.add_parser(name, help=helps[name]); sp.add_argument("report", help="설계 리포트")
         sp.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다")
         if name in ("changed", "compare"):
@@ -1068,6 +1123,10 @@ def parse_args():
         if name in ("pair", "check"):
             sp.add_argument("--before", required=True, metavar="파일",
                             help="증분 앞 사본(설계-리포트-증분앞.md). --note 의 명세 비교는 N차 설계 리포트")
+        if name == "source_rows":
+            sp.add_argument("--names", nargs="+", required=True, metavar="문서 이름",
+                            help="바뀌거나 빠진 원천 역할 문서의 파일 이름")
+            sp.add_argument("--source-report", metavar="파일", help="원천 대조 보고서(없으면 6.5절만 본다)")
         if name == "pair":
             sp.add_argument("--no-record", action="store_true",
                             help="입력-사본/CQ-짝.json 을 쓰지 않는다(--note 의 명세 비교)")
@@ -1086,6 +1145,8 @@ def main(args):
         return compare(rep, args)
     if args.cmd == "labels":
         return labels(rep)
+    if args.cmd == "source_rows":
+        return source_rows(rep, args)
     before = read_report(args.before, "증분 앞 사본을")
     if args.cmd == "pair":
         return pair(rep, before, record=not args.no_record)

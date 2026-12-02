@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """설계 리포트 읽기·비교·대조 공용 모듈. 도구가 아니다.
-check_design_report.py, analyze_findings.py --design-report, compare_definitions.py, source_match.py, input_delta.py 가
+check_design_report.py, analyze_findings.py --design-report, compare_definitions.py, input_delta.py 가
 불러 쓴다.
 
 정의 문서 읽기 공용 모듈 definition_index.py 처럼 설계 리포트를 읽는 코드를 한 곳에 둔다. 표준 출력·출력 파일·
@@ -166,6 +166,25 @@ def is_none(text):
     return s in ("", "-", "없음") or s.startswith(NONE)
 
 
+REASONED_NONE = re.compile(r"^없음\s*[(（]\s*(.*?)\s*[)）]$")    # 6.1절 식별 속성이 없는 개념의 표기 「없음(<까닭>)」(결정 198)
+
+
+def reasoned_none(cell):
+    """칸 글이 까닭을 적은 「없음(<까닭>)」이면 까닭, 아니면 None. 괄호 안이 비면 None 이다."""
+    m = REASONED_NONE.match(clean(cell))
+    reason = m.group(1) if m else ""
+    return reason if reason and not is_none(reason) and reason not in ("-", "없음") else None   # 빈 값 표기는 까닭이 아니다(결정 214 라)
+
+
+def identifier_props(cell):
+    """6.1절 식별 속성 칸의 속성 이름 목록. 빈 값·'-'·'없음'·'해당 없음'과 「없음(<까닭>)」은 속성이 없다(결정 198).
+    설계 리포트가 밝힌 속성 모음(props)과 성격 가르기의 식별 속성 정비가 이 함수 하나로 칸을 읽는다."""
+    text = clean(cell)
+    if is_none(text) or REASONED_NONE.match(text) or text.startswith(PENDING):
+        return []
+    return [p for p in split_items(text) if not is_none(p)]
+
+
 def verdict(cell):
     """4.2절 판정 칸 값. 괄호 앞 낱말로 가른다. 「있음(판정 정정: 확인 필요 → 있음)」은 「있음」이다."""
     return re.split(r"[(（]", cell or "", 1)[0].strip()
@@ -303,6 +322,12 @@ def route(cell):
             out.steps.append((rel, a, b, arrow))
         out.hop_counts.append(len(links))
     return out
+
+
+def route_hops(path):
+    """Route 의 홉 수(경로 조각이 여럿이면 가장 긴 조각의 관계 수). 거치는 조각이 없으면 None. 5.1절 홉 수 칸과 대조하는
+    관문 1·4(option_gate)와 증분 반영 조건 9(input_delta)가 같이 쓴다."""
+    return max(path.hop_counts) if path.hop_counts else None
 
 
 # ── 표 읽기 ──────────────────────────────────────────────────────────────────
@@ -525,12 +550,18 @@ class Report:
         return [self.resolve(p) for p in self.info_paths(label)]
 
     def round_no(self):
-        """이 리포트의 차수. 문서 정보 표 「차수」, 없으면 파일 이름의 '-N차', 둘 다 없으면 1."""
-        m = re.search(r"(\d+)\s*차", self.info.get("차수", ""))
-        if m:
-            return int(m.group(1))
-        n = round_of_name(self.path)
+        """이 리포트의 차수. 파일 이름으로 정하고(report_round_of_name), 이름이 정해진 형식 밖일 때만 문서 정보 표 「차수」를
+        읽으며, 둘 다 없으면 1(결정 204). 「차수」 칸이 파일 이름과 다른지는 관문 1·4(option_gate)가 본다."""
+        n = report_round_of_name(self.path)
+        if n is not None:
+            return n
+        n = self.info_round()
         return n if n is not None else 1
+
+    def info_round(self):
+        """문서 정보 표 「차수」 칸의 차수. 읽지 못하면 None."""
+        m = re.search(r"(\d+)\s*차", self.info.get("차수", ""))
+        return int(m.group(1)) if m else None
 
     def _copy_base(self):  # 회차 사본 이름의 차수 앞부분 <이름>-온톨로지-설계-리포트
         return re.sub(r"(?:-\d+차)?(?:-r\d+)?$", "", nfc(os.path.splitext(os.path.basename(self.path))[0]))
@@ -608,18 +639,20 @@ class Report:
         """no 절 name 칸('개념 · 속성' 형식)의 (개념, 속성) 짝 집합."""
         return {pair for _, r in self.rows(no) for pair in concept_props(pick(r, name))}
 
-    def props(self, include_title=True):
+    def props(self, include_title=True, include_links=True):
         """설계 리포트가 밝힌 (개념, 속성) 이름 집합. 5.1절 사용 속성, 6.3절 개념·속성, 6.1절 식별 속성
-        (include_title 이면 대표 표시 속성도), 7절 연결 속성(출발·도착 개념의 속성)을 모은다."""
+        (include_title 이면 대표 표시 속성도), 7절 연결 속성(include_links 이면. 출발·도착 개념의 속성)을 모은다."""
         out = self.names("5.1", "사용 속성") | self.names("6.3", "개념·속성")
         cols = ("식별 속성", "대표 표시 속성") if include_title else ("식별 속성",)
         for _, r in self.rows("6.1"):
             concept = clean(pick(r, "개념"))
             for c in cols:
                 cell = pick(r, c)
-                if concept and not is_none(cell) and not clean(cell).startswith(PENDING):
-                    out |= {(concept, p) for p in split_items(cell) if not is_none(p)}
-        for _, r in self.rows("7"):
+                names = identifier_props(cell) if c == "식별 속성" else (
+                    [] if is_none(cell) or clean(cell).startswith(PENDING) else split_items(cell))
+                if concept:
+                    out |= {(concept, p) for p in names if not is_none(p)}
+        for _, r in self.rows("7") if include_links else ():
             joins = sorted(split_join(pick(r, "연결 속성")))
             src, dst = clean(r.get("출발", "")), clean(r.get("도착", ""))
             if len(joins) == 1 and not is_none(joins[0]):
@@ -738,6 +771,24 @@ def round_of_name(path):
     return int(m.group(1)) if m else None
 
 
+REPORT_FILE = re.compile(r"^.+-온톨로지-설계-리포트(?:-r\d+)?\.md$")   # 차수를 붙이지 않은 설계 리포트 이름(1차)
+
+
+def report_round_of_name(path):
+    """설계 리포트 파일 이름의 차수(결정 204). '-N차'·'-N차-r<n>'이면 N, '<이름>-온톨로지-설계-리포트.md'이면 1, 그 밖은 None."""
+    n = round_of_name(path)
+    if n is not None:
+        return n
+    return 1 if REPORT_FILE.match(nfc(os.path.basename(path or ""))) else None
+
+
+def prev_report_name(path, n):
+    """n차 설계 리포트(파일 이름 path)의 앞 차수 설계 리포트 파일 이름. 이름 끝 '-N차'·'-r<n>'을 떼고, 1차면 차수를 붙이지
+    않는다(결정 204)."""
+    base = re.sub(r"(?:-\d+차)?(?:-r\d+)?\.md$", "", nfc(os.path.basename(path or "")))
+    return "%s.md" % base if n - 1 <= 1 else "%s-%d차.md" % (base, n - 1)
+
+
 def old_report(rep):
     """문서 정보 표 '스킬 판본'이 재생성 경계(rc.REGENERATE_BEFORE)보다 앞인 설계 리포트인가. 읽는 쪽은 옛 형식을 읽지 않고
     재생성 멈춤으로 끝낸다. 행이 없거나 판본 형식이 아니면 거짓이다."""
@@ -824,6 +875,19 @@ def required_cq_basis(rep):
     if len(lines) != 1 or ". 필수 CQ" not in lines[0]:
         return None
     return read_basis(lines[0][len(BASIS_HEAD):].split(". 필수 CQ")[0].strip(), BASIS_KINDS)
+
+
+def required_cqs(rep):
+    """필수 CQ 번호 집합. 4절 필수 CQ 기준 줄의 등급 말로 가리고, 그 줄을 읽지 못하거나 기준이 전체 CQ이면 모든 CQ, 등급이
+    「확인 필요」인 CQ도 필수로 본다. ⑥ 개별 확인 항목(결정 182)과 빼면 필수 CQ가 답 요소를 잃는 원천 확인 항목(결정 193)이
+    같은 기준을 쓴다."""
+    basis = required_cq_basis(rep)
+    words = basis[1] if basis else ()
+    try:
+        spec = read_cq_spec(rep)
+    except ReportError:
+        spec = []
+    return {r.no for r in spec if r.no and (not words or r.grade in words or r.grade == UNSURE)}
 
 
 def required_cq_order(rep):
@@ -948,38 +1012,74 @@ def prop_keys(pairs):
     return {(c, p) for c, p in pairs}
 
 
+def squeeze_name(text):
+    """이름 대조 글자. 설계 리포트는 사람용(띄어 쓴) 이름을, 정의 문서는 공백 없는 등록 이름을 쓰므로 공백을 뺀다(결정 171)."""
+    return re.sub(r"\s+", "", text or "")
+
+
+def squeeze_name_key(key):
+    """이름이나 이름 짝(개념, 속성 등)의 공백을 뺀 대조 열쇠."""
+    return tuple(squeeze_name(k or "") for k in key) if isinstance(key, tuple) else squeeze_name(key)
+
+
+def same_name(a, b):
+    """설계 리포트 이름(또는 12절 대상)과 정의 문서 등록 이름이 같은 요소를 가리키는가. 공백을 빼고 견준다(결정 171·187)."""
+    return squeeze_name_key(a) == squeeze_name_key(b)
+
+
+_sq = squeeze_name_key
+
+
+def spaced_name_clashes(rep):
+    """설계 리포트에서 공백을 빼면 같아지는 서로 다른 이름 [(종류, 이름들)]. 개념끼리, 한 개념 안 속성끼리, 관계끼리 센다.
+    공백을 뺀 글자로 정의 문서와 견주므로(design_diff) 이런 두 이름은 정의 문서에서 가를 수 없다(결정 171)."""
+    groups = {}
+    for _, r in rep.rows("6.1"):
+        name = clean(pick(r, "개념"))
+        if name and not is_none(name):
+            groups.setdefault(("개념", squeeze_name(name)), set()).add(name)
+    for c, p in rep.props():
+        groups.setdefault(("속성", squeeze_name(c), squeeze_name(p)), set()).add("%s · %s" % (c, p))
+    for name, _, _ in rep.rel_keys("7"):
+        if name and not is_none(name):
+            groups.setdefault(("관계", squeeze_name(name)), set()).add(name)
+    return [(key[0], sorted(names)) for key, names in sorted(groups.items()) if len(names) > 1]
+
+
 def design_diff(rep, idx):
     """설계 리포트(6.1·속성·7절)와 정의 문서 색인(DefinitionIndex)의 이름 차이 [차이 한 건].
+    이름은 공백을 뺀 글자로 견준다(결정 171). 차이 행에는 더함이면 정의 문서 이름, 그 밖은 설계 리포트 이름을 적는다.
     이름이 바뀌면 짝짓지 않고 뺌·더함 두 건으로 낸다. 갈래는 더함·뺌·관계 방향·연결 속성·속성 수·구조 패턴
     가운데 하나다. 관계 방향은 출발과 도착이 맞바뀐 관계와, 7절 '방향' 칸과 정의 문서 방향 칸이 다른 관계다(두 칸은
     di.read_direct 로 규격 이름에 맞춰 견주고, 어느 한쪽을 읽지 못하면 견주지 않는다)."""
     out = []
-    want = {clean(pick(r, "개념")): r for _, r in rep.rows("6.1") if clean(pick(r, "개념"))}
-    have = {c.name: c for c in idx.concepts if c.name}
-    out += [diff_row("개념", n, "더함") for n in sorted(set(have) - set(want))]
-    out += [diff_row("개념", n, "뺌") for n in sorted(set(want) - set(have))]
-    p_want = prop_keys(rep.props())
-    p_have = prop_keys((c.name, p.name) for c in idx.concepts for p in c.children if c.name and p.name)
-    out += [diff_row("속성", k, "더함") for k in sorted(p_have - p_want)]
-    out += [diff_row("속성", k, "뺌") for k in sorted(p_want - p_have)]
+    want = {squeeze_name(clean(pick(r, "개념"))): (clean(pick(r, "개념")), r) for _, r in rep.rows("6.1") if clean(pick(r, "개념"))}
+    have = {squeeze_name(c.name): c for c in idx.concepts if c.name}
+    out += [diff_row("개념", have[n].name, "더함") for n in sorted(set(have) - set(want))]
+    out += [diff_row("개념", want[n][0], "뺌") for n in sorted(set(want) - set(have))]
+    p_want = {_sq(k): k for k in prop_keys(rep.props())}
+    p_have = {_sq(k): k for k in prop_keys((c.name, p.name) for c in idx.concepts for p in c.children if c.name and p.name)}
+    out += [diff_row("속성", p_have[k], "더함") for k in sorted(set(p_have) - set(p_want))]
+    out += [diff_row("속성", p_want[k], "뺌") for k in sorted(set(p_want) - set(p_have))]
     for n in sorted(set(want) & set(have)):      # 보조 갈래
-        written = rep.int_cell(want[n], "속성 수")
+        written = rep.int_cell(want[n][1], "속성 수")
         if written is not None and written != len([p for p in have[n].children if p.name]):
-            out.append(diff_row("개념", n, "속성 수"))
-    rels = {k: r for k, (_, r) in zip(rep.rel_keys("7"), rep.rows("7"))}
-    got = {(e.name, e.source, e.target): e for e in idx.relations}
+            out.append(diff_row("개념", want[n][0], "속성 수"))
+    rels = {_sq(k): (k, r) for k, (_, r) in zip(rep.rel_keys("7"), rep.rows("7"))}
+    got = {_sq((e.name, e.source, e.target)): e for e in idx.relations}
     for k in sorted(set(got) - set(rels)):
-        out.append(diff_row("관계", k, "관계 방향" if (k[0], k[2], k[1]) in rels else "더함"))
+        e = got[k]
+        out.append(diff_row("관계", (e.name, e.source, e.target), "관계 방향" if (k[0], k[2], k[1]) in rels else "더함"))
     for k in sorted(set(rels) - set(got)):
         if (k[0], k[2], k[1]) not in got:
-            form = clean(pick(rels[k], "구조 패턴"))
-            out.append(diff_row("관계", k, "구조 패턴" if form and not is_none(form) else "뺌",
+            form = clean(pick(rels[k][1], "구조 패턴"))
+            out.append(diff_row("관계", rels[k][0], "구조 패턴" if form and not is_none(form) else "뺌",
                                 form if form and not is_none(form) else None))
     for k in sorted(set(rels) & set(got)):
-        joins = split_join(pick(rels[k], "연결 속성"))
-        if joins and joins != {got[k].source_prop, got[k].target_prop}:
-            out.append(diff_row("관계", k, "연결 속성"))
-        want_dir, have_dir = di.read_direct(clean(rels[k].get("방향", ""))), di.read_direct(got[k].direct)
+        joins = {squeeze_name(j) for j in split_join(pick(rels[k][1], "연결 속성"))}
+        if joins and joins != {squeeze_name(got[k].source_prop), squeeze_name(got[k].target_prop)}:
+            out.append(diff_row("관계", rels[k][0], "연결 속성"))
+        want_dir, have_dir = di.read_direct(clean(rels[k][1].get("방향", ""))), di.read_direct(got[k].direct)
         if want_dir and have_dir and want_dir != have_dir:
-            out.append(diff_row("관계", k, "관계 방향"))
+            out.append(diff_row("관계", rels[k][0], "관계 방향"))
     return out
