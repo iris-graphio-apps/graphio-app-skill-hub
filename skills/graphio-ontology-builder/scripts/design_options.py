@@ -6,9 +6,11 @@
                                       [--inputs <입력 목록 파일>] [--prev-design <설계 리포트>]
                                       [--requests <수정 요청서>] [--json]
 
-    --mode create   처음 생성과 같은 출력 폴더의 승인된 재생성. 옵션을 받는다. --prev-design(앞 차수 설계 리포트)을
+    --mode create   처음 생성과 같은 작업 폴더의 승인된 재생성. 옵션을 받는다. --prev-design(앞 차수 설계 리포트)을
                     주고 옵션을 주지 않았으면 앞 차수 2절 값을 쓴다(출처 '앞 차수'). --requests(가장 높은 차수 수정 요청서)에
-                    생성부터 다시 하기로 승인한 옵션 변경 요청이 있으면 그 값을 쓴다(출처 '요청 <ID>')
+                    생성부터 다시 하기로 승인한 옵션 변경 요청이 있으면 그 값을 쓴다(출처 '요청 <ID>'). 그 옵션에 명령 인자나
+                    입력 목록 파일 값을 주었으면, 그 값이 앞 차수 2절 값이나 요청 값과 같을 때만 요청 값을 쓰고 둘 다와
+                    다르면 멈춘다(결정 247)
     --mode answers  --create --answers. 옵션을 받지 않는다. --prev-design 은 이어 가는 설계 리포트다. answers·apply·verify 는
                     준 옵션이 --prev-design 2절 값과 같으면 받고 다르면 OPTION_INPUT 이다(결정 196)
     --mode note     --note. 옵션을 받고, 받은 값은 옵션 변경 요청이 된다(detail 의 requested 와, 수정 요청서에 적을
@@ -279,6 +281,18 @@ def _prev_options(path):
         raise OptionInput("설계 리포트 2절 '%s' 행을 읽지 못했다: %s" % (e.row, e.message), path)
 
 
+def _approved_given(key, request, given_cli, given_file, prev):
+    """승인된 옵션 변경 요청이 있는 옵션 key 에 명령 인자나 입력 목록 파일 값도 주었으면, 그 값이 앞 차수 2절 값(넘어온 값)이나
+    요청 값과 같은지 본다. 둘 다와 다르면 어느 값을 쓸지 정할 수 없으므로 멈춘다(결정 247)."""
+    where, given = ("명령 인자로", given_cli[key]) if key in given_cli else ("입력 목록 파일 options 칸으로", given_file.get(key))
+    before = None if prev is None else prev.source_use if key == "source_use" else prev.max_hops
+    if given is None or given in (request[0], before):
+        return
+    raise OptionInput("%s 준 %s 값(%d)이 앞 차수 설계 리포트 2절 값(%s)과도, 생성부터 다시 하기로 승인한 요청 %d의 값(%d)과도 "
+                      "다르다. 승인된 요청 값을 쓰려면 그 옵션을 빼거나 요청 값으로 주고, 다른 값으로 바꾸려면 --note 로 "
+                      "요청한다" % (where, OPTION_KEYS[key], given, "없음" if before is None else before, request[1], request[0]))
+
+
 def resolve(mode, cli, inputs_path=None, prev_path=None, requests_path=None):
     """(Options, requested). cli 는 {'source_use': 글|None, 'max_hops': 글|None}. requested 는 note 모드에서 받은 값."""
     given_cli = {k: _cli_value(k, v) for k, v in cli.items() if v is not None}
@@ -302,12 +316,13 @@ def resolve(mode, cli, inputs_path=None, prev_path=None, requests_path=None):
     picked = {}
     approved = approved_option_changes(requests_path) if requests_path else {}
     for key, default in (("source_use", DEFAULT_SOURCE_USE), ("max_hops", DEFAULT_MAX_HOPS)):
-        if key in given_cli:
+        if key in approved:
+            picked[key] = (approved[key][0], "요청 %d" % approved[key][1])
+            _approved_given(key, approved[key], given_cli, given_file, prev)
+        elif key in given_cli:
             picked[key] = (given_cli[key], "명령 인자")
         elif key in given_file:
             picked[key] = (given_file[key], "inputs.json")
-        elif key in approved:
-            picked[key] = (approved[key][0], "요청 %d" % approved[key][1])
         elif prev is not None:
             picked[key] = ((prev.source_use, "앞 차수") if key == "source_use" else (prev.max_hops, "앞 차수"))
         else:
@@ -346,7 +361,7 @@ def _out(args, code, message, detail, hint):
 
 def main(args):
     if args.requests and args.mode != "create":
-        raise OptionInput("--requests 는 같은 출력 폴더의 승인된 재생성(--mode create)에서만 받는다")
+        raise OptionInput("--requests 는 같은 작업 폴더의 승인된 재생성(--mode create)에서만 받는다")
     opts, requested = resolve(args.mode, {"source_use": args.source_use, "max_hops": args.max_hops},
                               args.inputs, args.prev_design, args.requests)
     rows = rows_of(opts)

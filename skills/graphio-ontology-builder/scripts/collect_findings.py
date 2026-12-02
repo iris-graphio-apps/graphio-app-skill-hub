@@ -438,7 +438,7 @@ def row_numbers(numbers):
 
 
 def shown_path(path):
-    """리포트에 적을 경로. 작업 폴더 아래면 작업 폴더 기준 상대 경로로 적어 사용자 폴더 이름이 남지 않게 한다."""
+    """리포트에 적을 경로. 명령을 돌리는 폴더 아래면 그 폴더 기준 상대 경로로 적어 사용자 폴더 이름이 남지 않게 한다."""
     try:
         rel = os.path.relpath(os.path.abspath(path), os.getcwd())
     except ValueError:          # 다른 드라이브

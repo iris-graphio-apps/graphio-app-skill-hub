@@ -34,7 +34,7 @@
              12절 이번 차수 행의 멈춤 칸이 「수정 계획(N차)」, 답이 온 길이 '수정 계획'이며 회차 사본이 없다. 그 2절 값이면
              설계 리포트 차수 N이 2 이상이고 K가 N-1인지, 같은 폴더에 수정 계획서 <이름>-온톨로지-수정-계획-K차.json 이
              있는지도 대조한다(<이름>은 설계 리포트 파일 이름 <이름>-온톨로지-설계-리포트[-N차].md 에서 얻는다).
-             지나면 ⑥ 동안만 두는 출력 폴더의 입력-사본/ 을 지우고 detail 「지운 입력 사본」에 그 경로를
+             지나면 ⑥ 동안만 두는 작업 폴더의 입력-사본/ 을 지우고 detail 「지운 입력 사본」에 그 경로를
              담는다(사람용 출력이면 지웠다는 한 줄을 더 낸다). 지우지 못하면 종료 코드 4다
     검증뒤   관문 4(검증 분석 앞). 리포트 판 「검증 뒤」, 남은 「정의 문서 작성 뒤 기재」·「확인 대기」, 2절 건수와 정의 문서
              규모 표, 정의 문서와의 이름 대조(설계 리포트 먼저 차례), 입력 해시, CQ 명세에서 다시 셈한 CQ 확인
@@ -70,11 +70,12 @@
 보조 출력: --diff 는 같은 차수의 앞 사본과 지금 판의 차이를 낸다. 첫 줄은 건수이고 그 아래에 더하거나 뺀 개념·관계와
 바뀐 5.1절 행을 하나마다 한 줄로 모두 적는다. 관문 판정에 영향이 없다.
 --stage 멈춤 --stop-file <파일> 은 멈춤 질문 파일의 칸을 검사하고(① 멈춤 질문 파일이면 설계 리포트 4절 필수 CQ 기준
-줄과 필수 질문 차례 결과 줄도 센다), 통과하면 accept[] 를 멈춤 표지·설계 리포트 차수·남은 항목·파일 종류로 채우고 칸에서
+줄과 필수 질문 차례 결과 줄, 2절 옵션과 '옵션:원천 참고 범위' 항목도 센다. 승인된 재생성 차수에서 승인 요청으로 정한 옵션은
+2절 값을 그 요청 값과 대조하고 그 항목을 막는다), 통과하면 accept[] 를 멈춤 표지·설계 리포트 차수·남은 항목·파일 종류로 채우고 칸에서
 그린 글을 그 파일 text_md 에 넣고 표준 출력에 낸다. --answers <답 데이터> 를 더하면 답 데이터를 그 파일과 대조한다. 답 '나'
 행이면 바꿀 입력(inputs[])을 3절·실행 폴더·입력 목록 파일과 대조하고(입력 목록 파일은 최상위 inputs 목록만 읽음), 지나면
-input_delta.py 대응표 형식의 <이름>-입력대응-<stop>-<seq>.json 을 출력 폴더에 쓴다.
-단계 멈춤(s1·s3·s4·s5·s6)이면 그 멈춤의 걸음(STOP_STEPS)이 같은 출력 폴더의 진행 상태 파일 <이름>-진행.json 에 열려 있는지도
+input_delta.py 대응표 형식의 <이름>-입력대응-<stop>-<seq>.json 을 작업 폴더에 쓴다.
+단계 멈춤(s1·s3·s4·s5·s6)이면 그 멈춤의 걸음(STOP_STEPS)이 같은 작업 폴더의 진행 상태 파일 <이름>-진행.json 에 열려 있는지도
 세고, 열려 있지 않으면 어긋남 행에 부를 progress.py start 명령을 적는다. 되묻기 둘은 걸음을 세지 않는다. --answers 없이
 통과하면 그린 글을 쓴 뒤 진행 상태 파일에 이 멈춤을 progress.py wait 와 같은 함수로 적고(다시 돌리거나 wait 를 한 번 더
 불러도 같은 파일이다) detail 「진행 상태 파일」에 그 경로를 담는다. 사람용 출력이면 적었다는 한 줄을 표준 오류에 낸다
@@ -134,7 +135,7 @@ HINT = {EXIT_INPUT: "입력 문서나 경로를 확인한다. 생성 중에 입�
                     "단계부터 다시 한다. 검증 분석 뒤에 바뀌었으면 '--note'로 입력 변경 요청을 적는다. 설계 리포트를 고쳐 입력에 "
                     "맞추지 않는다",
         EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알린다",
-        EXIT_ENV: "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 관문을 다시 수행한다"}
+        EXIT_ENV: "작업 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 관문을 다시 수행한다"}
 
 PENDING = dri.PENDING
 PENDING_SECTIONS = ("10", "13")  # 이 표기를 절 전체에 허용. 6.1절은 대표 표시 칸만
@@ -542,6 +543,7 @@ def stage1_unlisted(rep):
 UNLISTED_KEY = "물음:%s %d줄"     # ① 명세에 없는 물음 개별 확인 항목의 열쇠(결정 192)
 UNLISTED_HEAD = "물음:"
 ADDED = "명세에 더함"
+OUT_OF_SCOPE = "이번 범위에서 제외된 CQ"     # ① 명세에 없는 물음의 셋째 선택지이자 9.1절 제외 사유 유형(결정 246)
 
 
 def unlisted_keys(rep):
@@ -549,28 +551,55 @@ def unlisted_keys(rep):
     return [UNLISTED_KEY % (q["문서"], q["줄"]) for q in stage1_unlisted(rep)]
 
 
+def unlisted_answers(rep, chosen):
+    """12절에서 대상이 '물음:' 열쇠이고 고른 값이 chosen 이며 적용 상태가 '적용'인 행의 (No., 대상 조각, 근거 칸 「」 안 물음
+    글 또는 None)."""
+    for no, row in rep.rows("12"):
+        pieces = [p for p in og.target_pieces(row) if stop_key(p).startswith(UNLISTED_HEAD)]
+        if not pieces or dri.clean(dri.pick(row, "고른 값")) != chosen or dri.clean(dri.pick(row, "적용 상태")) != og.APPLIED_STATE:
+            continue
+        found = re.search(r"「(.+?)」", dri.pick(row, "근거"))
+        yield no, pieces, (found.group(1) if found and squeeze(found.group(1)) else None)
+
+
+def quote_missing(no, chosen):
+    return {"자리": "12절 No.%s 근거" % no, "까닭": "고른 값이 '%s'인 행의 근거 칸에 물음 글 「…」이 없다. "
+                                                   "보인 근거를 '<CQ 문서> <n>줄 「<물음 글>」'로 적는다" % chosen}
+
+
+def check_unlisted_excluded(rep, res):
+    """관문 1·2. 12절에서 ① 명세에 없는 물음에 '이번 범위에서 제외된 CQ'를 고른 행마다, 9.1절에 근거 칸 「」 안 물음 글과
+    같은 물음을 항목 칸에 적고 제외 사유가 '이번 범위에서 제외된 CQ'로 시작하는 행이 있는지 본다(결정 246)."""
+    excluded = [squeeze(dri.pick(r, "항목")) for _, r in rep.rows("9.1")
+                if dri.clean(dri.pick(r, "제외 사유")).startswith(OUT_OF_SCOPE)]
+    for no, pieces, quote in unlisted_answers(rep, OUT_OF_SCOPE):
+        if quote is None:
+            res.mismatches.append(quote_missing(no, OUT_OF_SCOPE))
+        elif not any(same_question(quote, item) or same_question(item, squeeze(quote)) for item in excluded if item):
+            res.mismatches.append({"자리": "12절 No.%s %s" % (no, ", ".join(pieces)),
+                                   "까닭": "고른 값이 '%s'인 물음(「%s」)의 제외 행이 9.1절에 없다. 9.1절에 항목 칸은 그 질문 원문, "
+                                           "제외 사유 칸은 '%s(CQ 문서가 답할 수 없다고 밝힘)', 근거 칸은 CQ 문서 절인 행을 더한다"
+                                           % (OUT_OF_SCOPE, quote, OUT_OF_SCOPE)})
+
+
 def check_unlisted_added(rep, res):
     """관문 1·2. 12절에서 대상이 '물음:' 열쇠이고 고른 값이 '명세에 더함'이며 적용 상태가 '적용'인 행마다, 근거 칸 「」 안
-    물음 글이 4절 CQ 명세 질문 원문과 맞는지 본다(결정 192). 줄 번호는 CQ 문서가 바뀌면 밀리므로 글로 대조한다."""
+    물음 글이 4절 CQ 명세 질문 원문과 맞는지 본다(결정 192). 줄 번호는 CQ 문서가 바뀌면 밀리므로 글로 대조한다.
+    '이번 범위에서 제외된 CQ' 행은 9.1절과 대조한다(check_unlisted_excluded, 결정 246)."""
+    check_unlisted_excluded(rep, res)
     try:
         quotes = [q for q in (squeeze(r.text) for r in dri.read_cq_spec(rep)) if q]
     except dri.ReportError as e:
         if e.problem != dri.NO_PART:
             raise
         return      # 4절 표는 check_cq_spec 이 빠짐으로 센다
-    for no, row in rep.rows("12"):
-        pieces = [p for p in og.target_pieces(row) if p.startswith(UNLISTED_HEAD)]
-        if not pieces or dri.clean(dri.pick(row, "고른 값")) != ADDED or dri.clean(dri.pick(row, "적용 상태")) != og.APPLIED_STATE:
-            continue
-        found = re.search(r"「(.+?)」", dri.pick(row, "근거"))
-        cand = squeeze(found.group(1)) if found else ""
-        if not cand:
-            res.mismatches.append({"자리": "12절 No.%s 근거" % no, "까닭": "고른 값이 '%s'인 행의 근거 칸에 물음 글 「…」이 없다. "
-                                                                 "보인 근거를 '<CQ 문서> <n>줄 「<물음 글>」'로 적는다" % ADDED})
-        elif not any(same_question(cand, q) for q in quotes):
+    for no, pieces, quote in unlisted_answers(rep, ADDED):
+        if quote is None:
+            res.mismatches.append(quote_missing(no, ADDED))
+        elif not any(same_question(squeeze(quote), q) for q in quotes):
             res.mismatches.append({"자리": "12절 No.%s %s" % (no, ", ".join(pieces)),
                                    "까닭": "고른 값이 '%s'인 물음(「%s」)이 4절 CQ 명세 질문 원문에 없다. 그 물음을 CQ 명세 행으로 "
-                                           "더하고 건수 줄의 n을 고친다" % (ADDED, found.group(1))})
+                                           "더하고 건수 줄의 n을 고친다" % (ADDED, quote)})
 
 
 def check_cq_quotes(rep, res):
@@ -728,7 +757,7 @@ INPUT_MAP = "%s-입력대응-%s-%d.json"  # 대조를 지난 답 '나'의 바꿀
 CHOICE_IDS = "가나다라마바사아자차카타파하"
 FREE_INPUT = "직접 입력"
 STOP_NAME = re.compile(r"^(.+)-멈춤-(.+)-(\d+)\.json$")
-PROGRESS_FILE = "%s-진행.json"  # 진행 상태 파일(references/run-result-format.md 4장). 멈춤 질문 파일과 같은 출력 폴더에 있다
+PROGRESS_FILE = "%s-진행.json"  # 진행 상태 파일(references/run-result-format.md 4장). 멈춤 질문 파일과 같은 작업 폴더에 있다
 PROGRESS_SCRIPT = "python3 scripts/progress.py"
 PROGRESS_PLACE = "진행 상태 파일 열린 걸음"
 PROGRESS_WAIT = "진행 상태 파일 기다리는 멈춤"
@@ -865,7 +894,7 @@ def check_stop_file(rep, res, path):
         res.expect(STOP_HASH, report["sha12"], sha12(rep.path))
     if data.get("stop") == "s1":  # ① 멈춤 질문 파일: 사람이 ①에서 볼 기준 줄을 먼저 셈
         check_basis_line(rep, res)
-        check_no_source(rep, res, data)
+        check_options(rep, res, data)
         if KINDS["목록"](upper) and KINDS["목록"](rest):
             check_unlisted_items(rep, res, data)
     if data.get("stop") in STAGE_END:
@@ -884,16 +913,31 @@ def stop_keys(data):
     return [key_text(i.get("key")) for name in ("upper", "remaining") for i in as_list(data.get(name)) if isinstance(i, dict)]
 
 
-def check_no_source(rep, res, data):
-    """① 멈춤 질문 파일. 2절 원천 참고 범위가 3·4인데 3절에 원천 역할 문서가 없으면 OPTION_ITEM 항목이 있어야 한다."""
+def no_source(rep, value):
+    """2절 원천 참고 범위 값이 원천을 읽는데(3·4) 3절에 원천 역할 문서가 없는가."""
+    return og.opt.SOURCE_USE[value].reads_source and not og.source_documents(rep)
+
+
+def check_options(rep, res, data):
+    """① 멈춤 질문 파일의 2절 옵션. 승인된 재생성 차수에서 승인 요청으로 정한 옵션(og.requested_options)은 2절 값이 그 요청
+    값이어야 하고 ①에서 바꾸지 않으므로 OPTION_ITEM 항목을 두면 어긋남이다(결정 250·252). 그 밖에는 2절 원천 참고 범위가
+    3·4인데 3절에 원천 역할 문서가 없으면 OPTION_ITEM 항목이 있어야 한다(결정 146)."""
     try:
-        value = og.opt.read_options(rep).source_use
+        opts = og.opt.read_options(rep)
     except og.opt.OptionRowError:
         return      # 2절 행은 관문 1이 센다
-    if og.opt.SOURCE_USE[value].reads_source and not og.source_documents(rep) and OPTION_ITEM not in stop_keys(data):
+    og.check_requested_options(rep, res, opts)
+    requested = og.requested_options(rep)
+    listed = any(fixed_key(k, (OPTION_ITEM,)) for k in stop_keys(data))
+    if "source_use" in requested and listed:
+        res.mismatches.append({"자리": "%s 개별 확인 항목" % STOP_FILE,
+                               "까닭": "원천 참고 범위는 생성부터 다시 하기로 승인한 옵션 변경 요청 %d로 정한 값이라 ①에서 바꾸지 "
+                                       "않는다. key '%s' 항목을 뺀다. 원천 역할 문서가 없다는 것은 ① 요약이 알린다"
+                                       % (requested["source_use"][1], OPTION_ITEM)})
+    elif "source_use" not in requested and no_source(rep, opts.source_use) and not listed:
         res.mismatches.append({"자리": "%s 개별 확인 항목" % STOP_FILE,
                                "까닭": "원천 참고 범위가 %d인데 원천 역할 문서가 없다. key '%s' 항목(가. 원천 참고 범위를 2로 낮춤 "
-                                       "(추천), 나. 그대로 진행, 다. 직접 입력)을 둔다" % (value, OPTION_ITEM)})
+                                       "(추천), 나. 그대로 진행, 다. 직접 입력)을 둔다" % (opts.source_use, OPTION_ITEM)})
 
 
 def individual_keys(rep):
@@ -977,8 +1021,8 @@ def check_batch_rows(rep, res):
 def check_individual(rep, res, data):
     """⑥ 큰 답 파일. individual_keys 가 고른 열쇠가 remaining[] 에 모두 있어야 한다. 그 밖의 항목(근거 CQ를 잃은 요소, 스타일
     가이드 절대 규칙 위반, 문서 역할 변경 승인, 원천 참고 범위 옵션 항목)은 더 있어도 된다."""
-    have = set(stop_keys(data))
-    lost = [k for k in individual_keys(rep) if k not in have]
+    have = {stop_key(k) for k in stop_keys(data)}
+    lost = [k for k in individual_keys(rep) if stop_key(k) not in have]
     if lost:
         res.mismatches.append({"자리": "%s 'remaining[]' key" % STOP_FILE,
                                "까닭": "⑥ 개별 확인 항목에 %s가 없다. 필수 CQ 가운데 경로가 없는 CQ('CQ:<CQ 번호>')와 필수 CQ의 "
@@ -992,11 +1036,26 @@ def check_individual(rep, res, data):
         res.mismatch(cell_name(("lower", "count")), count, "일괄 확인 항목 수 %d(⑥ 요약 목록의 개념·관계·8절·9.1절·9.2절·11절 행)" % want)
 
 
+KEY_HEADS = ("물음", "CQ", "개념", "속성", "관계", "연결 키", "옵션")      # 멈춤 질문 파일 열쇠 머리말
+
+
+def stop_key(key):
+    """멈춤 질문 파일 열쇠와 설계 리포트에서 만든 열쇠를 견줄 대조 글자(결정 214 다·241). NFKC 로 바꾸고 쌍점 앞뒤와 끝의
+    빈칸을 지우며, 머리말은 대소문자를 가리지 않고 KEY_HEADS 의 글자로 둔다. CQ 열쇠는 CQ 번호를 4절과 같은 방법(cq_number)으로
+    읽어 번호 뒤 괄호 덧붙임을 떼고, 'CQ:' 머리 없이 CQ 번호만 적은 열쇠도 그 CQ 의 열쇠로 본다. 다른 번호 표기('Q01'과 'Q1')는
+    같은 열쇠로 보지 않는다."""
+    text = unicodedata.normalize("NFKC", key_text(key) or "").strip()
+    head, colon, rest = text.partition(":")
+    canon = next((h for h in KEY_HEADS if h.casefold() == head.strip().casefold()), None) if colon else None
+    if canon is None:
+        return "CQ:" + text if text and dri.cq_number(text) == text else text
+    rest = rest.strip()
+    return "%s:%s" % (canon, (dri.cq_number(rest) or rest) if canon == "CQ" else rest)
+
+
 def fixed_key(key, keys):
-    """멈춤 질문 파일 열쇠가 keys 가운데 하나인가(결정 214 다). 전각 쌍점과 쌍점 앞뒤 빈칸을 고르고, 'CQ:' 머리 없이 CQ
-    번호만 적은 열쇠도 그 CQ 의 열쇠로 본다."""
-    text = og.KEY_FORM.sub(lambda m: m.group(1) + ":", key_text(key).replace("：", ":").strip())
-    return text in keys or "CQ:" + text in keys
+    """멈춤 질문 파일 열쇠가 keys 가운데 하나인가. 두 쪽을 stop_key 로 맞춰 견준다(결정 214 다·241)."""
+    return stop_key(key) in {stop_key(k) for k in keys}
 
 
 def fixed_rows(res, data, keys, kind):
@@ -1019,23 +1078,25 @@ def fixed_item(res, data, keys, kind):
 
 def check_unlisted_items(rep, res, data):
     """① 멈춤 질문 파일. 큰 답 파일 remaining[] 에 명세에 없는 물음마다 '물음:' 열쇠 항목이 있고, 그 항목들의 선택지가
-    「CQ 아님」·「명세에 더함」·「직접 입력」 차례인지 본다(결정 192). 개별 확인 항목 파일이면 그 한 건의 선택지와 기본값을 본다."""
+    「CQ 아님」·「명세에 더함」·「이번 범위에서 제외된 CQ」·「직접 입력」 차례인지 본다(결정 192·246). 개별 확인 항목 파일이면
+    그 한 건의 선택지와 기본값을 본다."""
     keys = unlisted_keys(rep)
+    listed = {stop_key(k) for k in keys}
     if as_list(data.get("upper")):
-        asked = [k for k in stop_keys(data) if k and k.startswith(UNLISTED_HEAD)]
-        stray = [k for k in asked if k not in keys]     # 결정 214 (나)
+        asked = [k for k in stop_keys(data) if stop_key(k).startswith(UNLISTED_HEAD)]
+        stray = [k for k in asked if stop_key(k) not in listed]     # 결정 214 (나)·241
         if stray:
             res.mismatches.append({"자리": "%s 'upper[]'·'remaining[]' key" % STOP_FILE,
                                    "까닭": "명세에 없는 물음 목록(detail '%s')에 없는 열쇠가 있다(%s). 열쇠는 그 목록의 문서 이름과 "
                                            "줄 번호로 적는다" % (UNLISTED, ", ".join(stray))})
         fixed_item(res, data, asked, "명세에 없는 물음")
         return
-    have = set(stop_keys(data))
-    lost = [k for k in keys if k not in have]
+    have = {stop_key(k) for k in stop_keys(data)}
+    lost = [k for k in keys if stop_key(k) not in have]
     if lost:
         res.mismatches.append({"자리": "%s 'remaining[]' key" % STOP_FILE,
-                               "까닭": "① 개별 확인 항목에 명세에 없는 물음(%s)의 항목이 없다. 명세에 없는 물음마다 'CQ 아님'·'명세에 더함'을 "
-                                       "묻는 항목을 둔다" % ", ".join(lost)})
+                               "까닭": "① 개별 확인 항목에 명세에 없는 물음(%s)의 항목이 없다. 명세에 없는 물음마다 'CQ 아님'·'명세에 더함'·"
+                                       "'이번 범위에서 제외된 CQ'를 묻는 항목을 둔다" % ", ".join(lost)})
     fixed_rows(res, data, [k for k in have if k and k.startswith(UNLISTED_HEAD)], "명세에 없는 물음")
 
 
@@ -1059,7 +1120,7 @@ def check_stage_end(rep, res, data):
         if not key or key.startswith("CQ:"):
             continue
         picks = sorted({r.get("choice_id") for r in as_list(item.get("recommend")) if isinstance(r, dict)}, key=str)
-        if og.loses_required(rep, key) and picks != [KEEP_PLACE]:      # 결정 193
+        if og.loses_required(rep, key, stop=data["stop"]) and picks != [KEEP_PLACE]:      # 결정 193·245
             res.mismatches.append({"자리": "%s 개별 확인 항목 추천" % STOP_FILE,
                                    "까닭": "이 항목('%s')의 요소를 빼면 필수 CQ가 답 요소나 경로를 잃으므로 추천은 '%s. 원천 위치 알려 줌' 하나다(적힌 추천 %s)"
                                            % (key, KEEP_PLACE, "·".join(map(str, picks)) or "없음")})
@@ -1159,7 +1220,7 @@ def write_waiting(path, state):
 
 
 def waiting_six(rep):
-    """설계 리포트와 같은 출력 폴더의 진행 상태 파일이 ⑥ 큰 답 멈춤 질문 파일(stop s6, upper[] 0건)에서 사람의 답을 기다리고,
+    """설계 리포트와 같은 작업 폴더의 진행 상태 파일이 ⑥ 큰 답 멈춤 질문 파일(stop s6, upper[] 0건)에서 사람의 답을 기다리고,
     그 파일이 마지막 회차 사본을 남긴 파일(round_copy_file)이며 그 파일의 답 데이터를 아직 대조하지 않았는가(answered_file).
     기다리는 멈춤 칸(waiting_*)은 답을 받은 뒤에도 남으므로(앱이 그 칸으로 멈춤을 가른다) 그 칸만으로 답 전임을 가리지 않는다.
     리포트 이름이 <이름>-온톨로지-설계-리포트[-N차].md 형식이 아니거나 두 파일 가운데 하나라도 읽지 못하면 기다리지 않는다."""
@@ -1212,7 +1273,7 @@ def leave_round_copy(rep, target):
 
 
 def remove_input_copies(rep):
-    """출력 폴더의 입력-사본/ 을 지운다. 관문 2를 지나면 ⑦에 들어가고 이 폴더는 ⑥ 동안만 둔다. 지운 경로, 없었으면 None."""
+    """작업 폴더의 입력-사본/ 을 지운다. 관문 2를 지나면 ⑦에 들어가고 이 폴더는 ⑥ 동안만 둔다. 지운 경로, 없었으면 None."""
     path = os.path.join(rep.folder, idl.COPIES)
     if not os.path.isdir(path):
         return None
@@ -1395,7 +1456,7 @@ def check_answers(rep, stop, stop_path, answers_path):
                                                      "다시 묻는다")
     got = {"미리 준 답을 쓰는 항목": used, "다시 물을 항목": asked, "남은 항목의 미리 준 답": ahead}
     if stop.get("stop") in STAGE_END and any(blank(r.get("key")) and r.get("choice_id") == REST for r in rows):
-        losses = og.required_losses(rep)
+        losses = og.required_losses(rep, stop.get("stop"))      # ③ 끝은 6.1절 근거 CQ 칸으로도 가린다(결정 245)
         picked = {key_text(r.get("key")) for r in rows if not blank(r.get("key")) and r.get("choice_id") != REST}
         got[REST_KEEP] = [k for k in [now] + sorted(later, key=str)    # 같은 답에서 사람이 고른 항목은 뺀다(결정 214 사)
                           if k and k not in picked and not k.startswith("CQ:") and og.loses_required(rep, k, losses)]
@@ -1421,7 +1482,7 @@ def ask_text(item):  # 미리 준 답을 쓸지 가르는 글자: 그 항목의 
 
 
 def missing_files(row, stop_path):
-    """takes file 선택지에 함께 온 files[] 가운데 실행 폴더(출력 폴더의 위 폴더) 밖이거나 없는 경로. 상대 경로는 실행
+    """takes file 선택지에 함께 온 files[] 가운데 실행 폴더(작업 폴더의 위 폴더) 밖이거나 없는 경로. 상대 경로는 실행
     폴더 기준이다. files[] 가 비었으면 ['(없음)']. NUL 글자가 든 경로는 경로 함수가 받지 못하므로 없는 파일로 센다."""
     root = run_root(stop_path)
     files = [f for f in as_list(row.get("files")) if isinstance(f, str) and f.strip()]
@@ -1430,7 +1491,7 @@ def missing_files(row, stop_path):
     return [f for f in files if not os.path.isfile(in_run(root, f) or "")]
 
 
-def run_root(stop_path):  # 실행 폴더(출력 폴더의 위 폴더)의 실제 경로. 답 데이터의 파일 경로는 이 폴더 기준이다
+def run_root(stop_path):  # 실행 폴더(작업 폴더의 위 폴더)의 실제 경로. 답 데이터의 파일 경로는 이 폴더 기준이다
     return os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(stop_path))))
 
 
@@ -1535,7 +1596,7 @@ def input_change_faults(rep, row, stop_path, seen, listed):
 
 
 def write_input_map(rep, stop, stop_path, inputs):
-    """대조를 지난 바꿀 입력(inputs[])을 input_delta.py 대응표 형식으로 출력 폴더 <이름>-입력대응-<stop>-<seq>.json 에 쓰고
+    """대조를 지난 바꿀 입력(inputs[])을 input_delta.py 대응표 형식으로 작업 폴더 <이름>-입력대응-<stop>-<seq>.json 에 쓰고
     그 경로를 돌려준다. 바꿈은 {No.: 경로}, 더함은 3절 마지막 No. 뒤 번호로 {경로, 역할}(역할 CQ 는 자리가 cq 일 때만),
     뺌은 {뺌: 3절 옛 경로}. 경로는 설계 리포트 폴더 기준 상대 경로다(input_delta.py 가 그 기준으로 먼저 찾음)."""
     root, folder, olds = run_root(stop_path), os.path.realpath(rep.folder), report_inputs(rep)
@@ -1574,7 +1635,7 @@ UNCONFIRMED = re.compile(r"^미확인 진행\(사전 지시: (.+)\)$")          
 PLANNED = re.compile(r"^\d{4}-\d{2}-\d{2}, 수정 계획대로\(수정 계획서 (\d+)차\)$")   # 수정 계획(--apply)
 SIX_ROUND = re.compile(r"^⑥\(\d+차\)$")      # '사람 수정' 행의 멈춤 칸(서식 12절 칸 표 「멈춤」 행 예외)
 PLAN_ROUND = re.compile(r"^수정 계획\(\d+차\)$")   # --apply 가 수정 계획서대로 반영한 행의 멈춤 칸
-PLAN_FILE = "%s-온톨로지-수정-계획-%d차.json"   # fix_plan.py 가 출력 폴더에 쓰는 수정 계획서
+PLAN_FILE = "%s-온톨로지-수정-계획-%d차.json"   # fix_plan.py 가 작업 폴더에 쓰는 수정 계획서
 REASON_FORMS = ("<YYYY-MM-DD>, 확인(<n>회. <답 내역>) / 미확인 진행(사전 지시: <출처>) / "
                 "<YYYY-MM-DD>, 수정 계획대로(수정 계획서 <N>차)")
 
@@ -1643,16 +1704,31 @@ def check_reason_tail(rep, res):
             res.mismatch("12절 No.%s 정한 쪽 답이 온 길" % no, tail, " / ".join(REASON_TAILS[reason]))
 
 
-def check_summary_vs_log(rep, res):
+def carried_confirm(rep, copies):
+    """2절 설계안 확인이 앞 차수 값을 이어 둔 것인가(결정 230). 검증만 모드는 그 칸을 앞 차수 그대로 두고 ⑥을 열지 않는다.
+    2차 이상이고 이번 차수 회차 사본이 없으며 값이 같은 폴더 <N-1>차 설계 리포트의 그 값과 글자 그대로 같을 때 참이다."""
+    n = rep.round_no() or 1
+    if n < 2 or copies:
+        return False
+    value = dri.clean(rep.summary_value("설계안 확인") or "")
+    try:
+        prev = dri.read_report(os.path.join(rep.folder, dri.prev_report_name(rep.path, n)))
+    except di.ReadError:      # dri.ReportError 도 이 갈래다. 앞 차수 행 어긋남은 관문 공통 검사가 센다
+        return False
+    return bool(value) and value == dri.clean(prev.summary_value("설계안 확인") or "")
+
+
+def check_summary_vs_log(rep, res, carry=False):
     """2절 회차·건수를 회차 사본과 12절 행 수와 대조한다. 2절 설계안 확인이 수정 계획이면 그 값에 회차가 없으므로 회수 대신
-    이번 차수 회차 사본이 없는지 센다(--apply 는 ⑥을 열지 않는다)."""
+    이번 차수 회차 사본이 없는지 센다(--apply 는 ⑥을 열지 않는다). carry 는 관문 4다. 관문 4는 앞 차수 값을 이어 둔 칸(검증만
+    모드는 관문 1·2를 지나지 않고 그 칸을 앞 차수 그대로 둔다)의 회수를 견주지 않는다(결정 230). 관문 2는 ⑥을 연 차수만 받으므로 늘 견준다."""
     rows = [row for _, row in rep.rows("12")]
     copies = len(rep.round_copies())
     if copies and confirm_reason(dri.clean(rep.summary_value("설계안 확인") or ""))[0] == "수정 계획":
         res.mismatches.append({"자리": "2절 설계안 확인과 회차 사본",
                                "까닭": "수정 계획대로 고친 차수는 ⑥을 열지 않아 이번 차수 회차 사본이 없어야 하는데 %d건 있다" % copies})
-    counts = {"설계안 확인": copies,  # 회차 사본 -r<n> 수
-              "입력 문서 추가": sum(1 for row in rows if dri.clean(row.get("대상", "")).startswith("입력 문서"))}
+    counts = {} if carry and carried_confirm(rep, copies) else {"설계안 확인": copies}  # 회차 사본 -r<n> 수
+    counts["입력 문서 추가"] = sum(1 for row in rows if dri.clean(row.get("대상", "")).startswith("입력 문서"))
     if rep.summary_has("사람 수정"):  # 2절에 그 칸을 둔 경우만
         counts["사람 수정"] = sum(1 for row in rows if decided_head(row).startswith("사람 수정"))
     told = {"설계안 확인": "회차 사본 %d회", "입력 문서 추가": "12절 대상이 입력 문서인 행 %d행",  # 견준 대상(결정 178)
@@ -2364,24 +2440,36 @@ def role_line(row):
 OPTION_ROWS = (og.opt.SOURCE_ROW, og.opt.HOPS_ROW)  # ① 요약 '받은 입력'에 옮기는 2절 옵션 두 행(결정 144)
 
 
-def option_line(rep, name):
+def option_line(rep, name, requested):
+    """① 요약 '받은 입력'의 2절 옵션 한 줄. 승인 요청으로 정한 옵션(og.requested_options)이면 ①에서 바꾸지 않는 까닭과 바꾸는
+    길을 붙이고, 원천 참고 범위인데 원천 역할 문서가 없으면 그 사실도 알린다. 그 옵션에는 OPTION_ITEM 을 두지 않는다(결정 252)."""
     value = dri.clean(rep.summary_value(name))
+    key = og.opt.KEY_OF_ROW[name]
+    if key in requested:
+        asked, rid = requested[key]
+        value += (". 생성부터 다시 하기로 승인한 옵션 변경 요청 %d로 정한 값이라 이 차수에서는 바꾸지 않는다. 바꾸려면 이 차수를 "
+                  "마친 뒤 옵션 변경 요청을 새로 낸다" % rid)
+        if key == "source_use" and no_source(rep, asked):
+            value += ". 원천 역할 문서가 없어 참고할 원천이 없다"
+            if og.opt.SOURCE_USE[asked].asks_missing:
+                value += ". 만드는 요소가 모두 원천에 없는 요소가 되어 ③~⑤ 끝에서 남길지 묻는다"
     return value + (". CQ 문서가 홉 수 조건을 적은 질문은 그 조건을 따른다" if name == og.opt.HOPS_ROW else "")
 
 
 def stage1_summary(rep, stop):
     """① 요약. ⑥과 같은 두 묶음이다. 개별 확인 항목은 큰 답 파일의 remaining[](key·제목·선택지), 일괄 확인 항목은
-    '받은 입력'(문서 정보 표의 입력 행과 산출물 행, 출력 폴더)과 설계 리포트 3절 역할 판정 표(판정 근거 칸이 있는 표)의
+    '받은 입력'(문서 정보 표의 입력 행과 산출물 행, 작업 폴더)과 설계 리포트 3절 역할 판정 표(판정 근거 칸이 있는 표)의
     행이다. 머리 줄에는 설계 리포트 경로와 4절 필수 CQ 기준 줄을 모두 둔다(① 멈춤 검사가 한 줄인지 센다). --render-stage6
     길은 ① 멈춤 검사를 거치지 않으므로 줄이 없으면 경로만 둔다. 목록을 건수로 접거나 줄 끝을 자르지 않는다."""
     _, lines = item_lines(stop)
     roles = [row for _, row in rep.rows("3", col="판정 근거")]
     body = lines + ["목록으로 확인할 항목", "  받은 입력"]
     body += ["    %s: %s" % (name, said(dri.clean(rep.info[name]))) for name in RECEIVED_ROWS if name in rep.info]
-    body += ["    %s: %s" % (name, said(option_line(rep, name))) for name in OPTION_ROWS if rep.summary_has(name)]
-    body += ["    출력 폴더: %s" % rep.folder, "  역할 판정 %d건" % len(roles)] + [role_line(r) for r in roles]
+    requested = og.requested_options(rep)
+    body += ["    %s: %s" % (name, said(option_line(rep, name, requested))) for name in OPTION_ROWS if rep.summary_has(name)]
+    body += ["    작업 폴더: %s" % rep.folder, "  역할 판정 %d건" % len(roles)] + [role_line(r) for r in roles]
     unlisted = stage1_unlisted(rep)
-    if unlisted:  # 사람이 물음마다 'CQ 아님'·'명세에 더함'을 정한다(reading-input-documents.md 2장 「CQ 읽는 길」)
+    if unlisted:  # 사람이 물음마다 'CQ 아님'·'명세에 더함'·'이번 범위에서 제외된 CQ'를 정한다(결정 246, reading-input-documents.md 2장)
         body += ["  %s %d건" % (UNLISTED, len(unlisted))] + ["    %s %d줄 「%s」" % (q["문서"], q["줄"], q["글"]) for q in unlisted]
     found = dri.spec_lines(rep, dri.BASIS_HEAD)  # --render-stage6 길은 검사를 거치지 않아 줄이 없을 수 있음
     return laid([rep.path] + [said(ln[2:]) for ln in found] + body)
@@ -2428,7 +2516,7 @@ def parse_args():
     ap.add_argument("--answers", metavar="답데이터",
                     help="멈춤 답 데이터. '--stage 멈춤'에서만 준다. 고른 값·선택지가 요구한 값과 파일·'stop'·'seq'·"
                          "설계 리포트 해시를 지금 멈춤 질문 파일과 대조한다. 답 '나' 행이면 바꿀 입력(inputs[])도 대조하고, "
-                         "지나면 바꿀 입력 대응표(<이름>-입력대응-<stop>-<seq>.json)를 출력 폴더에 쓴다")
+                         "지나면 바꿀 입력 대응표(<이름>-입력대응-<stop>-<seq>.json)를 작업 폴더에 쓴다")
     ap.add_argument("--last-confirmed", metavar="파일",
                     help="마지막 확인 회차 사본. '검증뒤'에서 확인 뒤 바뀐 이름이 2절에 적혔는지 대조한다")
     ap.add_argument("--envelope", metavar="답데이터",
@@ -2530,7 +2618,7 @@ def main(args):
         if not args.definition:
             raise InputStop("검증 뒤 관문에 대조할 정의 문서가 없다", detail="--definition")
         check_after_verify(rep, res, args)
-        check_summary_vs_log(rep, res)
+        check_summary_vs_log(rep, res, carry=True)
         check_pattern_basis(rep, res, args.stage)
         check_personal_data(rep, res)
         if args.envelope:

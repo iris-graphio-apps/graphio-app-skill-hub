@@ -24,8 +24,8 @@
     규칙      DOC-01~07, DOC-11, DOC-18~22
     경우      한 규칙 안에서 문제 설명·조치가 갈리는 경우. DOC-04 는 '0건'·'2건 이상',
               DOC-05 는 ''(설명 줄 없음)·'읽히지 않는 설명', DOC-11 은 '둘째 표'·'소제목 뒤 표',
-              DOC-18 은 '[SQL] 줄'·'원천 괄호', DOC-20 은 대표 표시 속성이면서 식별 속성이 아닌 연결 속성이 있는 쪽
-              '출발 쪽'·'도착 쪽'·'양쪽'(수집 스크립트가 이 값으로 SPC-02 와의 겹침을 가른다), 나머지는 ''
+              DOC-18 은 '[SQL] 줄'·'원천 괄호', DOC-20 은 양쪽 연결 속성이 모두 식별 속성이 아닌 관계에서 대표 표시
+              속성인 쪽 '출발 쪽'·'도착 쪽'·'양쪽'(수집 스크립트가 이 값으로 SPC-02 와의 겹침을 가른다), 나머지는 ''
     위치      요소 이름과 줄 번호로 적은 위치. 형식은 definition_index.py 의 FORMS
     줄        위치에 적은 줄 번호. 요소의 제목 줄이고(DOC-19·20 은 관계 표 행 줄, DOC-21·22 는 개념 설명 줄),
               줄 단위 규칙(DOC-01~03, DOC-11, DOC-18)과 DOC-05 '읽히지 않는 설명'은 문제가 된 줄 자체다
@@ -485,20 +485,20 @@ def check(lines, blocks, idx, mark, alias_mark=ALIAS_MARK):
                 "같은 연결이면 관계 하나로 합치고 거치는 쪽이 둘이면 방향을 양방향으로 둔다. 일부러 나눈 관계면 그대로 둔다",
                 r.line, lines[r.line - 1].strip(), r.line)
 
-    # DOC-20 대표 표시 속성(이름)으로 잇는 관계. 양쪽 연결 속성 가운데 그 개념의 대표 표시 속성이면서 식별 속성이 아닌 쪽을
-    #      관계마다 한 건으로 알린다. 두 표시는 변환 스크립트처럼 첫 표에서 가린다(색인의 title_rows·pk_rows).
-    #      도착 쪽이 걸리면 규격 검사기도 코드 없는 경고(SPC-02)를 내므로 수집 스크립트가 경우 칸으로 겹침을 가른다.
-    def joins_by_title(concept, prop):
-        for c in idx.find_concepts(concept):
-            titles, pks = idx.title_rows(c) or [], idx.pk_rows(c) or []
-            if any(p.name == prop and p not in pks for p in titles):
-                return True
-        return False
+    # DOC-20 대표 표시 속성(이름)으로 잇는 관계. 양쪽 연결 속성이 모두 그 개념의 식별 속성이 아니고 그 가운데 대표 표시
+    #      속성인 쪽이 있으면 관계마다 한 건으로 알린다. 한쪽이 식별 속성이면 다른 쪽은 식별 값을 옮긴 참조 값이라 알리지
+    #      않는다(결정 251). 경우 칸은 대표 표시 속성인 쪽이다. 두 표시는 변환 스크립트처럼 첫 표에서 가린다(색인의
+    #      title_rows·pk_rows). 도착 쪽이 걸리면 규격 검사기도 코드 없는 경고(SPC-02)를 내므로 수집 스크립트가 경우 칸으로
+    #      겹침을 가른다.
+    def marked(concept, prop, rows_of):
+        return any(p.name == prop for c in idx.find_concepts(concept) for p in rows_of(c) or [])
 
     for r in idx.relations:
         if r.json is None:
             continue
-        src, tgt = joins_by_title(r.source, r.source_prop), joins_by_title(r.target, r.target_prop)
+        if marked(r.source, r.source_prop, idx.pk_rows) or marked(r.target, r.target_prop, idx.pk_rows):
+            continue
+        src, tgt = marked(r.source, r.source_prop, idx.title_rows), marked(r.target, r.target_prop, idx.title_rows)
         if not (src or tgt):
             continue
         if src and tgt:

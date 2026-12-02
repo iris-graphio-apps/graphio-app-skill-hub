@@ -6,7 +6,7 @@
     python3 scripts/progress.py <진행 상태 파일> wait <멈춤 질문 파일> [--json]
     python3 scripts/progress.py <진행 상태 파일> finish [--count <건수 이름>=<수> …] [--json]
 
-진행 상태 파일은 <출력 폴더>/<이름>-진행.json 이다.
+진행 상태 파일은 <작업 폴더>/<이름>-진행.json 이다(작업 폴더와 출력 폴더는 17 설계 문서 21장).
 
 걸음 표: 스크립트 폴더 기준 ../references/dialog-output.md 에서 「## 4. 진행 표지 줄」 절의 첫 표를 실행 때 읽는다.
 행은 definition_index.split_row 로 나누고 칸 글자는 백틱을 걷어 읽는다. 머리 칸이 (원문자, 걸음 식별자, 쓰는 차수·모드,
@@ -35,16 +35,19 @@ wait: 진행 상태 파일이 없으면 done 이 비고 stage·stage_key·step·
 읽는다(읽지 못하거나 JSON 객체가 아니면 거절). 지금 걸음이 없어도 거절하지 않는다. 실행 첫머리의 되묻기
 (overwrite)는 start roles 앞에 서기 때문이다. 멈춤 질문 파일을 읽어(읽지 못하거나 JSON 객체가 아니거나 stop 이
 s1·s3·s4·s5·s6·overwrite·unreadable 밖이면 거절) waiting_stop 에 stop 값을, waiting_file 에 그 파일 이름(경로를 뺀
-이름)을 적는다. done·stage·stage_key·step·started_at 은 그대로다(같은 출력 폴더에 남은 앞 실행의 done 을 묻기 전에
+이름)을 적는다. done·stage·stage_key·step·started_at 은 그대로다(같은 작업 폴더에 남은 앞 실행의 done 을 묻기 전에
 지우지 않음). 표준 출력에는 내지 않는다.
 
-finish: 진행 상태 파일이 없거나 지금 걸음이 없으면 거절한다. 지금 걸음이 이미 done 에 있으면 파일을 바꾸지 않고
-종료 0이다. 아니면 지금 걸음을 --count 건수와 함께 done 끝에 옮기고 waiting_stop·waiting_file 을 null 로 둔다
-(stage·stage_key·step 은 그대로). 표준 출력에는 내지 않는다.
+finish: 진행 상태 파일이 없거나 지금 걸음이 없으면 거절한다. 지금 걸음이 verify(명령의 마지막 걸음)이면 이미 done 에
+있어도 먼저 publish_outputs.check_record 로 작업 폴더(진행 상태 파일의 폴더)의 출력 기록 파일 <이름>-출력-기록.json 이
+마지막 차수와 맞는지 보고, 맞지 않으면 파일을 바꾸지 않고 종료 1 OUTPUT_NOT_COPIED 다(결정 221·238). 그 밖에 지금 걸음이
+이미 done 에 있으면 파일을 바꾸지 않고 종료 0이다. 진행 상태 파일 이름이 <이름>-진행.json 이 아니면 거절한다. 아니면 지금 걸음을 --count
+건수와 함께 done 끝에 옮기고 waiting_stop·waiting_file 을 null 로 둔다(stage·stage_key·step 은 그대로). 표준 출력에는
+내지 않는다.
 
 쓰기: 같은 폴더의 임시 파일에 쓴 뒤 os.replace 로 바꿔 넣는다. 거절·멈춤에서는 파일을 바꾸지 않는다.
 
-종료 코드: 0 통과, 2 거절(PROGRESS_INPUT), 3 처리하지 못한 예외(SKILL_UNEXPECTED)와 걸음 표가 다름
+종료 코드: 0 통과, 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED), 2 거절(PROGRESS_INPUT), 3 처리하지 못한 예외(SKILL_UNEXPECTED)와 걸음 표가 다름
 (SKILL_VERSION_MISMATCH), 4 출력 쓰기 실패(OUTPUT_WRITE_FAILED). 거절·멈춤은 표준 오류에 사람용 한 줄을 내고, --json 이면
 표준 출력에 JSON 하나(칸 code·message_ko·model_hint·detail, 통과하면 code null, detail 에 「종료 코드」와 진행 상태 파일
 경로)를 낸다.
@@ -57,6 +60,7 @@ import os
 import re
 import sys
 import tempfile
+import unicodedata
 
 import definition_index as di
 
@@ -66,6 +70,8 @@ TABLE_HEAD = ("원문자", "걸음 식별자", "쓰는 차수·모드", "done[] 
 MARKS = "①②③④⑤⑥⑦⑧"
 ALWAYS, NEVER, ON_NEW_ROUND = "늘", "아님", "--new-round를 받을 때"  # 'done[] 비움' 칸 값
 COUNT_SLOT = "<n>건"   # 진행 표지 문구의 건수 자리(references/dialog-output.md 4장 표의 `<n>건`. 칸을 읽을 때 백틱은 뗀다)
+LAST_KEY = "verify"     # 명령의 마지막 걸음. finish 가 이 걸음을 닫기 전에 출력 사본을 확인한다(결정 221)
+PROGRESS_SUFFIX = "-진행.json"
 STOP_MARKS = ("s1", "s3", "s4", "s5", "s6", "overwrite", "unreadable")
 NUMBER = re.compile(r"[0-9]+")
 
@@ -85,7 +91,12 @@ class TableMismatch(Stop):
 
 class WriteFail(Stop):
     exit, code = 4, "OUTPUT_WRITE_FAILED"
-    hint = "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 부른다"
+    hint = "작업 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 부른다"
+
+
+class NotCopied(Stop):
+    exit, code = 1, "OUTPUT_NOT_COPIED"
+    hint = "'publish_outputs.py copy <작업 폴더> <출력 폴더> --name <이름>'을 부른 뒤 'finish'를 다시 부른다"
 
 
 class Parser(argparse.ArgumentParser):
@@ -216,16 +227,33 @@ def wait(state, stop_path):
     state.update(waiting_stop=data["stop"], waiting_file=os.path.basename(stop_path))
 
 
-def finish(state, args):
-    """지금 걸음을 done 끝에 옮긴다. 이미 옮겼으면 False(파일을 바꾸지 않음)."""
+def finish(state, args, path=None):
+    """지금 걸음을 done 끝에 옮긴다. 이미 옮겼으면 False(파일을 바꾸지 않음). 지금 걸음이 verify 이고 path 를 받았으면
+    이미 옮겼어도 먼저 출력 기록 파일을 확인한다(결정 238). 1차를 끝낸 뒤 걸음을 새로 열지 않고 2차를 만들어도 복사를
+    빠뜨린 채 완료로 끝나지 못한다."""
     if state["stage_key"] is None:
         raise Stop("지금 걸음 없이 'finish'를 불렀다")
     counts = parse_counts(args.count)
+    if state["stage_key"] == LAST_KEY and path is not None:
+        check_copied(path)
     if finished(state):
         return False
     state["done"].append({"stage": state["stage"], "stage_key": state["stage_key"], "counts": counts})
     state.update(waiting_stop=None, waiting_file=None)
     return True
+
+
+def check_copied(path):
+    """진행 상태 파일 폴더(작업 폴더)의 출력 기록 파일이 마지막 차수와 맞는지 본다. 맞지 않으면 NotCopied."""
+    import publish_outputs as po
+    base = unicodedata.normalize("NFC", os.path.basename(path))
+    if not base.endswith(PROGRESS_SUFFIX) or base == PROGRESS_SUFFIX:
+        raise Stop("진행 상태 파일 이름이 '<이름>%s' 형식이 아니라 출력 기록 파일을 찾지 못했다" % PROGRESS_SUFFIX)
+    try:
+        po.check_record(os.path.dirname(os.path.abspath(path)), base[:-len(PROGRESS_SUFFIX)])
+    except po.Stop as e:
+        detail = e.detail.get("어긋남") or [v for k, v in sorted(e.detail.items())]
+        raise NotCopied("%s(%s)" % (e, "; ".join(str(x) for x in detail)))
 
 
 def write_state(path, state):
@@ -289,7 +317,7 @@ def main(argv):
             message = "기다리는 멈춤을 진행 상태 파일에 적었다"
         else:
             state = read_state(path, must=True)
-            if finish(state, args):
+            if finish(state, args, path):
                 write_state(path, state)
                 message = "지금 걸음을 'done' 끝에 옮겼다"
             else:

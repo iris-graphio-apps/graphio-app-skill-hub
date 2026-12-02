@@ -133,8 +133,9 @@ DIRECT_BY_WAYS = {frozenset("→"): "UNIDIRECTIONAL", frozenset("←"): "REVERSE
                   frozenset("→←"): "BIDIRECTIONAL"}
 # CQ 번호 패턴. 영문자 뒤에 숫자가 붙은 낱말(Q1·CQ-01·N3)과, 번호 사이에 올 수 있는 글자
 CQ_ID = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z]+-?\d+)(?![A-Za-z0-9_])")
-NUMERIC_CQ_ID = re.compile(r"(?<![\w.])(\d+)(?![\d.])")
-CQ_GAP = re.compile(r"(?:[\s,，·/;、~]|\([^)]*\)|（[^）]*）)*")
+# 결정 133·244: 가운뎃점(· ㆍ ・ ･)과 물결(~ ～ ∼ 〜)의 변형도 구분 글자다. 「ㆍ」는 한글 낱자라 \w 에 들므로 숫자 앞 글자에서 뺀다
+NUMERIC_CQ_ID = re.compile(r"(?<![^\Wㆍ])(?<!\.)(\d+)(?![\d.])")
+CQ_GAP = re.compile(r"(?:[\s,，·ㆍ・･/;、~～∼〜]|\([^)]*\)|（[^）]*）)*")
 SEPARATOR = re.compile(r":?-+:?")
 DIGITS = re.compile(r"\d+")
 
@@ -506,7 +507,7 @@ class Report:
 
     def resolve(self, path):
         """리포트에 적힌 경로를 연다. 절대 경로는 그대로, 상대 경로는 설계 리포트 폴더 기준을 먼저 보고,
-        거기 없고 작업 폴더 기준으로 있으면 그것을 쓴다."""
+        거기 없고 명령을 돌리는 폴더 기준으로 있으면 그것을 쓴다."""
         p = os.path.expanduser(clean(path or ""))
         if os.path.isabs(p):
             return p
@@ -652,15 +653,25 @@ class Report:
                     [] if is_none(cell) or clean(cell).startswith(PENDING) else split_items(cell))
                 if concept:
                     out |= {(concept, p) for p in names if not is_none(p)}
-        for _, r in self.rows("7") if include_links else ():
+        for _, _, pairs in self.link_pairs() if include_links else ():
+            out |= pairs
+        return {(c, p) for c, p in out if c and p}
+
+    def link_pairs(self):
+        """7절 행마다 (No., 관계 이름, 연결 속성 칸의 (개념, 속성) 짝 집합). 칸이 'a = b' 형식이면 (출발, a)·(도착, b),
+        이름 하나면 출발·도착 개념 모두의 그 이름이다. 칸이 '없음' 류면 빈 집합이다."""
+        out = []
+        for no, r in self.rows("7"):
             joins = sorted(split_join(pick(r, "연결 속성")))
             src, dst = clean(r.get("출발", "")), clean(r.get("도착", ""))
+            pairs = set()
             if len(joins) == 1 and not is_none(joins[0]):
-                out |= {(src, joins[0]), (dst, joins[0])}
+                pairs = {(src, joins[0]), (dst, joins[0])}
             elif len(joins) == 2:
                 a, b = [x.strip() for x in re.split(r"\s*(?:=|↔|⇔)\s*", clean(pick(r, "연결 속성")), 1)]
-                out |= {(src, a), (dst, b)}
-        return {(c, p) for c, p in out if c and p}
+                pairs = {(src, a), (dst, b)}
+            out.append((no, clean(pick(r, "관계")), {(c, p) for c, p in pairs if c and p}))
+        return out
 
     def constraint_rows(self):
         """CONSTRAINT_SECTION 절 「속성과 제약」 표의 행 [ConstraintRow]. 그 절이나 표('속성 유형' 칸이 있는 표),

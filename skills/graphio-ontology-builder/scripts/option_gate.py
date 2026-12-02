@@ -4,9 +4,11 @@
 이름 읽기(place_document)는 원천 대조 검사(source_match.py)와 증분(input_delta.py source_rows)도 같은 함수를 쓴다.
 
     import option_gate as og
-    og.check(rep, res)                  # 2절 옵션 두 행과 출처 '요청 <ID>'·차수 사이 값, 문서 정보 표 '원천 대조 보고서' 행, 5.1절 홉 수
-                                        # 상한·상한 처리, 6.5절 원천 참고 기록, 6.1절 근거 CQ, 6.3절 요구 근거, 공백을 빼면
-                                        # 같은 이름. hop_limits 목록을 돌려준다
+    og.check(rep, res)                  # 2절 옵션 두 행과 출처 '요청 <ID>'·차수 사이 값·승인된 재생성 차수의 요청 값, 문서 정보 표
+                                        # '원천 대조 보고서' 행, 5.1절 홉 수 상한·상한 처리, 6.5절 원천 참고 기록, 6.1절
+                                        # 근거 CQ, 6.3절 요구 근거, 공백을 빼면 같은 이름. hop_limits 목록을 돌려준다
+    og.requested_options(rep)           # 승인된 재생성 차수에서 승인 요청으로 정한 옵션 {key: (값, 요청 ID)}. ①에서 바꾸지 않는다
+    og.check_requested_options(rep, res, opts)  # 그 옵션의 2절 값·출처 대조. 관문 1·4와 ① 멈춤 질문 파일 검사가 부른다
     og.find_marks(cell)                 # 칸 글의 12절 표기 [(Mark, No.)]
     og.mark_fault(rep, mark, no, key)   # 표기가 12절 행과 맞으면 None, 아니면 까닭. key 는 요소·CQ 열쇠
     og.names_target(row, key)           # 12절 행의 대상·연쇄 대상 조각 가운데 key 와 공백을 빼고 같은 것이 있는가(결정 165·187)
@@ -155,9 +157,9 @@ REPORT_STEM = re.compile(r"^(.+)-온톨로지-설계-리포트(?:-[1-9]\d*차)?(
 
 
 def request_origin_fault(rep, key, value, rid):
-    """2절 출처 '요청 <ID>'가 같은 출력 폴더 수정 요청서 <N-1>차의 옵션 변경 요청(같은 옵션, 바꾼 뒤 값이 value)인지. 원천
-    참고 범위 3·4가 걸리면 생성부터 다시 하기로 승인된 요청이어야 하고, 그 밖은 '삭제'가 아닌 요청이다(결정 168). 맞으면
-    None, 아니면 까닭."""
+    """2절 출처 '요청 <ID>'가 같은 작업 폴더 수정 요청서 <N-1>차의 옵션 변경 요청(같은 옵션, 바꾼 뒤 값이 value)인지. 바뀌기
+    전 값은 같은 폴더 <N-1>차 설계 리포트 2절 값과 같아야 한다(결정 240). 원천 참고 범위 3·4가 걸리면 생성부터 다시 하기로
+    승인된 요청이어야 하고, 그 밖은 '삭제'가 아닌 요청이다(결정 168). 맞으면 None, 아니면 까닭."""
     import fix_plan as fp      # fix_plan 이 관문 모듈을 불러 쓰므로 여기서 읽는다
     n = rep.round_no() or 1
     m = REPORT_STEM.match(dri.nfc(os.path.basename(rep.path)))
@@ -175,6 +177,10 @@ def request_origin_fault(rep, key, value, rid):
         return "수정 요청서 %d차에 이 옵션을 바꾸는 옵션 변경 요청(요청 %d)이 없다" % (n - 1, rid)
     if parsed[2] != value:
         return "수정 요청서 %d차 요청 %d의 바꾼 뒤 값은 %d인데 2절 값은 %d이다" % (n - 1, rid, parsed[2], value)
+    prev = _prev_options(rep)       # 읽지 못하면 _check_prev_report 가 어긋남을 센다
+    if prev is not None and parsed[1] != getattr(prev, key):
+        return "수정 요청서 %d차 요청 %d의 바뀌기 전 값(%d)이 앞 차수 설계 리포트 2절 값(%d)과 다르다" % (
+            n - 1, rid, parsed[1], getattr(prev, key))
     if opt.needs_regen(*parsed):
         if not fp.approved_regen(row):
             return "수정 요청서 %d차의 요청(요청 %d)은 생성부터 다시 하기로 승인된 요청이 아니다" % (n - 1, rid)
@@ -209,7 +215,7 @@ def _prev_options(rep):
 
 
 def _request_rows(rep, stem, n, key):
-    """같은 출력 폴더 수정 요청서 <n>차의 key 칸(requests·applied) 목록. 읽지 못하면 None."""
+    """같은 작업 폴더 수정 요청서 <n>차의 key 칸(requests·applied) 목록. 읽지 못하면 None."""
     try:
         with open(os.path.join(rep.folder, "%s-온톨로지-수정-요청-%d차.json" % (stem, n)), encoding="utf-8") as f:
             rows = json.load(f).get(key) or []
@@ -219,7 +225,7 @@ def _request_rows(rep, stem, n, key):
 
 
 def _regenerated(rep, n):
-    """이 차수(n)가 같은 출력 폴더의 승인된 재생성으로 만든 차수인가. 수정 요청서 <n>차 applied[]에 계획 No. '재생성'이고
+    """이 차수(n)가 같은 작업 폴더의 승인된 재생성으로 만든 차수인가. 수정 요청서 <n>차 applied[]에 계획 No. '재생성'이고
     applied_edition 이 n 인 행이 있고(fix_plan.py regen --start 가 쓴다), 그 행의 요청 ID가 수정 요청서 <n-1>차에서 생성부터
     다시 하기로 승인된 요청이어야 한다(결정 204). <n>차 행만 믿으면 그 행을 지어 적어 재생성 승인을 비켜 갈 수 있다."""
     import fix_plan as fp      # fix_plan 이 관문 모듈을 불러 쓰므로 여기서 읽는다
@@ -313,6 +319,38 @@ def _check_round_values(rep, res, opts):
         res.mismatches.append({"자리": where, "까닭": "앞 차수 설계 리포트 2절 값(%d)과 다른데 출처가 '%s'이다. 차수 사이에 값을 "
                                                    "바꾸려면 옵션 변경 요청을 반영하고 출처를 '요청 <ID>'로 적는다"
                                                    % (before, origin)})
+
+
+def requested_options(rep):
+    """승인된 재생성으로 만든 차수면 수정 요청서 <N-1>차에서 생성부터 다시 하기로 승인한 옵션 변경 요청의 {key: (값, 요청 ID)},
+    아니면 빈 사전. 요청은 값을 정하는 design_options.resolve 와 같은 함수로 읽는다(결정 250). 이 옵션은 관문 1·4가 2절 값과
+    대조하고, ①에서 바꾸지 않는다(결정 252)."""
+    n = rep.round_no() or 1
+    m = REPORT_STEM.match(dri.nfc(os.path.basename(rep.path)))
+    if m is None or not _regenerated(rep, n):
+        return {}
+    try:
+        return opt.approved_option_changes(os.path.join(rep.folder, "%s-온톨로지-수정-요청-%d차.json" % (m.group(1), n - 1)))
+    except opt.OptionInput:
+        return {}   # _regenerated 가 같은 요청서를 읽었으므로 오지 않는다
+
+
+def check_requested_options(rep, res, opts):
+    """requested_options 의 옵션은 2절 값이 그 요청 값이고 출처가 '요청 <ID>'여야 한다(결정 250). 관문 1·4와 ① 멈춤 질문 파일
+    검사(결정 252)가 부른다. 모델이 넘어온 inputs.json 값을 2절에 그대로 적으면 승인한 옵션 변경이 알림 없이 빠지기 때문이다."""
+    written = {"source_use": (opts.source_use, opts.source_origin), "max_hops": (opts.max_hops, opts.hops_origin)}
+    text = {"source_use": opt.source_text, "max_hops": opt.hops_text}
+    requested = requested_options(rep)
+    for key in (k for k in ("source_use", "max_hops") if k in requested):
+        value, rid = requested[key]
+        want = (value, "요청 %d" % rid)
+        if written[key] == want:
+            continue
+        res.mismatches.append({"자리": "2절 '%s'" % opt.OPTION_KEYS[key],
+                               "까닭": "승인된 재생성 차수인데 2절 값('%s')이 수정 요청서 %d차에서 생성부터 다시 하기로 승인한 "
+                                       "요청 %d의 값과 출처가 아니다. 2절 행을 '%s'로 고친다. 이 값은 'design_options.py resolve "
+                                       "--mode create --requests <앞 차수 수정 요청서>'가 낸다"
+                                       % (text[key](*written[key]), (rep.round_no() or 1) - 1, rid, text[key](*want))})
 
 
 def _check_report_row(rep, res, opts):
@@ -432,24 +470,29 @@ def source_documents(rep):
     return out
 
 
-FILE_TOKEN = re.compile(r"^\S*\.(?:md|markdown|txt|csv|tsv|xlsx?|docx?|pdf|json|ya?ml|hwpx?)(?:\s|$)", re.I)
+PARTICLE = r"(?:의|에서|에|은|는|이|가|을|를|와|과|으로|로)"     # 확장자를 붙인 파일 이름 바로 뒤에 붙는 조사(결정 242)
+FILE_TOKEN = re.compile(r"^\S*\.(?:md|markdown|txt|csv|tsv|xlsx?|docx?|pdf|json|ya?ml|hwpx?)%s?(?:\s|$)" % PARTICLE, re.I)
 PLACE_REST = re.compile(r"^(.+?)\s+(\d+)줄$")    # 원천 위치에서 문서 이름 뒤 '<테이블 또는 문서 종류 이름> <n>줄'
 
 
 def place_document(place, names):
     """원천 위치 글이 names(원천 역할 문서 파일 이름) 가운데 어느 문서로 시작하는지 (그 파일 이름, 나머지 글). 없으면 None.
     문서 이름에 빈칸이 들 수 있으므로 첫 빈칸까지를 이름으로 읽지 않는다. 확장자를 붙인 이름과 뗀 이름 가운데 글이 그 이름과
-    빈칸으로 시작하는 가장 긴 것을 고른다(결정 167)."""
+    빈칸으로 시작하는 가장 긴 것을 고른다(결정 167). 확장자를 붙인 이름은 바로 뒤에 조사가 붙고 그 뒤가 빈칸이어도 받고
+    조사는 나머지 글에서 뗀다(결정 242)."""
     text, best = dri.nfc(place or ""), None
     for name in names:
         for spelled in (name, os.path.splitext(name)[0]):
-            if not (spelled and text.startswith(spelled) and text[len(spelled):len(spelled) + 1].isspace()):
+            if not (spelled and text.startswith(spelled)):
+                continue
+            tail = re.match(r"%s?(?=\s)" % PARTICLE if spelled == name else r"(?=\s)", text[len(spelled):])
+            if tail is None:
                 continue
             if spelled != name and FILE_TOKEN.match(text[len(spelled):].strip()):
-                continue    # 확장자를 뗀 이름 뒤에 파일 이름 토막이 이어지면 이름이 더 긴 다른 문서다('원천 구조 2.md')
+                continue    # 확장자를 뗀 이름 뒤에 파일 이름 토막이 이어지면 조사가 붙어도 이름이 더 긴 다른 문서다('원천 구조 2.md')
             if best is None or len(spelled) > len(best[1]):
-                best = (name, spelled)
-    return (best[0], text[len(best[1]):].strip()) if best else None
+                best = (name, spelled, tail.end())
+    return (best[0], text[len(best[1]) + best[2]:].strip()) if best else None
 
 
 def source_mentioned(text, names):
@@ -639,6 +682,7 @@ def check(rep, res):
     if opts is not None:
         _check_request_origins(rep, res, opts)
         _check_round_values(rep, res, opts)
+        check_requested_options(rep, res, opts)
     _check_report_row(rep, res, opts)
     try:
         spec_cqs = list(dict.fromkeys(r.no for r in dri.read_cq_spec(rep) if r.no))
@@ -653,8 +697,22 @@ def check(rep, res):
     _check_name_separators(rep, res)
     _check_concept_cqs(rep, res, spec_cqs)
     _check_added_props(rep, res, source_documents(rep))
+    _check_link_props(rep, res)
     _check_record(rep, res, opts, spec_cqs)
     return _check_hops(rep, res, opts)
+
+
+def _check_link_props(rep, res):
+    """7절 연결 속성 칸의 속성(양쪽)이 5.1절 사용 속성, 6.1절 식별 속성·대표 표시 속성, 6.3절 가운데 한 곳에 있는지 본다
+    (결정 248). 어디에도 없으면 연결에만 쓰는 속성을 6.3절에 적지 않은 것이다."""
+    own = {(dri.squeeze_name(c), dri.squeeze_name(p)) for c, p in rep.props(include_links=False)}   # 공백을 빼고 견준다(결정 171)
+    for no, rel, pairs in rep.link_pairs():
+        lost = ["%s · %s" % cp for cp in sorted(pairs) if (dri.squeeze_name(cp[0]), dri.squeeze_name(cp[1])) not in own]
+        if lost:
+            res.mismatches.append({"자리": "7절 No.%s '%s' 연결 속성" % (no, rel),
+                                   "까닭": "연결 속성 %s 속성이 5.1절 사용 속성, 6.1절 식별 속성·대표 표시 속성, 6.3절 어디에도 없다. "
+                                           "연결에만 쓰는 속성은 6.3절에 추가 사유와 요구 근거를 적는다"
+                                           % ", ".join("'%s'" % k for k in lost)})
 
 
 # ── 단계 끝 멈춤 s3·s4·s5(결정 147·148·149) ───────────────────────────────────
@@ -723,7 +781,7 @@ def stage_keys(rep, mark):
 
 
 # 선택지를 고정한 개별 확인 항목. 종류 → (선택지 이름 차례 후보, 기본값 이름). 끝 「직접 입력」은 따로 센다
-UNLISTED_CHOICES = ("CQ 아님", "명세에 더함")                     # ① 명세에 없는 물음(결정 192)
+UNLISTED_CHOICES = ("CQ 아님", "명세에 더함", "이번 범위에서 제외된 CQ")   # ① 명세에 없는 물음(결정 192·246)
 PATHLESS_CHOICES = ("경로 없음으로 둠", "고쳐서 경로를 만듦")      # ⑥ 경로 없는 필수 CQ(결정 194)
 FIXED_CHOICES = {"원천 확인": ((SOURCE_CHOICES,), "뺌"), "홉 수 상한": (HOP_CHOICES, HOP_DEFAULT),
                  "명세에 없는 물음": ((UNLISTED_CHOICES,), "CQ 아님"), "경로 없는 필수 CQ": ((PATHLESS_CHOICES,), "경로 없음으로 둠")}
@@ -752,11 +810,15 @@ def choice_fault(item):
     return labels_fault(item, "홉 수 상한" if str(item.get("key", "")).startswith("CQ:") else "원천 확인")
 
 
-def required_losses(rep):
+def required_losses(rep, stop=None):
     """빼면 필수 CQ가 답 요소나 경로를 잃는 요소의 열쇠 집합(결정 193). 필수 CQ의 5.1절 행이 응답 경로로 거치는 개념(`개념:`),
-    사용 속성 칸이나 응답 경로에 든 속성(`속성:<개념> · <속성>`), 응답 경로가 거치는 관계(`관계:`·`연결 키:`)다."""
+    사용 속성 칸이나 응답 경로에 든 속성(`속성:<개념> · <속성>`), 응답 경로가 거치는 관계(`관계:`·`연결 키:`)다. ③ 끝(stop 's3')
+    에는 5.1절 응답 경로가 아직 비어 있으므로 6.1절 근거 CQ 칸에 필수 CQ가 있는 개념도 든다(결정 245)."""
     required = dri.required_cqs(rep)
     out = set()
+    if stop == "s3":
+        out |= {element_key("개념", dri.clean(dri.pick(r, "개념")).replace("`", "")) for _, r in rep.rows("6.1")
+                if required & set(dri.cq_list(dri.pick(r, "근거 CQ"))) and dri.clean(dri.pick(r, "개념"))}
     for _, r in rep.rows("5.1"):
         if dri.cq_number(dri.pick(r, "CQ")) not in required:
             continue
@@ -767,9 +829,9 @@ def required_losses(rep):
     return {dri.squeeze_name(k) for k in out}
 
 
-def loses_required(rep, key, losses=None):
-    """key 요소를 빼면 필수 CQ가 답 요소나 경로를 잃는가. 공백을 빼고 견준다(결정 187)."""
-    return dri.squeeze_name(str(key)) in (required_losses(rep) if losses is None else losses)
+def loses_required(rep, key, losses=None, stop=None):
+    """key 요소를 빼면 필수 CQ가 답 요소나 경로를 잃는가. 공백을 빼고 견준다(결정 187). stop 은 required_losses 에 넘긴다."""
+    return dri.squeeze_name(str(key)) in (required_losses(rep, stop) if losses is None else losses)
 
 
 def link_only_props(rep):

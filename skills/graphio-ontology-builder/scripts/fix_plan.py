@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """수정 요청서·수정 계획서 JSON 을 쓰고 검사하고 옮기는 스크립트. 두 문서의 보기와 설계 리포트 12절 표도 이 스크립트가 그린다.
 
-두 문서의 원본은 출력 폴더의 JSON(<이름>-온톨로지-수정-요청-<N>차.json, <이름>-온톨로지-수정-계획-<N>차.json)이고, 보기는 같은
+두 문서의 원본은 작업 폴더의 JSON(<이름>-온톨로지-수정-요청-<N>차.json, <이름>-온톨로지-수정-계획-<N>차.json)이고, 보기는 같은
 이름의 .md 다. 보기 첫 줄은 '# <문서 이름>', 둘째 줄은 '<!-- 보기: <JSON 파일 이름> <JSON 파일 해시 앞 12자> -->' 이며 같은 JSON
 에서 늘 같은 바이트로 그린다. 모델은 보기를 손으로 쓰지 않는다.
 
@@ -13,11 +13,11 @@
     python3 fix_plan.py resolve <요청서 JSON> --id <ID> --design-report <설계 리포트> [--accept | --reject [--reason-file <파일>]]
                                 [--extra <경로> ...] [--json]
     python3 fix_plan.py drop <요청서 JSON> --id <ID> [--json]
-    python3 fix_plan.py regen <출력 폴더> [--start] [--json]
+    python3 fix_plan.py regen <작업 폴더> [--start] [--json]
     python3 fix_plan.py view <JSON> [--json]
 
 명령
-    add      행 JSON 파일(요청 행 객체의 목록, id 칸 없음)의 행마다 요청 ID 를 출력 폴더 안에서 차수를 넘어 이어 매겨 요청서에
+    add      행 JSON 파일(요청 행 객체의 목록, id 칸 없음)의 행마다 요청 ID 를 작업 폴더 안에서 차수를 넘어 이어 매겨 요청서에
              더한다. 요청서가 없으면 assets/fix-request-skeleton.json 으로 새로 만든다. 행의 글 칸에서 개인정보 패턴에 걸린 부분은
              '[개인정보 가림: <패턴 이름>]'으로 바꾸어 적는다. 수정 단계 요청(stop 이 null)의 기준 차수마다 그 차수 설계 리포트
              해시를 basis_sha12 에 채우고(이미 적힌 값은 그대로 둔다) 요청서 보기를 그린다. detail 「매긴 ID」·「기준이 다른 행」·
@@ -46,16 +46,19 @@
              남기고 '일반'으로 바꾼다. 해결 기록에는 그때의 보류 이유·해결 제안과 두 글에 나온 계획 No.를 함께 남긴다. 그 밖은
              RESOLVE_REFUSED 다. --reason-file 글은 개인정보 패턴을 가린 뒤 그대로 남긴다
     drop     삭제 표기. 보류 세 상태의 요청만 '삭제'로 바꾸고 삭제 기록(보류 이유·해결 제안 포함)을 남긴다. 그 밖은 DROP_REFUSED 다
-    regen    승인된 재생성 요청(상태 '보류(재생성 승인 필요)'이고 resolutions 마지막 행이 '승인')이 출력 폴더에서 가장 높은 차수 N
+    regen    승인된 재생성 요청(상태 '보류(재생성 승인 필요)'이고 resolutions 마지막 행이 '승인')이 작업 폴더에서 가장 높은 차수 N
              의 요청서에 있는지 알린다. --start 면 요청서 N+1차를 쓴다. 재생성 요청은 applied[] 에 계획 No. '재생성'으로 남기고,
-             반영되지 않은 '일반' 요청과 보류 요청은 상태째 ID 그대로 옮긴다. '삭제' 요청과 생성 중 요청은 옮기지 않는다
+             반영되지 않은 '일반' 요청과 보류 요청은 상태째 ID 그대로 옮긴다. '삭제' 요청과 생성 중 요청은 옮기지 않는다.
+             승인된 재생성 요청이 없으면 detail 「보관할 파일」에 작업 폴더 바로 아래의 <이름>-온톨로지-·-이름-대응표-·
+             -실행결과-·-멈춤- 파일(덮어쓰기 확인 멈춤의 -멈춤-overwrite- 파일은 뺀다)을 내고, 그 목록이 있으면 「덮어쓰기 확인」이
+             참이다(결정 232). 이름은 설계 리포트에서, 없으면 남은 산출물 이름 머리에서 읽는다
     view     JSON 하나의 보기만 다시 그린다
 
 보류 때 입력 묶음은 record 가 기준 설계 리포트 입력 확인 값 묶음의 경로와 계획서 base.cq·base.inputs 를 모아 요청의
 hold_input_paths 에 남긴 경로 목록이다. 입력 묶음 해시는 경로를 모아(resolve 는 hold_input_paths 와 --extra) 같은 파일은 한 번만
 두고 경로 글자 차례로 '<경로>\\t<파일 해시 앞 12자 또는 없음>' 줄을 이은 글의 해시 앞 12자다.
 
-모든 명령은 출력 폴더에 옛 형식(Markdown 원본) 수정 요청서(<이름>-온톨로지-수정-요청-<N>차.md 가운데 같은 이름의 .json 이 없는
+모든 명령은 작업 폴더에 옛 형식(Markdown 원본) 수정 요청서(<이름>-온톨로지-수정-요청-<N>차.md 가운데 같은 이름의 .json 이 없는
 파일)가 있으면 PLAN_INPUT 으로 멈춘다. 같은 이름의 .json 이 있는 .md 는 보기이고, 사람이 고쳤으면 check 가 PLAN_STALE 로 막는다.
 add·record·check·resolve·drop 은 가장 높은 검증 분석 결과 차수보다 낮은 차수 요청서의 보류 요청이나 '다음 차수로 미룸' 요청이
 다음 차수 요청서로 옮겨지지 않았으면 PLAN_CARRY 로 멈추고 마저 돌릴 carry 명령(경로는 셸 따옴표로 막음)을 detail 「옮길 명령」에
@@ -154,6 +157,11 @@ HASH_KEYS = ("basis_sha12", "hold_input_sha12", "input_sha12")  # 개인정보 �
 
 OWN_NAME = re.compile(r"(.+)-온톨로지-수정-(요청|계획)-([1-9]\d*)차\.json")
 REPORT_NAME = re.compile(r"(.+)-온톨로지-설계-리포트(?:-[1-9]\d*차)?\.md")
+# 덮어쓰기 확인을 승인하면 <작업 폴더>/보관/<날짜>/ 로 옮길 산출물의 이름 머리(<이름> 뒤). 덮어쓰기 확인 멈춤 질문 파일과 그 답
+# 파일은 옮기지 않는다. 진행 상태 파일(<이름>-진행.json)과 출력 기록 파일(<이름>-출력-기록.json)은 이 머리로 시작하지 않는다(결정 232)
+ARCHIVE_HEADS = ("-온톨로지-", "-이름-대응표-", "-실행결과-", "-멈춤-")
+OVERWRITE_HEAD = "-멈춤-overwrite-"
+LEFT_NAME = re.compile(r"(.+?)(?:-온톨로지-|-이름-대응표-|-실행결과-|-멈춤-)")    # 설계 리포트가 없을 때 이름을 읽는 머리
 OLD_NAME = re.compile(r".+-온톨로지-수정-요청-[1-9]\d*차\.md")
 PARTS = {"설계 리포트": ("설계-리포트", ".md"), "정의 문서": ("정의", ".md"), "검증 분석 결과": ("검증-분석-결과", ".md"),
          "수정 요청서": ("수정-요청", ".json"), "수정 계획서": ("수정-계획", ".json")}
@@ -292,7 +300,7 @@ def load_json(path, what):
 
 
 def resolve_path(folder, path):
-    """문서에 적힌 경로. 절대 경로는 그대로, 상대 경로는 출력 폴더 기준을 먼저 보고 거기 없고 작업 폴더 기준으로 있으면 그것이다."""
+    """문서에 적힌 경로. 절대 경로는 그대로, 상대 경로는 작업 폴더 기준을 먼저 보고 거기 없고 명령을 돌리는 폴더 기준으로 있으면 그것이다."""
     p = os.path.expanduser(path)
     if os.path.isabs(p):
         return p
@@ -307,7 +315,7 @@ def same_file(a, b):
 
 
 def stored_path(folder, path):
-    """문서에 적을 경로. 출력 폴더 안이면 파일 이름만, 밖이면 절대 경로다."""
+    """문서에 적을 경로. 작업 폴더 안이면 파일 이름만, 밖이면 절대 경로다."""
     full = os.path.abspath(path)
     return nfc(os.path.basename(full)) if os.path.dirname(full) == os.path.abspath(folder) else nfc(full)
 
@@ -317,7 +325,7 @@ def plan_key(plan_no):
     return (0, int(m.group(1)), "") if m else (1, 0, str(plan_no))
 
 
-# ── 출력 폴더 ─────────────────────────────────────────────────────────────────
+# ── 작업 폴더 ─────────────────────────────────────────────────────────────────
 
 def own_name(path, word):
     """요청서·계획서 JSON 이름의 (<이름>, 차수). word 는 '요청' 또는 '계획'이다."""
@@ -332,11 +340,11 @@ def listing(folder):
     try:
         return sorted(os.listdir(folder))
     except OSError as e:
-        raise Stop(PLAN_INPUT, "출력 폴더를 읽지 못했다", detail={"폴더": folder, "까닭": e.strerror or str(e)})
+        raise Stop(PLAN_INPUT, "작업 폴더를 읽지 못했다", detail={"폴더": folder, "까닭": e.strerror or str(e)})
 
 
 class Folder:
-    """출력 폴더 하나에서 <이름>-온톨로지-... 이름 규칙을 따르는 산출물을 차수별로 찾는다. 1차 산출물은 차수 없는 이름도 받는다."""
+    """작업 폴더 하나에서 <이름>-온톨로지-... 이름 규칙을 따르는 산출물을 차수별로 찾는다. 1차 산출물은 차수 없는 이름도 받는다."""
 
     def __init__(self, path, name):
         self.path, self.name = os.path.abspath(path), nfc(name)
@@ -448,7 +456,7 @@ def ensure_no_old(folder):
            and not os.path.isfile(os.path.join(folder, raw[:-len(".md")] + ".json"))]
     if old:
         raise Stop(PLAN_INPUT, "옛 형식(Markdown 원본, 「%s」 절) 수정 요청서가 있어 진행하지 않았다" % OLD_SECTION,
-                   hint="옛 형식 요청서를 '<출력 폴더>/보관/<날짜>/'로 옮긴 뒤 남은 요청을 '--note'로 다시 적게 안내한다",
+                   hint="옛 형식 요청서를 '<작업 폴더>/보관/<날짜>/'로 옮긴 뒤 남은 요청을 '--note'로 다시 적게 안내한다",
                    detail={"옛 형식 수정 요청서": old})
 
 
@@ -693,10 +701,14 @@ def request_row_faults(row, where, edition, faults, hold_hash=False):
         if isinstance(stop, dict) and stop.get("stop") in STAGE_LABELS and stop.get("label") not in STAGE_LABELS[stop["stop"]]:
             faults.append(fault(join(where, "stop.label"), "%s 요청의 멈춤 이름은 %s 가운데 하나다"
                                 % (stop["stop"], ", ".join("'%s'" % v for v in STAGE_LABELS[stop["stop"]]))))
+        batch = str(row.get("decided_by") or "").endswith(" · " + BATCH_TAIL)
         if isinstance(stop, dict) and stop.get("stop") == "s6" and stop.get("label") != SIX_LABEL \
-                and not SIX_ROUND.fullmatch(str(stop.get("label"))):
-            faults.append(fault(join(where, "stop.label"), "s6 요청의 멈춤 이름은 '%s'이거나 '⑥(<n>차)'다" % SIX_LABEL))
-        if str(row.get("decided_by") or "").endswith(" · " + BATCH_TAIL) and row.get("chosen") != "가":
+                and (batch or not SIX_ROUND.fullmatch(str(stop.get("label")))):
+            # '⑥(<n>차)'는 '사람 수정' 행의 이름이라 일괄 승인 요청은 '설계안 확인'만 받는다(결정 243)
+            faults.append(fault(join(where, "stop.label"), "정한 쪽이 '%s'로 끝나는 s6 요청(⑥ 일괄 승인)의 멈춤 이름은 '%s'다"
+                                % (BATCH_TAIL, SIX_LABEL) if batch else
+                                "s6 요청의 멈춤 이름은 '%s'이거나 '⑥(<n>차)'다" % SIX_LABEL))
+        if batch and row.get("chosen") != "가":
             faults.append(fault(join(where, "chosen"), "정한 쪽이 '%s'로 끝나는 요청(⑥ 일괄 승인)의 고른 값은 '가'다"
                                 % BATCH_TAIL))
     else:
@@ -1068,7 +1080,7 @@ def request_actions(req):
     fixing = [r for r in rows if not is_generation(r) and r["status"] == NORMAL]
     out = []
     if regen:
-        out.append("- 생성부터 다시 하기로 승인한 요청(%s)이 있다. `--create`로 같은 출력 폴더에서 생성부터 다시 한다." % ids_text(regen))
+        out.append("- 생성부터 다시 하기로 승인한 요청(%s)이 있다. `--create`로 같은 작업 폴더에서 생성부터 다시 한다." % ids_text(regen))
     for row in (r for r in rows if r["id"] in holds):
         out.append("- 요청 %d의 상태는 '%s'이다. %s 풀지 않고 지우는 명령은 `--note --drop %d`이다."
                    % (row["id"], row["status"], unlock_text(row), row["id"]))
@@ -1095,7 +1107,7 @@ def unlock_text(row):
     if row["status"] == NEED_DOC:
         return "보류 이유대로 입력 문서를 바꾼 뒤 푼다. 푸는 명령은 `--note --resolve %d`이다." % row["id"]
     if approved_regen(row):
-        return "승인했다. `--create`로 같은 출력 폴더에서 생성부터 다시 한다."
+        return "승인했다. `--create`로 같은 작업 폴더에서 생성부터 다시 한다."
     return "승인하는 명령은 `--note --resolve %d --accept`이고 거절하는 명령은 `--note --resolve %d --reject`이다." % (row["id"], row["id"])
 
 
@@ -1181,7 +1193,7 @@ def plan_actions(plan, req):
     kinds = {r["feasibility"] for r in rows}
     out = []
     if regen:
-        out.append("- 생성부터 다시 하기로 승인한 요청(%s)이 있다. `--create`로 같은 출력 폴더에서 생성부터 다시 한다. 그동안 "
+        out.append("- 생성부터 다시 하기로 승인한 요청(%s)이 있다. `--create`로 같은 작업 폴더에서 생성부터 다시 한다. 그동안 "
                    "`--apply`는 시작하지 않는다." % ids_text(regen))
     if unplanned:
         out.append("- 계획이 없는 요청(%s)이 있다. `--note`가 계획을 세운다." % ids_text(unplanned))
@@ -1281,7 +1293,7 @@ def load_request(path, edition, what="수정 요청서를", hold_hash=False):
 
 
 def request_files(folder, upto=None):
-    """출력 폴더 요청서 [(차수, 경로, JSON)]. upto 를 주면 그 차수까지다."""
+    """작업 폴더 요청서 [(차수, 경로, JSON)]. upto 를 주면 그 차수까지다."""
     out = []
     for n in folder.editions("수정 요청서"):
         if upto is None or n <= upto:
@@ -1352,7 +1364,7 @@ def cmd_add(args):
         raise form_stop("수정 요청서에 더할 행의 형식이 맞지 않아 더하지 않았다", faults)
     req["requests"].extend(fresh)
     for rid, basis in fill_basis(req, folder, fresh):
-        faults.append(fault("rows", "기준 차수의 설계 리포트가 출력 폴더에 없다", 요청_ID=rid, 기준=basis))
+        faults.append(fault("rows", "기준 차수의 설계 리포트가 작업 폴더에 없다", 요청_ID=rid, 기준=basis))
     faults += prefixed(option_basis_faults({"requests": fresh}, folder), "수정 요청서")
     faults += prefixed(request_faults(req, n, coverage=not faults), "수정 요청서")
     if faults:
@@ -1474,7 +1486,7 @@ class PlanCase:
         except Stop:
             word_name = None
         if word_name != (self.name, self.n) or os.path.dirname(os.path.abspath(self.req_path)) != self.folder_path:
-            faults.append(fault("수정 계획서 request_file", "같은 출력 폴더의 같은 차수 수정 요청서가 아니다", 적힌_값=self.plan["request_file"]))
+            faults.append(fault("수정 계획서 request_file", "같은 작업 폴더의 같은 차수 수정 요청서가 아니다", 적힌_값=self.plan["request_file"]))
         self.req = load_json(self.req_path, "수정 요청서를")
         base = self.plan["base"]
         self.base = {"설계 리포트": resolve_path(self.folder_path, base["design_report"]),
@@ -1572,7 +1584,7 @@ def cmd_record(args):
                 row["hold_input_paths"], row["hold_input_sha12"] = paths, bundle_sha12(case.folder_path, paths)
     faults, unplanned = case.form_faults(hold_hash=True, coverage=not gaps)
     for rid, basis in gaps:
-        faults.append(fault("수정 요청서 basis_sha12", "기준 확인 값이 없고 그 차수 설계 리포트도 출력 폴더에 없다", 요청_ID=rid, 기준=basis))
+        faults.append(fault("수정 요청서 basis_sha12", "기준 확인 값이 없고 그 차수 설계 리포트도 작업 폴더에 없다", 요청_ID=rid, 기준=basis))
     if faults:
         raise form_stop("수정 계획서의 형식이 맞지 않아 기록하지 않았다", faults, unplanned)
     written = [case.req_path] if write_json(req, case.req_path) else []
@@ -1619,7 +1631,7 @@ def cmd_check(args):
     exists = [p for p in (case.folder.get("설계 리포트", case.n + 1), case.folder.get("정의 문서", case.n + 1)) if p]
     if exists:
         raise Stop(APPLY_OUTPUT_EXISTS, "다음 차수 설계 리포트나 정의 문서가 이미 있어 고치기를 시작하지 않았다",
-                   hint="그 파일을 '<출력 폴더>/보관/<날짜>/'로 옮긴 뒤 '--apply'를 다시 부르게 안내한다", detail={"있는 파일": exists})
+                   hint="그 파일을 '<작업 폴더>/보관/<날짜>/'로 옮긴 뒤 '--apply'를 다시 부르게 안내한다", detail={"있는 파일": exists})
     faults, unplanned = case.form_faults(hold_hash=True)
     if faults:
         raise form_stop("수정 계획서의 형식이 맞지 않아 고치기를 시작하지 않았다", faults, unplanned,
@@ -1628,7 +1640,7 @@ def cmd_check(args):
     detail = {"막는 행": blocking}
     if any(b.get("코드") == PLAN_REGENERATE for b in blocking):
         raise Stop(PLAN_REGENERATE, "생성부터 다시 하기로 승인한 요청이 있어 계획대로 고치기를 시작하지 않았다",
-                   hint="'--create'로 같은 출력 폴더에서 생성부터 다시 하게 안내한다", detail=detail)
+                   hint="'--create'로 같은 작업 폴더에서 생성부터 다시 하게 안내한다", detail=detail)
     if blocking:
         raise Stop(PLAN_UNRESOLVED, "답이 없는 결정 필요 행이나 수정 불가 행이 남아 고치기를 시작하지 않았다",
                    hint="'막는 행'을 사람에게 보이고 '--note'로 답하거나 거두게 안내한다", detail=detail)
@@ -1672,7 +1684,7 @@ def cmd_carry(args):
     folder = Folder(folder_path, name)
     to_path = os.path.abspath(args.to)
     if own_name(to_path, "요청") != (name, n + 1) or os.path.dirname(to_path) != folder_path:
-        raise Stop(PLAN_INPUT, "옮길 요청서가 같은 출력 폴더의 다음 차수 요청서가 아니다",
+        raise Stop(PLAN_INPUT, "옮길 요청서가 같은 작업 폴더의 다음 차수 요청서가 아니다",
                    detail={"파일": to_path, "맞아야 할 이름": nfc(os.path.basename(folder.target("수정 요청서", n + 1)))})
     if not os.path.isfile(args.analysis):
         raise Stop(PLAN_INPUT, "다음 차수 검증 분석 결과를 찾지 못했다", detail={"파일": args.analysis})
@@ -1872,29 +1884,56 @@ def cmd_drop(args):
             "요청 ID %d 자리부터 끝까지 요청 순서대로 계획을 다시 세우고 'record'를 수행한다" % row["id"], detail, EXIT_PASS)
 
 
+def archive_files(folder_path, name):
+    """덮어쓰기 확인을 승인하면 보관 폴더로 옮길 작업 폴더 바로 아래 파일 경로(NFC 이름) 목록(결정 232)."""
+    out = []
+    for raw in listing(folder_path):
+        text = nfc(raw)
+        if os.path.isfile(os.path.join(folder_path, raw)) and any(text.startswith(name + h) for h in ARCHIVE_HEADS) \
+                and not text.startswith(name + OVERWRITE_HEAD):
+            out.append(os.path.join(folder_path, text))
+    return out
+
+
+def no_regen(folder_path, names, detail):
+    """승인된 재생성 요청이 없을 때의 회신. 보관할 파일이 있으면 덮어쓰기 확인을 묻는다(결정 232)."""
+    files = archive_files(folder_path, names[0]) if names else []
+    detail.update({"보관할 파일": files, "덮어쓰기 확인": bool(files)})
+    if files:
+        return (None, "승인된 재생성 요청이 없고 앞 산출물 %d건이 있다" % len(files),
+                "덮어쓰기 확인(overwrite)을 묻고, 승인하면 detail 「보관할 파일」을 <작업 폴더>/보관/<날짜>/로 옮긴 뒤 ①부터 "
+                "생성한다", detail, EXIT_PASS)
+    return None, "승인된 재생성 요청이 없고 앞 산출물도 없다", "덮어쓰기 확인 없이 ①부터 생성한다", detail, EXIT_PASS
+
+
 def cmd_regen(args):
     folder_path = os.path.abspath(args.folder)
     if not os.path.isdir(folder_path):
-        raise Stop(PLAN_INPUT, "출력 폴더를 찾지 못했다", detail={"폴더": folder_path})
+        raise Stop(PLAN_INPUT, "작업 폴더를 찾지 못했다", detail={"폴더": folder_path})
     ensure_no_old(folder_path)
     names = sorted({REPORT_NAME.fullmatch(nfc(raw)).group(1) for raw in listing(folder_path) if REPORT_NAME.fullmatch(nfc(raw))})
     if len(names) > 1:
-        raise Stop(PLAN_INPUT, "출력 폴더에 설계 리포트 이름 앞부분이 둘 이상이다", detail={"폴더": folder_path, "이름": names})
-    detail = {"승인된 재생성 요청": [], "옮긴 요청": [], "요청서": None, "쓴 파일": [], "옵션 변경": []}
-    if not names:
-        return None, "승인된 재생성 요청이 없다", "덮어쓰기 확인을 묻는다", detail, EXIT_PASS
+        raise Stop(PLAN_INPUT, "작업 폴더에 설계 리포트 이름 앞부분이 둘 이상이다", detail={"폴더": folder_path, "이름": names})
+    detail = {"승인된 재생성 요청": [], "옮긴 요청": [], "요청서": None, "쓴 파일": [], "옵션 변경": [], "보관할 파일": [],
+              "덮어쓰기 확인": False}
+    if not names:   # 설계 리포트가 없으면 남은 산출물 이름 머리에서 이름을 읽는다
+        left = sorted({LEFT_NAME.match(nfc(raw)).group(1) for raw in listing(folder_path)
+                       if LEFT_NAME.match(nfc(raw)) and os.path.isfile(os.path.join(folder_path, raw))})
+        if len(left) > 1:
+            raise Stop(PLAN_INPUT, "작업 폴더에 산출물 이름 앞부분이 둘 이상이다", detail={"폴더": folder_path, "이름": left})
+        return no_regen(folder_path, left, detail)
     folder = Folder(folder_path, names[0])
     n = folder.highest("설계 리포트")
     req_path = folder.get("수정 요청서", n)
     if req_path is None:
-        return None, "승인된 재생성 요청이 없다", "덮어쓰기 확인을 묻는다", detail, EXIT_PASS
+        return no_regen(folder_path, names, detail)
     req = load_request(req_path, n)
     approved = [r for r in req["requests"] if approved_regen(r)]
     detail.update({"승인된 재생성 요청": [r["id"] for r in approved], "요청서": req_path,
                    "옵션 변경": [{"요청 ID": r["id"], "바꿀 내용": r["change"]} for r in approved
                                  if r.get("source") == opt.OPTION_SOURCE]})
     if not approved:
-        return None, "승인된 재생성 요청이 없다", "덮어쓰기 확인을 묻는다", detail, EXIT_PASS
+        return no_regen(folder_path, names, detail)
     if not args.start:
         return (None, "승인된 재생성 요청이 있다", "덮어쓰기 확인을 묻지 않고 'regen --start'로 다음 차수 요청서를 쓴 뒤 ①부터 생성한다",
                 detail, EXIT_PASS)
@@ -1980,7 +2019,7 @@ def parse_args(argv=None):
     c.add_argument("request_json", metavar="<요청서 JSON>")
     c.add_argument("--id", required=True, type=int, metavar="<ID>")
     c = command("regen", "승인된 재생성 요청을 알리고 --start 면 다음 차수 요청서를 쓴다")
-    c.add_argument("folder", metavar="<출력 폴더>")
+    c.add_argument("folder", metavar="<작업 폴더>")
     c.add_argument("--start", action="store_true")
     command("view", "보기만 다시 그린다").add_argument("json_path", metavar="<JSON>")
     return p.parse_args(argv)
@@ -2023,7 +2062,7 @@ def main(argv=None):
     except Stop as e:
         return emit(args, e.code, e.message, e.hint or "멈춘 까닭을 사용자에게 알린다", e.detail, EXIT_OF[e.code])
     except OutputFail as e:
-        return emit(args, "OUTPUT_WRITE_FAILED", e.message, "출력 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 명령을 다시 수행한다",
+        return emit(args, "OUTPUT_WRITE_FAILED", e.message, "작업 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 명령을 다시 수행한다",
                     e.detail, EXIT_ENV)
     except Exception as e:  # 처리하지 못한 예외
         return emit(args, "SKILL_UNEXPECTED", "수정 계획 스크립트가 끝나지 못했다", "스크립트를 고치지 말고 사용자에게 알린다",

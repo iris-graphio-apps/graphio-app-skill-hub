@@ -42,7 +42,7 @@ STOP_CODE = {EXIT_BLOCKED: "SOURCE_MATCH_FAILED", EXIT_INPUT: "SOURCE_MATCH_INPU
              EXIT_ENV: "OUTPUT_WRITE_FAILED"}
 HINT = {EXIT_PASS: "원천 대조 보고서를 산출물로 낸다", EXIT_BLOCKED: "'mismatches'의 자리를 고친 뒤 이 검사를 다시 한다",
         EXIT_INPUT: "보고서·설계 리포트·정의 문서·원천 역할 문서 경로를 확인한다",
-        EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알린다", EXIT_ENV: "출력 폴더의 쓰기 권한을 확인한 뒤 다시 한다"}
+        EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알린다", EXIT_ENV: "작업 폴더의 쓰기 권한을 확인한 뒤 다시 한다"}
 TABLE = "3"
 DIFF_SECTION = "4"
 VERDICTS = og.VERDICTS

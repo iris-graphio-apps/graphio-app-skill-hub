@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_PATH = os.path.normpath(os.path.join(HERE, "..", "references", "rule-catalog.md"))
 
 # 스킬 판본. 설치된 스킬은 저장소의 registry.json 을 읽지 못하므로 스킬 폴더 안 이 한 곳에 둔다.
-# registry.json 의 version 과 같아야 한다(작업 폴더 precommit_check.py 가 대조해 본다).
+# registry.json 의 version 과 같아야 한다(저장소 graphio-ontology-builder-workspace/precommit_check.py 가 대조해 본다).
 SKILL_VERSION = "0.5.3"
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
 # 이 판본보다 앞에 만든 설계 리포트·검증 분석 결과는 읽지 않고 재생성 멈춤(OLD_OUTPUT_REGENERATE)으로 끝낸다.
