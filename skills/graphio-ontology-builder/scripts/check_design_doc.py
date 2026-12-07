@@ -19,6 +19,10 @@
 '확인 필요' 표기(DOC-10)는 지적으로 내지 않는다. 건수는 --stats 통계로, 자리마다의 목록은 --json 의 '확인 필요 자리'로 낸다.
 지적은 규칙 번호, 줄 번호, 발췌 차례로 낸다. 같은 입력이면 늘 같은 출력이다.
 
+--stats 표의 첫 행과 --json 통계의 첫 칸 '차수'는 차수 표지다. 검사한 파일 이름이 '-<N>차.md'로 끝나면 N, 그 밖은 1이다.
+round_mark 가 정의 문서 규모 표에서 그 행을 읽고, publish_outputs.py where·copy 와 check_design_report.py 관문 4가
+그 함수를 부른다(결정 278).
+
 --json 이면 지적마다 아래 칸을 낸다. 수집 스크립트가 읽는다(검증 분석 스크립트는 수집 스크립트를 거쳐 쓴다).
 
     규칙      DOC-01~07, DOC-11, DOC-18~22
@@ -268,16 +272,53 @@ def report_value(key, value):
     return value
 
 
+SCALE_HEAD = "## 규모"
+ROUND_FILE = re.compile(r"-([1-9]\d*)차\.md$")
+ROUND_CELL = re.compile(r"([1-9]\d*)차")
+
+
+def file_round(path):
+    """--stats 가 차수 표지로 그리는 차수. 파일 이름(NFC)이 '-<N>차.md'로 끝나면 N, 그 밖은 1이다(결정 278)."""
+    m = ROUND_FILE.search(unicodedata.normalize("NFC", os.path.basename(path)))
+    return int(m.group(1)) if m else 1
+
+
+def round_mark(lines):
+    """정의 문서 규모 표의 차수 표지(결정 278). 첫 '## 규모' 절의 첫 표에서 첫 칸이 '차수'인 행을 찾는다. 행이 없으면 None,
+    있으면 (차수, 둘째 칸 글)이다. 둘째 칸이 '<N>차'(N은 1 이상 정수)가 아니면 차수 자리가 None 이다."""
+    inside, table = False, None
+    for line in lines:
+        if line.startswith("## "):
+            if inside:
+                return None
+            inside = line.rstrip() == SCALE_HEAD
+            continue
+        if not inside:
+            continue
+        if line.lstrip().startswith("|"):
+            table = True
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if cells[0] == "차수":
+                text = cells[1] if len(cells) > 1 else ""
+                m = ROUND_CELL.fullmatch(text)
+                return (int(m.group(1)) if m else None, text)
+        elif table:
+            return None
+    return None
+
+
 def print_stats(st, as_markdown):
-    keys = ["개념", "속성", "관계",
-            "식별 속성이 있는 개념", "대표 표시 속성이 1건이 아닌 개념",
-            "확인 필요 표기", "자료형"]
+    keys = (["차수"] if "차수" in st else []) + [
+        "개념", "속성", "관계",
+        "식별 속성이 있는 개념", "대표 표시 속성이 1건이 아닌 개념",
+        "확인 필요 표기", "자료형"]
     if as_markdown:
         # 리포트에 그대로 붙는 표다. 리포트 작성 규칙대로 단위는 '건', 비율은 'n건 중 n건' 형식으로 낸다.
+        # 첫 행 '차수'는 차수 표지다. 사람이 옮기거나 복사해도 파일에 남아 바탕 차수를 알려 준다(결정 278)
         print("| 항목 | 값 |")
         print("|---|---|")
         for k in keys:
-            print("| %s | %s |" % (k, report_value(k, st[k])))
+            print("| %s | %s |" % (k, "%d차" % st[k] if k == "차수" else report_value(k, st[k])))
     else:
         for k in keys:
             print("  %-22s %s" % (k, st[k]))
@@ -606,7 +647,7 @@ def main():
             print("Object Type 절에서 개념을 찾지 못했다. 절 제목을 확인한다.")
         return 2
 
-    st = collect_stats(lines, blocks)
+    st = dict({"차수": file_round(args.path)}, **collect_stats(lines, blocks))
     if args.stats and not args.skill_made:
         print_stats(st, as_markdown=True)
         return 0

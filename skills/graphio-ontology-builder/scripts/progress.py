@@ -19,7 +19,8 @@ load_steps(path=None) 는 표 행 목록을 돌려준다. 행마다 원문자·�
 started_at(스크립트가 지금 시각을 초까지, 지역 시간대를 붙인 ISO 8601), done(행마다 {stage, stage_key, counts},
 counts 는 {이름: 0 이상 정수}), waiting_stop, waiting_file. 걸음 없이 wait 가 새로 만든 파일은 stage·stage_key·step·
 started_at 이 null 이다. JSON 은 ensure_ascii 거짓, 들여쓰기 2, 끝에 줄 바꿈 하나로 쓴다.
-멈춤 질문 파일 검사는 round_copy_file·answered_file 칸도 적는다(check_design_report.py). 이 스크립트는 두 칸을 그대로 둔다.
+멈춤 질문 파일 검사는 round_copy_file·answered_file 칸도 적는다(check_design_report.py). done[]를 비우는 start 는 두 칸이
+있으면 null 로 비우고(지난 흐름의 회차 사본과 답 파일을 새 흐름에 남기지 않는다, 결정 283), 그 밖에는 두 칸을 그대로 둔다.
 
 start: 걸음 식별자가 표에 없거나, 문구에 <n>건 자리가 있는데 --n 이 없거나 없는데 --n 을 받았거나, --n·--count 값이
 0 이상 정수 글자가 아니거나(--count 는 <비지 않은 건수 이름>=<수>), --new-round 를 「done[] 비움」 칸이 「--new-round를
@@ -38,10 +39,12 @@ s1·s3·s4·s5·s6·overwrite·unreadable 밖이면 거절) waiting_stop 에 sto
 이름)을 적는다. done·stage·stage_key·step·started_at 은 그대로다(같은 작업 폴더에 남은 앞 실행의 done 을 묻기 전에
 지우지 않음). 표준 출력에는 내지 않는다.
 
-finish: 진행 상태 파일이 없거나 지금 걸음이 없으면 거절한다. 지금 걸음이 verify(명령의 마지막 걸음)이면 이미 done 에
-있어도 먼저 publish_outputs.check_record 로 작업 폴더(진행 상태 파일의 폴더)의 출력 기록 파일 <이름>-출력-기록.json 이
-마지막 차수와 맞는지 보고, 맞지 않으면 파일을 바꾸지 않고 종료 1 OUTPUT_NOT_COPIED 다(결정 221·238). 그 밖에 지금 걸음이
-이미 done 에 있으면 파일을 바꾸지 않고 종료 0이다. 진행 상태 파일 이름이 <이름>-진행.json 이 아니면 거절한다. 아니면 지금 걸음을 --count
+finish: 진행 상태 파일이 없거나 지금 걸음이 없으면 거절한다. 지금 걸음과 관계없이, 이미 done 에 있어도 먼저
+publish_outputs.check_record 로 작업 폴더(진행 상태 파일의 폴더)의 출력 기록 파일 <이름>-출력-기록.json 이 마지막 차수와
+맞는지 보고, 이어서 같은 작업 폴더에서 출력 기록 파일이 있는 다른 이름도 publish_outputs.check_other_records 로 본다.
+하나라도 맞지 않으면 파일을 바꾸지 않고 종료 1 OUTPUT_NOT_COPIED 이고 어긋남에 그 이름을 붙인다(결정 221·238·259). 그 밖에
+지금 걸음이 이미 done 에 있으면 파일을 바꾸지 않고 종료 0이다. 지금 걸음이 verify 가 아니면 파일을 바꾸지 않고
+거절한다(결정 356). 진행 상태 파일 이름이 <이름>-진행.json 이 아니면 거절한다. 아니면 지금 걸음을 --count
 건수와 함께 done 끝에 옮기고 waiting_stop·waiting_file 을 null 로 둔다(stage·stage_key·step 은 그대로). 표준 출력에는
 내지 않는다.
 
@@ -70,7 +73,6 @@ TABLE_HEAD = ("원문자", "걸음 식별자", "쓰는 차수·모드", "done[] 
 MARKS = "①②③④⑤⑥⑦⑧"
 ALWAYS, NEVER, ON_NEW_ROUND = "늘", "아님", "--new-round를 받을 때"  # 'done[] 비움' 칸 값
 COUNT_SLOT = "<n>건"   # 진행 표지 문구의 건수 자리(references/dialog-output.md 4장 표의 `<n>건`. 칸을 읽을 때 백틱은 뗀다)
-LAST_KEY = "verify"     # 명령의 마지막 걸음. finish 가 이 걸음을 닫기 전에 출력 사본을 확인한다(결정 221)
 PROGRESS_SUFFIX = "-진행.json"
 STOP_MARKS = ("s1", "s3", "s4", "s5", "s6", "overwrite", "unreadable")
 NUMBER = re.compile(r"[0-9]+")
@@ -208,6 +210,9 @@ def start(state, steps, args):
         raise Stop("'finish'로 끝난 진행 상태 파일에 '늘'이 아닌 걸음을 '--new-round' 없이 열었다: %s" % step.key)
     if fresh:
         state["done"] = []
+        for key in ("answered_file", "round_copy_file"):
+            if key in state:
+                state[key] = None
     else:
         if state["stage_key"] is not None and not finished(state):
             state["done"].append({"stage": state["stage"], "stage_key": state["stage_key"], "counts": counts})
@@ -228,32 +233,43 @@ def wait(state, stop_path):
 
 
 def finish(state, args, path=None):
-    """지금 걸음을 done 끝에 옮긴다. 이미 옮겼으면 False(파일을 바꾸지 않음). 지금 걸음이 verify 이고 path 를 받았으면
-    이미 옮겼어도 먼저 출력 기록 파일을 확인한다(결정 238). 1차를 끝낸 뒤 걸음을 새로 열지 않고 2차를 만들어도 복사를
-    빠뜨린 채 완료로 끝나지 못한다."""
+    """지금 걸음을 done 끝에 옮긴다. 이미 옮겼으면 False(파일을 바꾸지 않음). path 를 받았으면 걸음과 관계없이, 이미
+    옮겼어도 먼저 출력 기록 파일을 확인한다(결정 238·259). 1차를 끝낸 뒤 어느 걸음을 열고 2차를 만들어도 복사를 빠뜨린 채
+    완료로 끝나지 못한다."""
     if state["stage_key"] is None:
         raise Stop("지금 걸음 없이 'finish'를 불렀다")
     counts = parse_counts(args.count)
-    if state["stage_key"] == LAST_KEY and path is not None:
+    if path is not None:
         check_copied(path)
     if finished(state):
         return False
+    if state["stage_key"] != "verify":
+        raise Stop("'finish'는 ⑧ verify 걸음을 닫는다. 지금 걸음이 '%s'이다. 'start verify'를 먼저 부른다" % state["stage_key"])
     state["done"].append({"stage": state["stage"], "stage_key": state["stage_key"], "counts": counts})
     state.update(waiting_stop=None, waiting_file=None)
     return True
 
 
 def check_copied(path):
-    """진행 상태 파일 폴더(작업 폴더)의 출력 기록 파일이 마지막 차수와 맞는지 본다. 맞지 않으면 NotCopied."""
+    """진행 상태 파일 폴더(작업 폴더)의 출력 기록 파일이 마지막 차수와 맞는지 보고, 같은 작업 폴더에서 출력 기록 파일이 있는
+    다른 이름도 본다(결정 259). 하나라도 맞지 않으면 어긋남을 모아 NotCopied."""
     import publish_outputs as po
     base = unicodedata.normalize("NFC", os.path.basename(path))
     if not base.endswith(PROGRESS_SUFFIX) or base == PROGRESS_SUFFIX:
         raise Stop("진행 상태 파일 이름이 '<이름>%s' 형식이 아니라 출력 기록 파일을 찾지 못했다" % PROGRESS_SUFFIX)
-    try:
-        po.check_record(os.path.dirname(os.path.abspath(path)), base[:-len(PROGRESS_SUFFIX)])
-    except po.Stop as e:
-        detail = e.detail.get("어긋남") or [v for k, v in sorted(e.detail.items())]
-        raise NotCopied("%s(%s)" % (e, "; ".join(str(x) for x in detail)))
+    work, name = os.path.dirname(os.path.abspath(path)), base[:-len(PROGRESS_SUFFIX)]
+    faults, hints = [], []
+    for check in (lambda: po.check_record(work, name), lambda: po.check_other_records(work, name)):
+        try:
+            check()
+        except po.Stop as e:
+            detail = e.detail.get("어긋남") or [v for k, v in sorted(e.detail.items())]
+            faults.append("%s(%s)" % (e, "; ".join(str(x) for x in detail)))
+            hints.append(e.hint if isinstance(e, po.NotCopied) and e.hint != po.NotCopied.hint else NotCopied.hint)
+    if faults:
+        err = NotCopied("; ".join(faults))
+        err.hint = ". ".join(dict.fromkeys(hints))
+        raise err
 
 
 def write_state(path, state):

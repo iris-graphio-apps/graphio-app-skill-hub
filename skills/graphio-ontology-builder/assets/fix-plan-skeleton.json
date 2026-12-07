@@ -9,7 +9,8 @@
     "definition": "<정의 문서 경로>",
     "analysis": "<검증 분석 결과 경로>",
     "cq": [],
-    "inputs": []
+    "inputs": [],
+    "new_inputs": {}
   },
   "plan_round": 0,
   "basis_sha12": {},

@@ -8,11 +8,12 @@
                                         # '원천 대조 보고서' 행, 5.1절 홉 수 상한·상한 처리, 6.5절 원천 참고 기록, 6.1절
                                         # 근거 CQ, 6.3절 요구 근거, 공백을 빼면 같은 이름. hop_limits 목록을 돌려준다
     og.requested_options(rep)           # 승인된 재생성 차수에서 승인 요청으로 정한 옵션 {key: (값, 요청 ID)}. ①에서 바꾸지 않는다
+    og.regenerated(rep, n)              # n차가 같은 작업 폴더의 승인된 재생성으로 만든 차수인가(결정 204·262·263)
     og.check_requested_options(rep, res, opts)  # 그 옵션의 2절 값·출처 대조. 관문 1·4와 ① 멈춤 질문 파일 검사가 부른다
     og.find_marks(cell)                 # 칸 글의 12절 표기 [(Mark, No.)]
     og.mark_fault(rep, mark, no, key)   # 표기가 12절 행과 맞으면 None, 아니면 까닭. key 는 요소·CQ 열쇠
     og.names_target(row, key)           # 12절 행의 대상·연쇄 대상 조각 가운데 key 와 공백을 빼고 같은 것이 있는가(결정 165·187)
-    og.place_document(place, names)     # 원천 위치 글의 (문서 이름, 나머지). 빈칸 든 문서 이름을 받는다(결정 167)
+    og.place_document(place, names)     # 원천 위치 글의 (문서 이름, 나머지). 빈칸 든 문서 이름을 받고 가장 긴 표기 하나만 본다(결정 167·268)
     og.source_mentioned(text, names)    # 글이 원천 역할 문서를 가리키는가. 확장자를 뗀 이름의 원천 위치도 본다(결정 189)
 
 res 는 principle_gate 와 같은 관문 결과(missing 문자열 목록, mismatches {"자리", "까닭"} 목록)이고 여기서는 더하기만 한다.
@@ -31,6 +32,9 @@ import design_report_index as dri
 # ── 12절 표기(결정 130·150·161·163) ───────────────────────────────────────────
 LOG_SECTION = "12"
 APPLIED_STATE = "적용"
+# 12절 적용 상태 닫힌 값. 수정 요청서(fix_plan.REQUEST_ROW)와 관문이 이 목록 하나를 읽는다(결정 264)
+APPLIED_STATES = (APPLIED_STATE, "적용 안 됨(대상이 사라짐)", "적용 안 됨(입력 변경 필요)")
+UNLISTED_STOP = "참고 문서 역할 가리기(①)"     # ① 명세에 없는 물음 행과 ① 홉 수 행의 멈춤 이름(결정 192·264·275)
 SOURCE_STOPS = ("원천 확인(③)", "원천 확인(④)", "원천 확인(⑤)")
 HOP_STOP = "홉 수 상한(⑤)"
 FROM_STOP = ("사람", "기본값(사람 확인 없음)")    # 새 멈춤 답의 정한 쪽 앞머리
@@ -54,6 +58,9 @@ MARK_RE = re.compile(r"(%s)\(12절 No\.\s*([^)\s][^)]*?)\s*\)" % "|".join(re.esc
 KEEP, DROP, FIXED, EXCEPT, SHORTCUT, DIRECT = (MARK_BY_NAME[n] for n in ("원천에 없음 · 남김", "원천에 없음 · 뺌", "원천 위치 정정",
                                                                          "상한 예외", "지름길 관계", "직접 입력"))
 SOURCE_MARKS, HOP_MARKS = (KEEP, DROP, FIXED, DIRECT), (EXCEPT, SHORTCUT, DIRECT)
+# ① 홉 수 답으로 정한 5.1절 홉 수 상한 칸의 표기(결정 275). 칸 형식이 다르므로 MARKS(MARK_RE)에 넣지 않고 mark_fault 로만 대조한다
+OPTION_PICK = Mark(opt.HOP_PICK_OPTION, (UNLISTED_STOP,), opt.HOP_PICK_OPTION, ("사람",))
+DIRECT_PICK = Mark(opt.HOP_PICK_DIRECT, (UNLISTED_STOP,), opt.HOP_PICK_DIRECT, ("사람",))
 
 
 def find_marks(cell):
@@ -62,7 +69,7 @@ def find_marks(cell):
 
 # 12절 대상·연쇄 대상 칸을 조각으로 나누는 구분 글자. ' · '는 속성 열쇠 안에 쓰여 구분 글자가 아니다(결정 165)
 TARGET_SPLIT = re.compile(r"\s*(?:[,;、]|<br\s*/?>)\s*")
-KEY_FORM = re.compile(r"^(개념|속성|관계|연결 키|CQ)\s*:\s*")
+KEY_FORM = re.compile(r"^(개념|속성|관계|연결 키|CQ|홉 수)\s*:\s*")
 FREE_HEAD = re.compile(r"^(?:\d+(?:\.\d+)*절\s*(?:No\.\s*\S+)?\s*)?(?:(?:개념|속성|관계|연결 키)\s+)?")
 
 
@@ -114,7 +121,7 @@ def mark_fault(rep, mark, no, key, what="이 요소의 열쇠가", free_name=Non
         return "12절 No.%s 행의 정한 쪽이 %s(으)로 시작하지 않는다(적힌 값 '%s')" % (no, _quoted(mark.decided), decided)
     if state != APPLIED_STATE:
         return "12절 No.%s 행의 적용 상태가 '%s'이 아니다(적힌 값 '%s')" % (no, APPLIED_STATE, state)
-    if mark is DIRECT and no_words(dri.pick(row, "원문")):
+    if mark in (DIRECT, DIRECT_PICK) and no_words(dri.pick(row, "원문")):
         return "12절 No.%s 행의 원문 칸에 사람이 쓴 글이 없다" % no
     if not names_target(row, key, free_name):
         return "12절 No.%s 행의 대상과 연쇄 대상에 %s 없다('%s')" % (no, what, key)
@@ -159,7 +166,8 @@ REPORT_STEM = re.compile(r"^(.+)-온톨로지-설계-리포트(?:-[1-9]\d*차)?(
 def request_origin_fault(rep, key, value, rid):
     """2절 출처 '요청 <ID>'가 같은 작업 폴더 수정 요청서 <N-1>차의 옵션 변경 요청(같은 옵션, 바꾼 뒤 값이 value)인지. 바뀌기
     전 값은 같은 폴더 <N-1>차 설계 리포트 2절 값과 같아야 한다(결정 240). 원천 참고 범위 3·4가 걸리면 생성부터 다시 하기로
-    승인된 요청이어야 하고, 그 밖은 '삭제'가 아닌 요청이다(결정 168). 맞으면 None, 아니면 까닭."""
+    승인된 요청이어야 하고 이번 차수도 같은 폴더의 승인된 재생성으로 만든 차수여야 한다(결정 262). 그 밖은 상태가 '일반'인
+    요청이다(결정 168). 맞으면 None, 아니면 까닭."""
     import fix_plan as fp      # fix_plan 이 관문 모듈을 불러 쓰므로 여기서 읽는다
     n = rep.round_no() or 1
     m = REPORT_STEM.match(dri.nfc(os.path.basename(rep.path)))
@@ -174,7 +182,9 @@ def request_origin_fault(rep, key, value, rid):
     row = next((r for r in rows if isinstance(r, dict) and r.get("id") == rid), None)
     parsed = opt.parse_change(row.get("change")) if row and row.get("source") == opt.OPTION_SOURCE else None
     if parsed is None or parsed[0] != key:
-        return "수정 요청서 %d차에 이 옵션을 바꾸는 옵션 변경 요청(요청 %d)이 없다" % (n - 1, rid)
+        regen = (". 승인된 재생성 차수는 `resolve --mode create`가 낸 rows를 적는다(앞 차수 값이면 '앞 차수')"
+                 if regenerated(rep, n) else "")     # 결정 284: 앞 차수 행을 출처째 옮긴 재생성 차수
+        return "수정 요청서 %d차에 이 옵션을 바꾸는 옵션 변경 요청(요청 %d)이 없다%s" % (n - 1, rid, regen)
     if parsed[2] != value:
         return "수정 요청서 %d차 요청 %d의 바꾼 뒤 값은 %d인데 2절 값은 %d이다" % (n - 1, rid, parsed[2], value)
     prev = _prev_options(rep)       # 읽지 못하면 _check_prev_report 가 어긋남을 센다
@@ -184,14 +194,21 @@ def request_origin_fault(rep, key, value, rid):
     if opt.needs_regen(*parsed):
         if not fp.approved_regen(row):
             return "수정 요청서 %d차의 요청(요청 %d)은 생성부터 다시 하기로 승인된 요청이 아니다" % (n - 1, rid)
+        if not regenerated(rep, n):     # 결정 262: --apply 차수나 재생성 표지 없는 차수가 승인 값을 쓰면 ②~⑤를 새 전제로 다시 보지 않는다
+            keep = "" if prev is None else " 2절 행을 앞 차수 값('%s') 그대로 둔다" % opt.source_text(prev.source_use, prev.source_origin)
+            return ("수정 요청서 %d차 요청 %d은 원천 참고 범위 3·4가 걸려 생성부터 다시 하는 차수에서만 쓰는데, 이 차수는 같은 작업 "
+                    "폴더의 승인된 재생성으로 만든 차수가 아니다(수정 요청서 %d차 applied[]에 %d차에서 승인된 재생성 요청을 가리키는 "
+                    "'재생성' 행이 없다).%s" % (n - 1, rid, n, n - 1, keep))
     elif row.get("status") != fp.NORMAL:     # 결정 168·202: 재생성 승인이 필요 없는 옵션 변경은 '일반'만
         return "수정 요청서 %d차 요청 %d의 상태('%s')가 '일반'이 아니다" % (n - 1, rid, row.get("status"))
     return None
 
 
-def _check_request_origins(rep, res, opts):
+def _check_request_origins(rep, res, opts, carried=()):
     for key, row, value, origin in (("source_use", opt.SOURCE_ROW, opts.source_use, opts.source_origin),
                                     ("max_hops", opt.HOPS_ROW, opts.max_hops, opts.hops_origin)):
+        if key in carried:
+            continue
         m = re.fullmatch(r"요청 ([1-9]\d*)", origin)
         why = request_origin_fault(rep, key, value, int(m.group(1))) if m else None
         if why:
@@ -214,17 +231,27 @@ def _prev_options(rep):
         return None
 
 
-def _request_rows(rep, stem, n, key):
-    """같은 작업 폴더 수정 요청서 <n>차의 key 칸(requests·applied) 목록. 읽지 못하면 None."""
+def _request_rows(rep, stem, n, key, doc="요청"):
+    """같은 작업 폴더 수정 요청서(doc '계획'이면 수정 계획서) <n>차의 key 칸(requests·applied·plans) 목록. 읽지 못하거나, 최상위가
+    객체가 아니거나, key 칸이 객체의 목록이 아니면 None(결정 309·322)."""
     try:
-        with open(os.path.join(rep.folder, "%s-온톨로지-수정-요청-%d차.json" % (stem, n)), encoding="utf-8") as f:
-            rows = json.load(f).get(key) or []
-    except (OSError, UnicodeDecodeError, ValueError, AttributeError):
+        with open(os.path.join(rep.folder, "%s-온톨로지-수정-%s-%d차.json" % (stem, doc, n)), encoding="utf-8") as f:
+            doc_json = json.load(f)
+    except (OSError, UnicodeDecodeError, ValueError):
         return None
-    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else None
+    rows = doc_json.get(key) if isinstance(doc_json, dict) else None
+    return rows if isinstance(rows, list) and all(isinstance(r, dict) for r in rows) else None
 
 
-def _regenerated(rep, n):
+def unread_clause(doc, k):
+    """읽지 못한 문서 R1·R2 까닭 글의 앞 절(결정 322). 수정 계획서·수정 요청서는 칸 모양까지, 설계 리포트는 읽기만 적는다."""
+    field = {"수정 계획서": "plans", "수정 요청서": "requests"}.get(doc)
+    if field is None:
+        return "%s %d차가 없거나 UTF-8 로 읽지 못해," % (doc, k)
+    return "%s %d차가 없거나, UTF-8 JSON 으로 읽지 못했거나, `%s` 칸을 객체의 목록으로 읽지 못해" % (doc, k, field)
+
+
+def regenerated(rep, n):
     """이 차수(n)가 같은 작업 폴더의 승인된 재생성으로 만든 차수인가. 수정 요청서 <n>차 applied[]에 계획 No. '재생성'이고
     applied_edition 이 n 인 행이 있고(fix_plan.py regen --start 가 쓴다), 그 행의 요청 ID가 수정 요청서 <n-1>차에서 생성부터
     다시 하기로 승인된 요청이어야 한다(결정 204). <n>차 행만 믿으면 그 행을 지어 적어 재생성 승인을 비켜 갈 수 있다."""
@@ -238,6 +265,91 @@ def _regenerated(rep, n):
         return False
     approved = {r.get("id") for r in _request_rows(rep, m.group(1), n - 1, "requests") or [] if fp.approved_regen(r)}
     return bool(ids & approved)
+
+
+CONFIRM_ROW = "설계안 확인"
+ROUND_CREATE, ROUND_APPLY, ROUND_VERIFY = "생성", "--apply", "검증만"     # 차수 모양(결정 284·298)
+
+
+def round_mode(rep, prev_rep=None):
+    """차수 모양(결정 284·298). 1차와 승인된 재생성 차수는 '생성', 2절 '설계안 확인'이 같은 폴더 <N-1>차와 다르면 '--apply',
+    그 밖의 2차 이상은 '검증만'이다. 앞 차수 설계 리포트를 읽지 못하면 None 이다(_check_prev_report 가 어긋남을 센다)."""
+    n = rep.round_no() or 1
+    if n < 2 or regenerated(rep, n):
+        return ROUND_CREATE
+    if prev_rep is None:
+        try:
+            prev_rep = dri.read_report(os.path.join(rep.folder, dri.prev_report_name(rep.path, n)))
+        except di.ReadError:
+            return None
+    same = dri.clean(rep.summary_value(CONFIRM_ROW) or "") == dri.clean(prev_rep.summary_value(CONFIRM_ROW) or "")
+    return ROUND_VERIFY if same else ROUND_APPLY
+
+
+def applied_option_requests(rep, n):
+    """--apply 차수 n 이 반영한 옵션 변경 요청 {key: (요청 행, 계획 No.)}(결정 284). 같은 작업 폴더 수정 계획서 <n-1>차의
+    '가능' 계획 행이 맡은 요청 가운데 수정 요청서 <n-1>차의 출처 '옵션 변경' 요청('삭제' 아님)을 옵션마다 ID가 가장 큰 것 하나만
+    둔다. (그 사전, None)을 돌려주고, 계획서나 요청서를 읽지 못하면 (None, 읽지 못한 문서 이름)이다(결정 309)."""
+    import fix_plan as fp      # fix_plan 이 관문 모듈을 불러 쓰므로 여기서 읽는다
+    m = REPORT_STEM.match(dri.nfc(os.path.basename(rep.path)))
+    plans = _request_rows(rep, m.group(1), n - 1, "plans", doc="계획") if m else None
+    rows = _request_rows(rep, m.group(1), n - 1, "requests") if m else None
+    if plans is None:
+        return None, "수정 계획서"
+    if rows is None:
+        return None, "수정 요청서"
+    by_id = {r.get("id"): r for r in rows if r.get("status") != fp.DROPPED}
+    out = {}
+    for p in plans:
+        ids = p.get("request_ids") if p.get("feasibility") == fp.FEASIBLE else None
+        for rid in ids if isinstance(ids, list) else ():
+            row = by_id.get(rid) if isinstance(rid, int) else None
+            parsed = opt.parse_change(row.get("change")) if row and row.get("source") == opt.OPTION_SOURCE else None
+            if parsed and (parsed[0] not in out or rid > out[parsed[0]][0]["id"]):
+                out[parsed[0]] = (row, p.get("plan_no"))
+    return out, None
+
+
+def carried_options(rep, res, opts):
+    """이어 가는 차수(승인된 재생성 차수가 아닌 2차 이상)의 2절 옵션 행 대조(결정 284). 2절 '설계안 확인'이 <N-1>차와 다르면
+    --apply 차수이고, 그 차수가 반영한 그 옵션의 변경 요청이 있으면 2절 행은 '<뒤 값>(요청 <ID>)'이어야 한다. 반영한 요청이
+    없으면 2절 행은 <N-1>차 행과 값·출처가 같아야 하고, 같으면 처음 바꾼 차수의 관문이 대조한 값이라 요청서 대조(결정 168·
+    240·262)를 하지 않는다. 그 대조를 건너뛸 옵션 key 집합을 돌려준다. 앞 차수 리포트나 2절을 읽지 못하면 빈 집합이다."""
+    n = rep.round_no() or 1
+    if n < 2 or regenerated(rep, n):
+        return set()
+    try:
+        prev_rep = dri.read_report(os.path.join(rep.folder, dri.prev_report_name(rep.path, n)))
+        prev = opt.read_options(prev_rep)
+    except (opt.OptionRowError, di.ReadError):     # _check_prev_report 가 어긋남을 센다
+        return set()
+    applied, lost = applied_option_requests(rep, n) if round_mode(rep, prev_rep) == ROUND_APPLY else ({}, None)
+    if lost:        # 25.16절 규칙 1. 옵션마다 앞 차수 값을 요구하지 않는다
+        res.mismatches.append({"자리": "2절 옵션 행", "까닭": "이 차수는 `--apply` 차수인데 %s 이 차수가 반영한 옵션 변경 요청을 알 수 "
+                                                         "없다. 2절 행을 고치지 않는다. 그 파일을 읽을 수 있게 되돌린 뒤 관문을 다시 "
+                                                         "돌린다" % unread_clause(lost, n - 1)})
+        hints = getattr(res, "hints", None)
+        if hints is not None and HOP_PLAN_HINT not in hints:
+            hints.append(HOP_PLAN_HINT)
+        return {"source_use", "max_hops"}
+    carried = set()
+    for key, origin_key, text in (("source_use", "source_origin", opt.source_text), ("max_hops", "hops_origin", opt.hops_text)):
+        here, before = (getattr(opts, key), getattr(opts, origin_key)), (getattr(prev, key), getattr(prev, origin_key))
+        where = "2절 '%s'" % opt.OPTION_KEYS[key]
+        got = applied.get(key)
+        if got is None:
+            carried.add(key)
+            if here != before:
+                res.mismatches.append({"자리": where, "까닭": "이 차수는 이 옵션을 바꾸는 요청을 반영하지 않았다. 2절 행을 앞 차수 "
+                                                           "행 '%s' 그대로 적는다" % text(*before)})
+            continue
+        row, plan_no = got
+        want = (opt.parse_change(row["change"])[2], "요청 %d" % row["id"])
+        if here != want:
+            carried.add(key)
+            res.mismatches.append({"자리": where, "까닭": "수정 계획서 %d차 %s이 반영한 옵션 변경 요청 %d(%s)가 2절에 없다. 2절 행을 "
+                                                       "'%s'로 적는다" % (n - 1, plan_no, row["id"], row["change"], text(*want))})
+    return carried
 
 
 NAME_SEPARATORS = re.compile(r"[,;、]")
@@ -269,9 +381,10 @@ def _check_round_cell(rep, res):
 
 
 def _check_prev_report(rep, res):
-    """2차 이상 설계 리포트의 문서 정보 표 '앞 차수 설계 리포트' 행(결정 202·204). 경로가 없거나, 같은 폴더의 <N-1>차 설계
-    리포트(1차는 차수 없는 이름)가 아니거나, 그 파일이나 2절 옵션 행을 읽지 못하면 어긋남이다. 그 행을 지우거나 비우거나
-    다른 파일로 돌리면 차수 사이 대조(_check_round_values)를 비켜 갈 수 있기 때문이다."""
+    """2차 이상 설계 리포트의 문서 정보 표 '앞 차수 설계 리포트' 행(결정 202·204·304). 행이 없거나, 적힌 글의 파일 이름이 같은
+    폴더의 <N-1>차 설계 리포트(1차는 차수 없는 이름)가 아니거나, 같은 폴더의 그 파일이나 2절 옵션 행을 읽지 못하면 어긋남이다.
+    그 행을 지우거나 비우거나 다른 파일로 돌리면 차수 사이 대조(_check_round_values)를 비켜 갈 수 있기 때문이다. 폴더 부분은
+    보지 않으므로 작업 폴더를 복사하거나 옮겨도 이어 간다."""
     n = rep.round_no() or 1
     if n < 2:
         return
@@ -280,13 +393,14 @@ def _check_prev_report(rep, res):
     if not path:
         res.mismatches.append({"자리": where, "까닭": "2차 이상 설계 리포트인데 앞 차수 설계 리포트 경로가 없다"})
         return
-    want = os.path.join(rep.folder, dri.prev_report_name(rep.path, n))
-    if dri.nfc(os.path.realpath(rep.resolve(path))) != dri.nfc(os.path.realpath(want)):
-        res.mismatches.append({"자리": where, "까닭": "%d차 설계 리포트의 앞 차수 설계 리포트는 같은 폴더의 '%s'여야 하는데 "
-                                                    "적힌 경로는 '%s'이다" % (n, os.path.basename(want), path)})
+    want = dri.prev_report_name(rep.path, n)
+    written = os.path.basename(dri.clean(path).rstrip("/"))
+    if dri.nfc(written) != dri.nfc(want):
+        res.mismatches.append({"자리": where, "까닭": "%d차 설계 리포트의 앞 차수 설계 리포트는 같은 폴더의 '%s'이다. 행에는 그 "
+                                                    "파일 이름만 적는데 적힌 파일 이름은 '%s'이다" % (n, want, written)})
         return
     try:
-        prev = dri.read_report(rep.resolve(path))
+        prev = dri.read_report(dri.prev_report_path(rep))
     except di.ReadError as e:     # dri.ReportError 도 이 갈래다
         res.mismatches.append({"자리": where, "까닭": "앞 차수 설계 리포트를 읽지 못했다: %s" % e})
         return
@@ -296,13 +410,14 @@ def _check_prev_report(rep, res):
         res.mismatches.append({"자리": where, "까닭": "앞 차수 설계 리포트 2절 '%s' 행을 읽지 못했다: %s" % (e.row, e.message)})
 
 
-def _check_round_values(rep, res, opts):
+def _check_round_values(rep, res, opts, carried=()):
     """2절 옵션 값과 출처를 차수와 대조한다(결정 190). 출처 '기본값'은 기본값과 같은 값만, 출처 '앞 차수'는 2차부터 받는다.
     2차 이상은 앞 차수 설계 리포트 2절 값과 견주어, 값이 다르면 출처가 '요청 <ID>'(그 요청은 _check_request_origins 가
-    대조한다)여야 한다. 승인된 재생성으로 만든 차수는 생성이 받는 출처도 받는다. 앞 차수 2절을 읽지 못하면 견주지 않는다."""
+    대조한다)여야 한다. 승인된 재생성으로 만든 차수는 생성이 받는 출처도 받는다. 앞 차수 2절을 읽지 못하면 견주지 않는다.
+    carried 의 옵션은 carried_options 가 앞 차수 행과 견주었으므로 값을 다시 견주지 않는다(결정 284)."""
     n = rep.round_no() or 1
     prev = _prev_options(rep) if n >= 2 else None
-    regen = prev is not None and _regenerated(rep, n)
+    regen = prev is not None and regenerated(rep, n)
     for key, row, value, origin, default in (
             ("source_use", opt.SOURCE_ROW, opts.source_use, opts.source_origin, opt.DEFAULT_SOURCE_USE),
             ("max_hops", opt.HOPS_ROW, opts.max_hops, opts.hops_origin, opt.DEFAULT_MAX_HOPS)):
@@ -311,7 +426,7 @@ def _check_round_values(rep, res, opts):
             res.mismatches.append({"자리": where, "까닭": "출처가 '기본값'인데 값(%d)이 기본값(%d)과 다르다" % (value, default)})
         if origin == "앞 차수" and n < 2:
             res.mismatches.append({"자리": where, "까닭": "1차 설계 리포트라 앞 차수가 없는데 출처가 '앞 차수'이다"})
-        if prev is None:
+        if prev is None or key in carried:
             continue
         before = getattr(prev, key)
         if value == before or opt.REQUEST_ORIGIN.fullmatch(origin) or (regen and origin in CREATE_ORIGINS):
@@ -327,12 +442,12 @@ def requested_options(rep):
     대조하고, ①에서 바꾸지 않는다(결정 252)."""
     n = rep.round_no() or 1
     m = REPORT_STEM.match(dri.nfc(os.path.basename(rep.path)))
-    if m is None or not _regenerated(rep, n):
+    if m is None or not regenerated(rep, n):
         return {}
     try:
         return opt.approved_option_changes(os.path.join(rep.folder, "%s-온톨로지-수정-요청-%d차.json" % (m.group(1), n - 1)))
     except opt.OptionInput:
-        return {}   # _regenerated 가 같은 요청서를 읽었으므로 오지 않는다
+        return {}   # regenerated 가 같은 요청서를 읽었으므로 오지 않는다
 
 
 def check_requested_options(rep, res, opts):
@@ -387,9 +502,229 @@ def _conditions(rep):
     return out
 
 
+HOP_HEAD = "홉 수"     # ① 홉 수 항목 열쇠 머리말 '홉 수:<CQ 번호>'(결정 275)
+
+
+def hop_picks(rep):
+    """12절에서 멈춤이 ① 이름이고 대상 조각이 '홉 수:<CQ 번호>'이며 적용 상태가 '적용'인 행 가운데 질문마다 No.가 가장 큰
+    행의 {CQ 번호: (고른 값, No.)}(결정 275)."""
+    out = {}
+    for no, row in rep.rows(LOG_SECTION):
+        if dri.clean(dri.pick(row, "멈춤")) != UNLISTED_STOP or dri.clean(dri.pick(row, "적용 상태")) != APPLIED_STATE:
+            continue
+        for piece in target_pieces(row):
+            got = dri.read_key(piece)
+            if got and got[0] == HOP_HEAD and isinstance(no, int):     # 정수가 아닌 No.는 ① 홉 수 답으로 읽지 않는다(결정 305)
+                if got[1] not in out or int(no) > int(out[got[1]][1]):
+                    out[got[1]] = (dri.clean(dri.pick(row, "고른 값")), str(no))
+    return out
+
+
+def hops_root_origin(rep, opts):
+    """2절 '경로 홉 수 상한' 값의 처음 출처(결정 275). 출처가 '앞 차수'이면 같은 작업 폴더 <N-1>차, <N-2>차 설계 리포트의
+    2절을 거슬러 처음 나오는 '앞 차수'가 아닌 출처다. 앞 차수 리포트가 없거나, 읽지 못하거나, 값이 다르거나, 1차까지
+    '앞 차수'이면 None 이다."""
+    origin, here = opts.hops_origin, rep
+    while origin == "앞 차수":
+        n = here.round_no() or 1
+        path = os.path.join(here.folder, dri.prev_report_name(here.path, n)) if n >= 2 else None
+        if path is None or not os.path.isfile(path):
+            return None
+        try:
+            here = dri.read_report(path)
+            prev = opt.read_options(here)
+        except (opt.OptionRowError, di.ReadError):
+            return None
+        if prev.max_hops != opts.max_hops:
+            return None
+        origin = prev.hops_origin
+    return origin
+
+
+def hop_differs(rep, max_hops):
+    """4절 통과 조건에서 읽은 CQ 조건(design_options.cq_hop_limit)이 max_hops 와 다른 CQ 번호 목록(4절 차례, 결정 275)."""
+    return [cq for cq, cond in _conditions(rep).items() if opt.cq_hop_limit(cond) not in (None, max_hops)]
+
+
+def hop_pick_keys(rep):
+    """① 홉 수 항목 열쇠 '홉 수:<CQ 번호>' 목록(4절 차례). 2절 홉 수의 처음 출처가 '기본값'이 아니면(None 포함) 4절 통과
+    조건에서 읽은 CQ 조건이 2절 값과 다른 질문마다 하나다(결정 275). 2절을 읽지 못하면 빈 목록."""
+    try:
+        opts = opt.read_options(rep)
+    except opt.OptionRowError:
+        return []
+    if hops_root_origin(rep, opts) == "기본값":
+        return []
+    return ["%s:%s" % (HOP_HEAD, cq) for cq in hop_differs(rep, opts.max_hops)]
+
+
+HOP_WORD = re.compile(r"([1-9]\d*)\s*홉")     # 「직접 입력」 답 요청 글에서 홉 수를 읽는 표기(fix_plan 계획서 검사가 쓴다)
+HOP_MARK = re.compile(r"P-([1-9]\d*)\s*([가나다])(?![가-힣])")   # 답 글의 「P-<n> <기호>」(결정 314). 기호 차례는 HOP_PICK_ANSWERS
+HOP_PLAN_HINT = ("5.1절 홉 수 상한 칸이나 2절 옵션 행을 정하는 수정 계획서의 답이나 파일을 찾지 못하거나 읽지 못한 자리는 칸을 고쳐 "
+                 "맞추지 않는다. 다시 돌려도 같은 까닭으로 막힌다. `--apply` 실행이면 실행 결과 파일 status 를 '입력 필요', "
+                 "stop_reason.code 를 'PLAN_NOT_APPLICABLE'로 두고 멈춘다. 답이 없는 질문은 사람이 `--note`로 「결정할 것」 답을 주고, "
+                 "읽지 못한 파일이나 hop_pick 은 사람이 그 계획서 파일을 되돌린다. 검증만 모드 실행이면 status 를 '입력 필요', "
+                 "stop_reason.code 를 'GATE_FAILED', next[] 를 'note'로 두고 멈추며, `--note`로 이 질문의 홉 수 상한 「결정할 것」을 "
+                 "받아 `--apply`로 반영하라고 안내한다")     # 25.6절 규칙 4
+# 5.1절 홉 수 상한 칸을 정하는 답(결정 285·298). picks 는 {CQ 번호: (고른 값, 답 자리, 상한)}, plan_of 는 계획서 답으로 정한 질문의
+# {CQ 번호: 계획서 차수}, lacks 는 답이 없거나 읽지 못해 막을 질문의 {CQ 번호: 까닭}, faults 는 문서 자리 어긋남 [(자리, 까닭)]이다.
+# halted 이면 찾기가 문서 자리 어긋남으로 멈춘 것이라, 답을 받지 못한 차이 나는 질문은 칸을 대조하지 않는다
+HopAnswers = namedtuple("HopAnswers", "picks plan_of lacks faults halted")
+
+
+def _reflected(rep, stem, k, n, mode):
+    """수정 계획서 k차가 반영된 계획서인가(결정 298). k가 <N-1>이면 이 차수가 --apply 차수이거나 2절 '설계안 확인'이 「수정
+    계획대로(수정 계획서 k차)」인 것이고, 그보다 작으면 같은 폴더 설계 리포트 <k+1>차 2절 '설계안 확인'이 그 값인 것이다. 검증만
+    모드가 차수를 올려 반영하지 않은 계획서의 hop_pick 은 쓰지 않는다. 설계 리포트 <k+1>차를 읽지 못하면 None 이다."""
+    import fix_plan as fp      # fix_plan 이 관문 모듈을 불러 쓰므로 여기서 읽는다
+    if k == n - 1 and mode == ROUND_APPLY:
+        return True
+    try:
+        here = rep if k == n - 1 else dri.read_report(os.path.join(rep.folder, "%s-온톨로지-설계-리포트-%d차.md" % (stem, k + 1)))
+    except di.ReadError:
+        return None
+    m = fp.APPLIED_ROUND.fullmatch(dri.clean(here.summary_value(CONFIRM_ROW) or ""))
+    return bool(m) and int(m.group(1)) == k
+
+
+def _newly_differ(rep, opts, differ):
+    """이번 차수에 새로 2절 값과 달라진 질문의 {CQ 번호: 앞 조건 글}(결정 298). 4절 CQ 조건이 2절 값과 다른 질문 가운데 같은 폴더
+    설계 리포트 <N-1>차 4절에 없었거나, 그 조건이 2절 값과 같았거나, 이번 조건과 다른 질문이다. 앞 차수를 읽지 못하면 빈 사전이다."""
+    path = dri.prev_report_path(rep)
+    try:
+        prev = _conditions(dri.read_report(path)) if path else None
+    except di.ReadError:
+        prev = None
+    if prev is None:
+        return {}
+    conds, out = _conditions(rep), {}
+    for cq in differ:
+        if cq not in prev:
+            out[cq] = "없음(새 질문)"
+            continue
+        before = opt.cq_hop_limit(prev[cq])
+        if before is None or before == opts.max_hops or before != opt.cq_hop_limit(conds.get(cq, "")):
+            out[cq] = "%d홉" % before if before is not None else "홉 수 조건 없음"
+    return out
+
+
+def hop_answers(rep, opts):
+    """5.1절 홉 수 상한 칸을 정하는 답(결정 285·298, 25.5절). 질문마다 그 질문의 가장 최근 결정이 정한다. 가장 최근에 ①을 돈
+    차수 g(승인된 재생성 차수, 없으면 1차)를 정하고, 2절 홉 수 출처가 '요청 <R>'이면 요청 R을 맡은 '가능' 행이 있는 수정 계획서
+    k_R을, 아니면 g를 하한 L로 둔다. 수정 계획서를 <N-1>차부터 L차까지 거슬러 반영된 계획서(_reflected)만 읽고, '가능' 행
+    hop_pick 가운데 아직 답이 없는 차이 나는 질문의 것을 받는다. 그래도 답이 없으면 출처가 '요청 <R>'인 질문은 막고(M1), 아니면
+    12절 ① 홉 수 답(hop_picks)이다. 옵션 변경 요청을 반영하지 않은 --apply 차수와 검증만 모드 차수는 새로 달라진 질문
+    (_newly_differ)을 따로 가린다(M2). 2절을 읽지 못했으면(opts None) ① 답이다. 관문은 사람의 요청 글을 읽지 않는다. 반영된
+    계획서·그 요청서·반영 판정에 쓰는 설계 리포트를 읽지 못하거나 hop_pick 대상을 읽지 못하면 그 문서 자리에 까닭을 적고 찾기를
+    멈추며(halted), 그때까지 답이 없는 질문은 ① 답·M1·M2 와 칸 대조를 하지 않는다(결정 308·309)."""
+    import fix_plan as fp      # fix_plan 이 관문 모듈을 불러 쓰므로 여기서 읽는다
+    one = {cq: (chosen, "12절 No.%s" % no, None) for cq, (chosen, no) in hop_picks(rep).items()}
+    if opts is None:
+        return HopAnswers(one, {}, {}, [], False)
+    n = rep.round_no() or 1
+    m = REPORT_STEM.match(dri.nfc(os.path.basename(rep.path)))
+    stem = m.group(1) if m else None
+    mode = round_mode(rep)
+    differ = hop_differs(rep, opts.max_hops)
+    rid = int(opts.hops_origin.split()[1]) if opt.REQUEST_ORIGIN.fullmatch(opts.hops_origin or "") else None
+
+    def holds_r(plans):
+        return any(rid in (p.get("request_ids") if isinstance(p.get("request_ids"), list) else ())
+                   for p in plans or [] if p.get("feasibility") == fp.FEASIBLE)
+
+    def unreadable(doc, k):         # 25.16절 규칙 2(R2). 이 문서보다 앞선 답으로 칸을 대조하지 않는다
+        faults.append(("%s %d차" % (doc, k), "%s 5.1절 홉 수 상한 칸을 정하는 「결정할 것」 답을 찾지 못했다. 이 문서보다 앞선 답으로 "
+                                            "칸을 대조하지 않는다. 그 파일을 읽을 수 있게 되돌린 뒤 관문을 다시 돌린다"
+                                            % unread_clause(doc, k)))
+
+    low = next((k for k in range(n, 1, -1) if regenerated(rep, k)), 1) if rid is None else 1
+    picks, plan_of, lacks, faults, halted, found_r = {}, {}, {}, [], False, rid is None
+    for k in range(n - 1, low - 1, -1) if stem and differ else ():
+        reflected = _reflected(rep, stem, k, n, mode)
+        if reflected is None:
+            unreadable("설계 리포트", k + 1)
+            halted = True
+            break
+        if not reflected:
+            if rid is not None and holds_r(_request_rows(rep, stem, k, "plans", doc="계획")):
+                found_r, low = True, k
+                break
+            continue
+        plans, reqs = _request_rows(rep, stem, k, "plans", doc="계획"), _request_rows(rep, stem, k, "requests")
+        if plans is None or reqs is None:
+            unreadable("수정 계획서" if plans is None else "수정 요청서", k)
+            halted = True
+            break
+        targets = {r.get("id"): dri.read_key(dri.clean(str(r.get("target_key") or ""))) for r in reqs if r.get("status") != fp.DROPPED}
+        for p in (p for p in plans if p.get("feasibility") == fp.FEASIBLE):
+            if p.get("hop_pick") is None:
+                continue
+            pick = p["hop_pick"] if isinstance(p["hop_pick"], dict) else {}
+            target = pick.get("target")
+            key = dri.read_key(dri.clean(target)) if isinstance(target, str) else None
+            if not key or key[0] != HOP_HEAD:       # 25.15절 규칙 4. 이 계획서 아래로 찾기를 멈춘다
+                faults.append(("수정 계획서 %d차 %s hop_pick" % (k, p.get("plan_no")),
+                               "이 행 hop_pick 의 대상(target %s)을 `%s:<CQ 번호>`로 읽지 못해, 이 계획서보다 앞선 답으로 칸을 대조하지 "
+                               "않았다. `fix_plan.py check`로 계획서를 검사한다" % (json.dumps(target, ensure_ascii=False), HOP_HEAD)))
+                halted = True
+                continue
+            if key[1] not in differ or key[1] in plan_of:
+                continue
+            raw, chosen, hops = p.get("request_ids"), pick.get("chosen"), pick.get("hops")
+            ids = [i for i in raw if targets.get(i) == key] if isinstance(raw, list) and all(type(i) is int for i in raw) else []
+            plan_of[key[1]] = k
+            if chosen not in HOP_PICK_ANSWERS or type(hops) is not int or hops < (1 if chosen == opt.HOP_PICK_DIRECT else 0) or not ids:
+                lacks[key[1]] = ("수정 계획서 %d차 %s의 이 질문 hop_pick 을 읽지 못했다(고른 값 %s, 답 요청 %s, 상한 %s). `fix_plan.py "
+                                 "check`로 계획서를 검사한다" % (k, p.get("plan_no"), json.dumps(chosen, ensure_ascii=False),
+                                                               json.dumps(raw, ensure_ascii=False), json.dumps(hops, ensure_ascii=False)))
+                continue        # 25.15절 규칙 3. 이 질문은 더 앞 계획서로 내려가지 않는다
+            picks[key[1]] = (chosen, "요청 %d" % max(ids), hops)
+        if halted:
+            break
+        if rid is not None and holds_r(plans):
+            found_r, low = True, k
+            break
+    if differ and stem and not found_r and not halted:
+        why = ("2절 '%s' 행 출처의 요청을 맡은 '가능' 계획 행이 있는 수정 계획서를 같은 작업 폴더에서 찾지 못했다. 이 질문의 칸을 "
+               "정하는 「결정할 것」 답을 읽을 수 없다" % opt.HOPS_ROW)
+        return HopAnswers({}, {}, {cq: why for cq in differ}, faults, False)
+    option_applied = mode == ROUND_APPLY and (applied_option_requests(rep, n)[0] or {}).get("max_hops") is not None
+    if not halted and (mode == ROUND_VERIFY or (mode == ROUND_APPLY and not option_applied)):
+        asked = set(hop_pick_keys(rep))
+        for cq, before in _newly_differ(rep, opts, differ).items():
+            if "%s:%s" % (HOP_HEAD, cq) in asked and (mode == ROUND_VERIFY or plan_of.get(cq) != n - 1):
+                picks.pop(cq, None)
+                plan_of.pop(cq, None)
+                lacks[cq] = ("이번 차수에 이 질문의 4절 CQ 조건이 '%s'에서 '%s홉'으로 바뀌어 2절 '%s' 값(%d홉)과 다르다. 수정 계획서 %d차에 "
+                             "이 질문의 「결정할 것」 답을 반영한 '가능' 계획 행(hop_pick)이 없다"
+                             % (before, opt.cq_hop_limit(_conditions(rep).get(cq, "")), opt.HOPS_ROW, opts.max_hops, n - 1))
+    for cq in differ:
+        if rid is not None and not halted and cq not in plan_of and cq not in lacks:
+            lacks[cq] = ("수정 계획서 %s%d차%s 이 질문의 「결정할 것」 답을 반영한 '가능' 계획 행(hop_pick)이 없다"
+                         % ("" if low == n - 1 else "%d차부터 " % low, n - 1, "에" if low == n - 1 else "까지"))
+    if rid is None:
+        for cq, got in one.items():
+            if cq not in plan_of and cq not in lacks and not (halted and cq in differ):
+                picks[cq] = got
+    return HopAnswers(picks, plan_of, lacks, faults, halted)
+
+
+def row_limit(r, conds, max_hops, picks):
+    """5.1절 행의 (적용 상한, 출처, CQ 조건). picks 는 hop_answers 의 답이다. ① 홉 수 답이 '직접 입력'이면 상한은 그 행 '홉 수
+    상한' 칸의 수다(결정 275·285)."""
+    cq = dri.cq_number(dri.pick(r, "CQ"))
+    limit, origin = opt.applied_limit(conds.get(cq, ""), max_hops, picks.get(cq))
+    if limit is None:
+        limit = dri.first_int(dri.pick(r, "홉 수 상한"))
+    return limit, origin, opt.cq_hop_limit(conds.get(cq, ""))
+
+
 def _check_hops(rep, res, opts):
-    """5.1절 행마다 홉 수 상한 칸을 4절 통과 조건과 2절 상한으로 다시 계산해 대조하고, 상한 처리 칸이 홉 수와 맞는지 본다.
-    관문 4의 hop_limits[] 목록을 돌려준다."""
+    """5.1절 행마다 홉 수 상한 칸을 4절 통과 조건, 2절 상한, 그 칸을 정하는 답(hop_answers)으로 다시 계산해 대조하고, 상한
+    처리 칸이 홉 수와 맞는지 본다. ① 답의 '옵션 따름'·'직접 입력' 칸은 가리키는 12절 행을 mark_fault 로 대조한다(결정 275).
+    ① '직접 입력'의 상한은 사람 글로 정한 값이라 다시 계산하지 않는다. 수정 계획서 hop_pick 으로 정한 질문은 칸 글 전체를
+    대조한다(결정 285·298). 답을 찾지 못하거나 읽지 못한 질문은 그 까닭으로 막고 칸을 대조하지 않으며, model_hint 끝에
+    HOP_PLAN_HINT 를 붙인다. 관문 4의 hop_limits[] 목록을 돌려준다."""
     rows = rep.rows("5.1")
     if not rows:
         return []
@@ -397,18 +732,45 @@ def _check_hops(rep, res, opts):
     res.missing += ["5.1절 CQ-구조 연결표의 '%s' 칸" % c for c in HOP_COLUMNS if c not in have]
     if len(have) < len(HOP_COLUMNS) or opts is None:
         return []
-    conds, out = _conditions(rep), []
+    answers = hop_answers(rep, opts)
+    if (answers.lacks or answers.faults) and HOP_PLAN_HINT not in res.hints:
+        res.hints.append(HOP_PLAN_HINT)
+    res.mismatches += [{"자리": where, "까닭": why} for where, why in answers.faults]
+    conds, out, differ = _conditions(rep), [], set(hop_differs(rep, opts.max_hops))
     for no, r in rows:
         cq = dri.cq_number(dri.pick(r, "CQ"))
         where = "5.1절 No.%s %s" % (no, cq or "(CQ 번호 없음)")
-        limit, origin = opt.applied_limit(conds.get(cq, ""), opts.max_hops)
-        want = opt.limit_cell(limit, origin)
+        lost = answers.lacks.get(cq)
+        blind = bool(lost) or (answers.halted and cq in differ and cq not in answers.picks)
+        if blind:       # 답을 읽지 못한 질문은 상한을 다시 계산하지 않는다(결정 308)
+            limit, origin, cq_limit = None, None, opt.cq_hop_limit(conds.get(cq, ""))
+        else:
+            limit, origin, cq_limit = row_limit(r, conds, opts.max_hops, answers.picks)
+            want = opt.limit_cell(limit, origin) if limit is not None else "<n>홉(%s)" % origin
         cell = dri.clean(dri.pick(r, "홉 수 상한")).replace("`", "")
+        m = opt.HOP_CELL.match(cell)
+        k = answers.plan_of.get(cq)
+        basis = ("수정 계획서 %d차 「결정할 것」 답(hop_pick)" % k if k is not None
+                 else "12절 ① 홉 수 답" if cq in answers.picks else None)     # None 이면 답이 칸을 정하지 않는 질문
         if _blank(cell):
             res.missing.append(where + " 홉 수 상한")
-        elif cell != want:
+        elif lost:
+            res.mismatches.append({"자리": where + " 홉 수 상한", "까닭": lost})
+        elif blind:
+            pass        # 앞선 답으로 칸을 대조하지 않는다. 문서 자리 어긋남 하나가 관문을 막는다(결정 308·309)
+        elif m is not None and m.group(4) and k is None:
+            res.mismatches.append({"자리": where + " 홉 수 상한", "까닭": "'(요청 <ID>)' 칸은 수정 계획서 「결정할 것」 답(hop_pick)으로 "
+                                                                   "상한을 정한 질문에만 쓴다. 이 질문의 상한은 %s이 정하고, 다시 "
+                                                                   "계산한 값은 '%s'이다" % (basis or "4절 통과 조건과 2절 값", want)})
+        elif m is None or m.group(2) != origin or (limit is not None and int(m.group(1)) != limit):
             res.mismatches.append({"자리": where + " 홉 수 상한",
-                                   "까닭": "4절 통과 조건과 2절 '%s' 값으로 다시 계산한 값은 '%s'인데 '%s'이다" % (opt.HOPS_ROW, want, cell)})
+                                   "까닭": "4절 통과 조건과 2절 '%s' 값%s으로 다시 계산한 값은 '%s'인데 '%s'이다"
+                                           % (opt.HOPS_ROW, ", " + basis if basis else "", want, cell)})
+        elif m.group(3):
+            why = mark_fault(rep, OPTION_PICK if origin.startswith(opt.HOP_PICK_OPTION) else DIRECT_PICK, m.group(3),
+                             "%s:%s" % (HOP_HEAD, cq))
+            if why:
+                res.mismatches.append({"자리": where + " 홉 수 상한", "까닭": why})
         path = dri.route(dri.pick(r, "응답 경로"))
         hops = dri.route_hops(path)
         written = dri.first_int(dri.pick(r, "홉 수"))
@@ -416,8 +778,9 @@ def _check_hops(rep, res, opts):
             res.mismatches.append({"자리": where + " 홉 수", "까닭": "응답 경로의 관계 수는 %d인데 %d이다" % (hops, written)})
         handling = dri.clean(dri.pick(r, "상한 처리"))
         marks = [(m, n) for m, n in find_marks(handling) if m in HOP_MARKS]
-        _check_handling(rep, res, where, cq, hops, limit, handling, marks)
-        out.append({"cq": cq, "hops": hops, "limit": limit, "origin": origin, "handling": handling})
+        if not blind:
+            _check_handling(rep, res, where, cq, hops, limit, handling, marks)
+        out.append({"cq": cq, "hops": hops, "limit": limit, "origin": origin, "cq_limit": cq_limit, "handling": handling})
     return out
 
 
@@ -471,33 +834,54 @@ def source_documents(rep):
 
 
 PARTICLE = r"(?:의|에서|에|은|는|이|가|을|를|와|과|으로|로)"     # 확장자를 붙인 파일 이름 바로 뒤에 붙는 조사(결정 242)
-FILE_TOKEN = re.compile(r"^\S*\.(?:md|markdown|txt|csv|tsv|xlsx?|docx?|pdf|json|ya?ml|hwpx?)%s?(?:\s|$)" % PARTICLE, re.I)
+FILE_PIECE = re.compile(r"[^\s.]*\.[A-Za-z]")    # 나머지 토막이 다른 파일 이름의 확장자 토막('2.sql의', 결정 268·289 (다))
+LINE_PIECE = re.compile(r"\d+줄")                 # 원천 위치 끝의 '<n>줄' 토막
 PLACE_REST = re.compile(r"^(.+?)\s+(\d+)줄$")    # 원천 위치에서 문서 이름 뒤 '<테이블 또는 문서 종류 이름> <n>줄'
+
+
+def place_spelling(place, names):
+    """원천 위치 글이 시작하는 문서 표기(파일 이름이나 확장자를 뗀 이름) 가운데 가장 긴 표기 하나만 보고 (표기, 그 표기를 가진
+    문서 이름 집합, 나머지 글)을 돌려준다. 표기가 받은 문서의 파일 이름 그대로이면 집합은 그 문서 하나다. 확장자를 붙인 파일
+    이름은 바로 뒤에 조사 하나와 빈칸을, 그 밖의 표기는 빈칸만 받고 조사는 나머지 글에서 뗀다(결정 167·242). 그 뒤가 맞지
+    않거나, 확장자가 없는 표기 뒤 나머지의 '<n>줄' 앞 토막 가운데 하나라도 다른 파일 이름의 확장자 토막('2.sql의') 모양이면
+    짧은 표기로 물러나지 않고 None 이다(결정 268·289 (다)). '<n>줄' 토막이 없는 글은 첫 토막만 본다."""
+    text = dri.nfc(place or "")
+    found = {}
+    for name in names:
+        for spelled in dict.fromkeys((name, os.path.splitext(name)[0])):
+            if spelled and text.startswith(spelled):
+                found.setdefault(spelled, set()).add(name)
+    if not found:
+        return None
+    spelled = max(found, key=len)
+    owners = {spelled} if spelled in found[spelled] else found[spelled]
+    with_ext = spelled in owners and os.path.splitext(spelled)[1] != ""
+    tail = re.match(r"%s?(?=\s)" % PARTICLE if with_ext else r"(?=\s)", text[len(spelled):])
+    if tail is None:
+        return None
+    rest = text[len(spelled) + tail.end():].strip()
+    pieces = rest.split()
+    end = next((i for i, p in enumerate(pieces) if LINE_PIECE.match(p)), None)
+    if not with_ext and any(FILE_PIECE.match(p) for p in (pieces[:end] if end is not None else pieces[:1])):
+        return None
+    return spelled, owners, rest
 
 
 def place_document(place, names):
     """원천 위치 글이 names(원천 역할 문서 파일 이름) 가운데 어느 문서로 시작하는지 (그 파일 이름, 나머지 글). 없으면 None.
-    문서 이름에 빈칸이 들 수 있으므로 첫 빈칸까지를 이름으로 읽지 않는다. 확장자를 붙인 이름과 뗀 이름 가운데 글이 그 이름과
-    빈칸으로 시작하는 가장 긴 것을 고른다(결정 167). 확장자를 붙인 이름은 바로 뒤에 조사가 붙고 그 뒤가 빈칸이어도 받고
-    조사는 나머지 글에서 뗀다(결정 242)."""
-    text, best = dri.nfc(place or ""), None
-    for name in names:
-        for spelled in (name, os.path.splitext(name)[0]):
-            if not (spelled and text.startswith(spelled)):
-                continue
-            tail = re.match(r"%s?(?=\s)" % PARTICLE if spelled == name else r"(?=\s)", text[len(spelled):])
-            if tail is None:
-                continue
-            if spelled != name and FILE_TOKEN.match(text[len(spelled):].strip()):
-                continue    # 확장자를 뗀 이름 뒤에 파일 이름 토막이 이어지면 조사가 붙어도 이름이 더 긴 다른 문서다('원천 구조 2.md')
-            if best is None or len(spelled) > len(best[1]):
-                best = (name, spelled, tail.end())
-    return (best[0], text[len(best[1]) + best[2]:].strip()) if best else None
+    문서 이름에 빈칸이 들 수 있으므로 첫 빈칸까지를 이름으로 읽지 않는다(결정 167). 표기는 place_spelling 이 가장 긴 것
+    하나로 읽고, 그 표기를 가진 문서가 하나일 때만 그 문서다. 확장자를 뗀 이름이 같은 두 문서는 그 표기로 가리지 않는다
+    (결정 268)."""
+    got = place_spelling(place, names)
+    if got is None or len(got[1]) != 1:
+        return None
+    return next(iter(got[1])), got[2]
 
 
 def source_mentioned(text, names):
     """글이 원천 역할 문서(names)를 가리키는가. 파일 이름(확장자 포함)이 글 어디에 있거나, 낱말 첫머리에서 시작하는 자리
-    가운데 place_document 가 원천 위치로 읽는 자리(확장자를 뗀 이름 바로 뒤에 빈칸)가 있으면 가리킨다(결정 167·189)."""
+    가운데 place_spelling 이 원천 위치 표기로 읽는 자리(확장자를 뗀 이름 바로 뒤에 빈칸)가 있으면 가리킨다(결정 167·189·268).
+    확장자를 뗀 이름이 같은 두 문서를 가리키는 표기도 원천을 가리킨 글이다."""
     text = dri.nfc(text or "")
     if any(name in text for name in names):
         return True
@@ -505,7 +889,7 @@ def source_mentioned(text, names):
         stem = os.path.splitext(name)[0]
         at = text.find(stem) if stem else -1
         while at >= 0:
-            if (at == 0 or not text[at - 1].isalnum()) and place_document(text[at:], names) is not None:
+            if (at == 0 or not text[at - 1].isalnum()) and place_spelling(text[at:], names) is not None:
                 return True
             at = text.find(stem, at + 1)
     return False
@@ -516,7 +900,8 @@ def place_fault(place, names):
     아니면 까닭."""
     found = place_document(place, names)
     if found is None:
-        return "원천 위치가 받은 원천 역할 문서(%s) 이름과 빈칸으로 시작하지 않는다" % ", ".join(names)
+        return "원천 위치를 받은 원천 역할 문서(%s) 이름으로 읽지 못했다. 파일 이름을 확장자까지 그대로 적고 바로 뒤에 빈칸을 둔다" \
+            % ", ".join(names)
     if not PLACE_REST.match(found[1]):
         return "문서 이름 뒤가 '<테이블 또는 문서 종류 이름> <n>줄' 형식이 아니다"
     return None
@@ -664,13 +1049,21 @@ def unexplained_rows(rep, rows):
 
 # ── 관문 ──────────────────────────────────────────────────────────────────────
 
+QUOTE_MARKS = "'\"‘’“”＇＂「」『』"   # 6.1절 식별 속성 칸의 없음 표기를 싸는 따옴표와 낫표(결정 337)
+QUOTED_NONE = re.compile(r"^[%s]*\s*(?:해당\s*)?없음\s*[%s]*\s*(?:[(（]|$)" % (QUOTE_MARKS, QUOTE_MARKS))
+
+
 def _check_identifiers(rep, res):
-    """6.1절 식별 속성 칸(결정 198). 속성이 없으면 「없음(<까닭>)」으로 까닭을 적는다. 까닭이 없는 값은 어긋남이다."""
+    """6.1절 식별 속성 칸(결정 198). 속성이 없으면 「없음(<까닭>)」으로 까닭을 적는다. 까닭이 없는 값은 어긋남이다.
+    따옴표나 낫표로 싼 없음 값과 붙여 쓴 '해당없음'도 까닭을 적은 표기가 아니면 어긋남이다(결정 337). 판정은 걷은 글로 하고,
+    까닭 글의 적힌 값은 칸 원문에서 <br> 만 빈칸으로 바꾸고 앞뒤 빈칸을 뗀 글이다(결정 351)."""
     for no, r in rep.rows("6.1"):
-        cell = dri.clean(dri.pick(r, "식별 속성"))
-        if dri.is_none(cell) or (dri.REASONED_NONE.match(cell) and not dri.reasoned_none(cell)):
+        raw = dri.pick(r, "식별 속성")
+        cell = dri.clean(raw)
+        if dri.is_none(cell) or (QUOTED_NONE.match(cell) and not dri.reasoned_none(cell)):
             res.mismatches.append({"자리": "6.1절 No.%s '%s' 식별 속성" % (no, dri.clean(dri.pick(r, "개념"))),
-                                   "까닭": "식별 속성이 없으면 '없음(<까닭>)'으로 까닭을 적는다(적힌 값 '%s')" % cell})
+                                   "까닭": "식별 속성이 없으면 '없음(<까닭>)'으로 까닭을 적는다(적힌 값 '%s')"
+                                           % re.sub(r"<br\s*/?>", " ", raw or "").strip()})
 
 
 def check(rep, res):
@@ -680,8 +1073,9 @@ def check(rep, res):
     _check_identifiers(rep, res)
     opts = _options(rep, res)
     if opts is not None:
-        _check_request_origins(rep, res, opts)
-        _check_round_values(rep, res, opts)
+        carried = carried_options(rep, res, opts)
+        _check_request_origins(rep, res, opts, carried)
+        _check_round_values(rep, res, opts, carried)
         check_requested_options(rep, res, opts)
     _check_report_row(rep, res, opts)
     try:
@@ -704,9 +1098,13 @@ def check(rep, res):
 
 def _check_link_props(rep, res):
     """7절 연결 속성 칸의 속성(양쪽)이 5.1절 사용 속성, 6.1절 식별 속성·대표 표시 속성, 6.3절 가운데 한 곳에 있는지 본다
-    (결정 248). 어디에도 없으면 연결에만 쓰는 속성을 6.3절에 적지 않은 것이다."""
+    (결정 248). 어디에도 없으면 연결에만 쓰는 속성을 6.3절에 적지 않은 것이다. 칸이 한 짝 형식이 아니면 그 까닭 하나를 내고
+    결정 248 대조는 하지 않는다(결정 267)."""
     own = {(dri.squeeze_name(c), dri.squeeze_name(p)) for c, p in rep.props(include_links=False)}   # 공백을 빼고 견준다(결정 171)
-    for no, rel, pairs in rep.link_pairs():
+    for no, rel, pairs, why in rep.link_pairs():
+        if why:
+            res.mismatches.append({"자리": "7절 No.%s '%s' 연결 속성" % (no, rel), "까닭": why})
+            continue
         lost = ["%s · %s" % cp for cp in sorted(pairs) if (dri.squeeze_name(cp[0]), dri.squeeze_name(cp[1])) not in own]
         if lost:
             res.mismatches.append({"자리": "7절 No.%s '%s' 연결 속성" % (no, rel),
@@ -761,12 +1159,12 @@ def pending_hops(rep):
         opts = opt.read_options(rep)
     except opt.OptionRowError:
         return []
-    conds, out = _conditions(rep), []
+    conds, picks, out = _conditions(rep), hop_answers(rep, opts).picks, []
     for _, r in rep.rows("5.1"):
         cq = dri.cq_number(dri.pick(r, "CQ"))
         hops = dri.route_hops(dri.route(dri.pick(r, "응답 경로")))
-        limit, _ = opt.applied_limit(conds.get(cq, ""), opts.max_hops)
-        if cq and hops is not None and hops > limit and dri.clean(dri.pick(r, "상한 처리")) == dri.NONE:
+        limit = row_limit(r, conds, opts.max_hops, picks)[0]      # 결정 275·285: 칸을 정하는 답으로 정한 상한
+        if cq and hops is not None and limit is not None and hops > limit and dri.clean(dri.pick(r, "상한 처리")) == dri.NONE:
             out.append("CQ:%s" % cq)
     return out
 
@@ -781,10 +1179,18 @@ def stage_keys(rep, mark):
 
 
 # 선택지를 고정한 개별 확인 항목. 종류 → (선택지 이름 차례 후보, 기본값 이름). 끝 「직접 입력」은 따로 센다
-UNLISTED_CHOICES = ("CQ 아님", "명세에 더함", "이번 범위에서 제외된 CQ")   # ① 명세에 없는 물음(결정 192·246)
+UNLISTED_CHOICES = ("CQ 아님", "명세에 더함", dri.EXCLUDED_CQ)   # ① 명세에 없는 물음(결정 192·246)
+UNLISTED_ANSWERS = UNLISTED_CHOICES + (DIRECT.chosen,)          # 그 행의 고른 값 닫힌 값. 선택지 이름 그대로다(결정 264)
 PATHLESS_CHOICES = ("경로 없음으로 둠", "고쳐서 경로를 만듦")      # ⑥ 경로 없는 필수 CQ(결정 194)
+COMPOSITE_CHOICES = ("합친 키로 잇는다", "관계를 뺀다")            # ⑥ 두 값을 합친 키로 잇는 관계(결정 267)
+SOURCE_USE_CHOICES = ("원천 참고 범위를 2로 낮춤", "그대로 진행")    # ① 원천 참고 범위 옵션 항목. 기본값 '가'(결정 274)
+HOP_PICK_CHOICES = (opt.HOP_PICK_CQ, opt.HOP_PICK_OPTION)          # ① 홉 수 조건 차이 항목. 기본값 '가'(결정 275)
+HOP_PICK_ANSWERS = HOP_PICK_CHOICES + (DIRECT.chosen,)              # 그 요청·12절 행의 고른 값 닫힌 값
 FIXED_CHOICES = {"원천 확인": ((SOURCE_CHOICES,), "뺌"), "홉 수 상한": (HOP_CHOICES, HOP_DEFAULT),
-                 "명세에 없는 물음": ((UNLISTED_CHOICES,), "CQ 아님"), "경로 없는 필수 CQ": ((PATHLESS_CHOICES,), "경로 없음으로 둠")}
+                 "명세에 없는 물음": ((UNLISTED_CHOICES,), "CQ 아님"), "경로 없는 필수 CQ": ((PATHLESS_CHOICES,), "경로 없음으로 둠"),
+                 "합친 키 관계": ((COMPOSITE_CHOICES,), "합친 키로 잇는다"),
+                 "원천 참고 범위 옵션": ((SOURCE_USE_CHOICES,), "원천 참고 범위를 2로 낮춤"),
+                 "홉 수 조건 차이": ((HOP_PICK_CHOICES,), opt.HOP_PICK_CQ)}
 
 
 def labels_fault(item, kind, check_default=True):
@@ -805,9 +1211,45 @@ def labels_fault(item, kind, check_default=True):
     return why
 
 
+VALUE_CHOICES = {("원천 확인", SOURCE_CHOICES[2])}   # 고정 선택지 가운데 값을 받는(takes 'value') 것. 나머지는 'none'(결정 287)
+
+
+def takes_fault(item, kind):
+    """선택지를 고정한 항목(FIXED_CHOICES 의 kind)의 선택지마다 받는 값 takes(결정 287). 원천 확인 항목의 「원천 위치 알려 줌」은
+    'value'이고 나머지 고정 선택지는 'none'이다. 끝의 「직접 입력」은 choice_faults 가, value 선택지의 takes_hint 는 칸 검사가
+    센다. takes 칸이 없는 선택지(큰 답 파일 remaining[] 행은 칸을 요구하지 않는다)와 이름 차례가 정한 것과 다른 항목은 세지
+    않는다. 맞지 않으면 까닭, 맞으면 None. 수정 계획서 「결정할 것」 행에는 takes 칸이 없어 부르지 않는다."""
+    forms, _ = FIXED_CHOICES[kind]
+    choices = [c for c in item.get("choices") or [] if isinstance(c, dict)][:-1]
+    labels = [str(c.get("label", "")) for c in choices]
+    form = next((f for f in forms if len(labels) == len(f) and all(lab.startswith(name) for lab, name in zip(labels, f))), None)
+    if form is None:
+        return None
+    want = {name: "value" if (kind, name) in VALUE_CHOICES else "none" for name in form}
+    wrong = ["「%s」 '%s'" % (name, c.get("takes")) for c, name in zip(choices, form) if "takes" in c and c.get("takes") != want[name]]
+    if not wrong:
+        return None
+    rule = ("「%s」만 'value'이고 나머지는 'none'" % "」·「".join(n for n in form if want[n] == "value")
+            if "value" in want.values() else "모두 'none'")
+    return "%s 항목의 선택지 받는 값(takes)은 %s이다. 적힌 값은 %s이다" % (kind, rule, ", ".join(wrong))
+
+
+def six_round_label(decided_by):
+    """s6 요청과 12절 ⑥ 답 행의 멈춤 이름 짝을 정한 쪽 하나로 정한다(결정 269·288). 정한 쪽이 '일괄'로 끝나면 '설계안 확인',
+    그 밖에 '사람 수정 · '으로 시작하면 '⑥(<N>차)', 나머지는 '설계안 확인'이다. '⑥(<N>차)'를 받으면 참이다. fix_plan.py 의 요청
+    검사와 check_design_report.py 의 관문 2·12절 대조(six_row)가 함께 쓴다."""
+    text = dri.clean(str(decided_by or ""))
+    return not text.endswith("일괄") and text.startswith("사람 수정 · ")
+
+
+def stage_kind(item):
+    """단계 끝 멈춤 항목의 고정 선택지 종류. 'CQ:' 열쇠는 홉 수 상한, 그 밖은 원천 확인이다."""
+    return "홉 수 상한" if str(item.get("key", "")).startswith("CQ:") else "원천 확인"
+
+
 def choice_fault(item):
     """단계 끝 멈춤 항목의 선택지 이름 차례와 기본값이 정한 것과 맞지 않으면 까닭, 맞으면 None."""
-    return labels_fault(item, "홉 수 상한" if str(item.get("key", "")).startswith("CQ:") else "원천 확인")
+    return labels_fault(item, stage_kind(item))
 
 
 def required_losses(rep, stop=None):
@@ -839,14 +1281,7 @@ def link_only_props(rep):
     (5.1절 사용 속성, 6.1절 식별·대표 표시 속성, 6.3절)과 다른 관계의 연결 속성은 뺀다. 6.5절에서 원천 판정이 '없음'·'확인
     필요'이고 처리가 '만듦'인 속성만 든다."""
     own = rep.props(include_links=False)
-    joins = {}
-    for _, r in rep.rows("7"):
-        name = dri.clean(dri.pick(r, "관계"))
-        src, dst = dri.clean(r.get("출발", "")), dri.clean(r.get("도착", ""))
-        cell = dri.clean(dri.pick(r, "연결 속성"))
-        sides = [x.strip() for x in re.split(r"\s*(?:=|↔|⇔)\s*", cell, 1)] if not dri.is_none(cell) else []
-        pairs = {(src, sides[0]), (dst, sides[0])} if len(sides) == 1 else {(src, sides[0]), (dst, sides[1])} if sides else set()
-        joins[name] = {(c, p) for c, p in pairs if c and p}
+    joins = {rel: pairs for _, rel, pairs, _ in rep.link_pairs()}     # 칸 읽기는 dri.link_join 하나(결정 267)
     pending = {name for _, r, kind, name in record_rows(rep) if kind == "속성"
                and dri.clean(dri.pick(r, "원천 판정")) in ("없음", "확인 필요") and dri.clean(dri.pick(r, "처리")) == MADE}
     out = {}
@@ -893,15 +1328,18 @@ def six_lists(rep):
             if NO_SOURCE_REASON in dri.clean(dri.pick(r, "응답 경로"))} - {None}
     picked, referred = [], []
     try:
-        value = opt.read_options(rep).source_use
+        opts = opt.read_options(rep)
     except opt.OptionRowError:
-        value = None
+        opts = None
+    value = opts.source_use if opts is not None else None
     design = _design_elements(rep)
     required = dri.required_cqs(rep)
     for _, r, kind, name in record_rows(rep):
         marks = [(m, n) for m, n in find_marks(dri.pick(r, "처리")) if m in SOURCE_MARKS]
         shown = _element_text(kind, name)
         for mark, n in marks:       # 경로를 잃은 CQ 는 설계에서 빠진 요소에만 적는다(결정 178)
+            if mark is FIXED and dri.clean(dri.pick(r, "원천 판정")) == VERDICTS[0]:
+                continue        # 결정 291 (다): 원천 위치를 정정해 다시 판정한 결과가 '있음'이면 원천에 없어 고른 요소가 아니다
             out_of_design = mark is DROP or (mark is DIRECT and (kind, name) not in design)
             basis = dri.cq_list(dri.pick(r, "근거 CQ")) if out_of_design else []
             gone = [c for c in basis if c in lost]
@@ -912,16 +1350,17 @@ def six_lists(rep):
             referred.append("    %s: 원천 판정 %s, 참고한 것 %s" % (shown, dri.clean(dri.pick(r, "원천 판정")),
                                                              dri.clean(dri.pick(r, "참고한 것"))))
     over = []
-    conds = _conditions(rep)
-    max_hops = opt.read_options(rep).max_hops if value is not None else opt.DEFAULT_MAX_HOPS
+    conds, picks = _conditions(rep), hop_answers(rep, opts).picks
+    max_hops = opts.max_hops if opts is not None else opt.DEFAULT_MAX_HOPS
     for _, r in rep.rows("5.1"):
         for mark, n in find_marks(dri.pick(r, "상한 처리")):
             if mark not in HOP_MARKS:
                 continue
             cq = dri.cq_number(dri.pick(r, "CQ"))
-            limit, origin = opt.applied_limit(conds.get(cq, ""), max_hops)
+            limit, origin, _ = row_limit(r, conds, max_hops, picks)     # 결정 275·285
             over.append("    %s: 경로 %s, 홉 수 %s, 상한 %s, %s" % (cq, route_text(dri.pick(r, "응답 경로")),
-                                                            dri.clean(dri.pick(r, "홉 수")), opt.limit_cell(limit, origin),
+                                                            dri.clean(dri.pick(r, "홉 수")),
+                                                            opt.limit_cell(limit, origin) if limit is not None else origin,
                                                             _chosen(rep, n)))
     out = [("원천에 없어 고른 요소", picked), ("홉 수 상한을 넘은 질문", over)]
     if value is not None and opt.SOURCE_USE[value].reads_source:

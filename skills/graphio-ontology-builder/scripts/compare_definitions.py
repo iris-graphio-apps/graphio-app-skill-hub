@@ -308,10 +308,10 @@ def read_report(path, what):
 def this_round_rows(rep):
     """설계 리포트 12절에서 이번 차수에 더한 행. 앞 차수 설계 리포트 12절에 없는 No.의 행이다."""
     rows = rep.rows("12")
-    prev = rep.info_path("앞 차수 설계 리포트")
+    prev = dri.prev_report_path(rep)
     if not prev:
         return rows
-    old = {no for no, _ in read_report(rep.resolve(prev), "앞 차수 설계 리포트").rows("12")}
+    old = {no for no, _ in read_report(prev, "앞 차수 설계 리포트").rows("12")}
     return [(no, row) for no, row in rows if no not in old]
 
 

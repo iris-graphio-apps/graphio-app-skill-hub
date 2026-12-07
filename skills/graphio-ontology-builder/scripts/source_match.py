@@ -11,17 +11,21 @@
     3 '있음' 행의 원천 위치가 '<원천 문서 이름> <테이블 또는 문서 종류 이름> <n>줄' 형식이고, 문서 이름이 받은 원천 역할 문서의
       파일 이름이며, 테이블·문서 종류 이름이 그 문서에 같은 글자로 있고, 줄 번호가 그 문서 안에 있다
     4 '없음' 행의 요소와 이름이 같은 칸이 원천 문서 표의 칸 이름 칸에 있으면 알린다(notices[], 막지 않음)
-    5 원천 참고 범위 4에서 '없음'·'확인 필요' 행의 요소에 설계 리포트 12절 '원천 확인(…)' 행(고른 값 '남김', 적용)이 있다
+    5 원천 참고 범위 4에서 '없음'·'확인 필요' 행의 요소에 설계 리포트 12절 '원천 확인(…)' 행(고른 값 '남김', 적용)이 있다.
+      다만 설계 리포트 6.5절 판정이 '있음'이고 이 보고서 4절에 그 요소가 있는 행은 받는다(결정 352)
     6 원천 참고 범위 3·4에서 3절 판정과 설계 리포트 6.5절 판정이 다르면 4절에 그 요소가 있다
     7 문서 정보 표의 원천 참고 범위가 설계 리포트 2절 값과 같다. 2절이 1이면 이 검사를 부르지 않는다(어긋남)
     8 보고서 모든 줄에 개인정보 패턴(전화번호, 주민등록번호, 이메일)이 없다
+    9 --source 로 받은 원천 역할 문서, 문서 정보 표 '원천 역할 문서' 행의 경로, 설계 리포트 3절에서 역할이 원천(참고)·정형 원천·
+      비정형 원천인 행의 경로가 같은 파일 묶음이다. 경로는 publish_outputs.path_key 로 견준다(결정 331)
 
 3절 요소는 정의 문서 이름 그대로 적지만, 설계 리포트(6.5절·12절)는 사람용 이름을 쓰므로 요소 이름은 어디서나 공백을 뺀
 글자로 견준다(dri.squeeze_name, 결정 171·187). 3절에 띄어 쓴 이름을 적어도 같은 요소로 읽는다.
 
 --source 를 하나도 주지 않으면 보고서는 「원천 역할 문서가 없어 대조하지 않았다」 줄과 문서 정보 표만 두어야 하고, 검사
 1~6을 하지 않는다. 검사를 마치면 보고서 문서 정보 표 아래 입력 확인 값 묶음(HTML 주석)에 원천 역할 문서와 정의 문서의
-'경로 해시앞12자' 줄을 다시 쓴다(설계 리포트의 입력 확인 값 묶음과 같은 형식).
+'열쇠 해시앞12자' 줄을 다시 쓴다(설계 리포트의 입력 확인 값 묶음과 같은 형식). 원천 역할 문서 줄의 열쇠는 그 문서의 설계 리포트
+3절 입력 No.이고(3절에 없으면 보고서 폴더 기준 경로), 정의 문서 줄의 열쇠는 '정의 문서'다(결정 254).
 
 종료 코드: 0 통과, 1 SOURCE_MATCH_FAILED(어긋남. 보고서를 고쳐 다시 검사), 2 SOURCE_MATCH_INPUT(입력을 읽지 못함),
 3 처리하지 못한 예외, 4 출력(보고서 묶음·표준 출력)을 쓰지 못함.
@@ -36,6 +40,7 @@ import definition_index as di
 import design_options as opt
 import design_report_index as dri
 import option_gate as og
+import publish_outputs as po
 
 EXIT_PASS, EXIT_BLOCKED, EXIT_INPUT, EXIT_SKILL, EXIT_ENV = 0, 1, 2, 3, 4
 STOP_CODE = {EXIT_BLOCKED: "SOURCE_MATCH_FAILED", EXIT_INPUT: "SOURCE_MATCH_INPUT", EXIT_SKILL: "SKILL_UNEXPECTED",
@@ -127,6 +132,7 @@ def check(report, rep, idx, sources):
     if written != want:      # 검사 7
         bad.append({"자리": "문서 정보 표 '%s'" % opt.SOURCE_ROW, "까닭": "설계 리포트 2절 값('%s')과 다르다(적힌 값 '%s')" % (want, written)})
     bad += cdr.personal_data(report.lines, "원천 대조 보고서")      # 검사 8
+    bad += source_set(report, rep, sources)      # 검사 9
     if not sources:
         if not any(NO_SOURCE_LINE in ln for ln in report.lines):
             bad.append({"자리": "원천 대조 보고서", "까닭": "원천 역할 문서가 없으면 '%s' 줄을 둔다" % NO_SOURCE_LINE})
@@ -161,7 +167,8 @@ def check(report, rep, idx, sources):
             short = name.split(" · ")[-1]
             if verdict == "없음" and dri.squeeze_name(short) in cells:     # 검사 4. 문서대로 '없음' 행만(결정 213)
                 notices.append({"자리": where, "까닭": "판정이 '%s'인데 원천 문서 표에 이름이 같은 칸('%s')이 있다" % (verdict, short)})
-            if rule.asks_missing and not kept(rep, kind, name):     # 검사 5
+            downgraded = record.get(key) == "있음" and dri.squeeze_name(name) in diff_text
+            if rule.asks_missing and not kept(rep, kind, name) and not downgraded:     # 검사 5
                 bad.append({"자리": where, "까닭": "원천 참고 범위 4에서 '%s'인 요소인데 설계 리포트 12절에 '남김'으로 정한 "
                                                  "원천 확인 행이 없다. 「직접 입력」으로 남겼으면 고른 값 '직접 입력' 행이 "
                                                  "있어야 한다" % verdict})
@@ -171,6 +178,32 @@ def check(report, rep, idx, sources):
     for kind, name in sorted(v for k, v in defined.items() if k not in seen):
         bad.append({"자리": "3절 대조표", "까닭": "정의 문서의 %s '%s' 행이 없다" % (kind, name)})
     return bad, notices
+
+
+ORIGIN_ROLES = ("원천(참고)", "정형 원천", "비정형 원천")   # option_gate.source_documents 와 같은 역할 기준
+SOURCE_INFO_ROW = "원천 역할 문서"
+
+
+def source_set(report, rep, sources):
+    """검사 9(결정 331). --source, 문서 정보 표 '원천 역할 문서' 행, 설계 리포트 3절 원천 역할 행이 같은 파일 묶음인가.
+    경로는 publish_outputs.path_key 로 견준다(결정 254·302, 결정 기록 172번)."""
+    bad = []
+    got = {po.path_key(os.path.abspath(p)): p for p in sources}
+    listed = {report.file_key(p): p for p in report.info_paths(SOURCE_INFO_ROW)}
+    roles = {rep.file_key(raw): (no, raw) for no, raw, role in rep.input_rows() if any(s in role for s in ORIGIN_ROLES)}
+    where_info = "문서 정보 표 '%s'" % SOURCE_INFO_ROW
+    for key, path in got.items():
+        if key not in listed:
+            bad.append({"자리": where_info, "까닭": "--source 로 받은 원천 역할 문서 %s 가 이 행에 없다" % path})
+        if key not in roles:
+            bad.append({"자리": "--source 인자", "까닭": "%s 는 설계 리포트 3절의 원천 역할 행에 없다" % path})
+    for key, path in listed.items():
+        if key not in got:
+            bad.append({"자리": where_info, "까닭": "이 행에 적은 %s 를 --source 로 받지 않았다" % path})
+    for key, (no, raw) in roles.items():
+        if key not in got:
+            bad.append({"자리": "--source 인자", "까닭": "설계 리포트 3절 No.%s 원천 역할 문서 %s 를 --source 로 받지 않았다" % (no, raw)})
+    return bad
 
 
 def rep_text(report, no):
@@ -194,7 +227,8 @@ def place_fault(place, texts):
     """검사 3. 문서 이름은 받은 원천 역할 문서 이름 가운데 원천 위치 글이 그 이름과 빈칸으로 시작하는 가장 긴 것이다(결정 167)."""
     found = og.place_document(place, sorted(texts))
     if found is None:
-        return "원천 위치가 받은 원천 역할 문서(%s) 이름과 빈칸으로 시작하지 않는다(적힌 값 '%s')" % (", ".join(sorted(texts)), place)
+        return ("원천 위치를 받은 원천 역할 문서(%s) 이름으로 읽지 못했다. 파일 이름을 확장자까지 그대로 적고 바로 뒤에 빈칸을 "
+                "둔다(적힌 값 '%s')" % (", ".join(sorted(texts)), place))
     doc, rest = found
     m = og.PLACE_REST.match(rest)
     if not m:
@@ -212,8 +246,12 @@ def place_fault(place, texts):
     return None
 
 
-def write_hashes(report, sources, definition):
-    items = [(os.path.relpath(p, report.folder), dri.sha12_file(p)) for p in list(sources) + [definition]]   # 보고서 폴더 기준 경로
+DEFINITION_KEY = "정의 문서"   # 원천 대조 보고서 입력 확인 값 묶음의 정의 문서 줄 열쇠(결정 254)
+
+
+def write_hashes(report, rep, sources, definition):
+    items = [(rep.input_no_of(os.path.abspath(p)) or os.path.relpath(p, report.folder), dri.sha12_file(p)) for p in sources]
+    items.append((DEFINITION_KEY, dri.sha12_file(definition)))
     lines = list(report.lines)
     span = (0, next((i for i, ln in enumerate(lines) if ln.startswith("## ")), len(lines)))
     info_end = max((i for i in range(span[0], span[1]) if lines[i].strip().startswith("|")), default=0)
@@ -236,7 +274,7 @@ def main(args):
     rep = dri.read_report(args.design_report)
     idx = di.load(args.definition)
     bad, notices = check(report, rep, idx, args.source or [])
-    wrote = write_hashes(report, args.source or [], args.definition)
+    wrote = write_hashes(report, rep, args.source or [], args.definition)
     code = EXIT_BLOCKED if bad else EXIT_PASS
     message = ("원천 대조 보고서 검사 통과" if not bad else "원천 대조 보고서에서 어긋난 자리 %d건이 나왔다" % len(bad))
     return emit(args, code, message, {"mismatches": bad, "notices": notices}, {"입력 확인 값을 씀": wrote})

@@ -112,10 +112,14 @@ def approved_option_changes(request_path):
 
 # 5.1절 홉 수 상한 칸의 출처와 CQ 통과 조건 읽기(결정 151)
 HOP_FROM_CQ, HOP_FROM_OPTION = "CQ 조건", "옵션"
+HOP_PICK_CQ, HOP_PICK_OPTION, HOP_PICK_DIRECT = "CQ 조건 따름", "옵션 따름", "직접 입력"   # ① 홉 수 항목의 고른 값(결정 275)
 HOP_CONDITION = re.compile(r"(최대\s*)?([0-9]+)\s*홉\s*(미만|이하|이내|까지|이상|초과)?")
 UPPER_BOUND = ("미만", "이하", "이내", "까지")   # 상한을 뜻하는 말이 붙은 글만 상한으로 읽는다(결정 217)
-HOP_RANGE = re.compile(r"[0-9]+\s*[~∼～-]\s*([0-9]+)\s*홉")   # '2~4홉'처럼 범위로 적은 글은 끝 값이 상한이다
-HOP_CELL = re.compile(r"^([1-9]\d*)홉\((CQ 조건|옵션)\)$")
+HOP_RANGE = re.compile(r"[0-9]+\s*[%s-]\s*([0-9]+)\s*홉" % dri.WAVES)   # '2~4홉'처럼 범위로 적은 글은 끝 값이 상한이다(결정 270)
+# 결정 151·275, 결정 기록 154번 (2). 넷째 묶음은 ①을 거치지 않는 차수에서 「결정할 것」에 답한 수정 요청 ID. 0은 4절 조건이
+# 「0홉 이내」·「1홉 미만」인 CQ의 '0홉(CQ 조건)' 칸에서만 받는다(결정 285). 앞머리 부정 미리 보기가 그 밖의 '0홉(…)'을 막는다
+HOP_CELL = re.compile(r"^(?!0홉\((?!CQ 조건\)$))(0|[1-9]\d*)홉\((CQ 조건|옵션|(?:옵션 따름|직접 입력)\((?:12절 No\.([1-9]\d*)|"
+                      r"요청 ([1-9]\d*))\))\)$")
 
 EXIT_PASS, EXIT_INPUT, EXIT_SKILL, EXIT_ENV = 0, 2, 3, 4
 STOP_CODE = {EXIT_INPUT: "OPTION_INPUT", EXIT_SKILL: "SKILL_UNEXPECTED", EXIT_ENV: "OUTPUT_WRITE_FAILED"}
@@ -216,10 +220,19 @@ def cq_hop_limit(condition):
     return min(found) if found else None
 
 
-def applied_limit(condition, max_hops):
-    """그 CQ에 적용할 (상한, 출처). CQ 조건이 있으면 그것, 없으면 옵션 상한."""
+def applied_limit(condition, max_hops, pick=None):
+    """그 CQ에 적용할 (상한, 출처). CQ 조건이 없으면 옵션 상한이다. CQ 조건이 있으면 그것이고, 그 질문의 칸을 정하는 답 pick
+    (고른 값, 답 자리, 상한)이 '옵션 따름'이면 2절 값과 출처 '옵션 따름(<답 자리>)', '직접 입력'이면 그 상한과 출처
+    '직접 입력(<답 자리>)'이다. 답 자리는 12절 ① 답이면 '12절 No.<n>', 수정 계획서 hop_pick 이면 '요청 <ID>'다(결정 275·285).
+    ① '직접 입력' 답은 상한이 None 이다. 사람 글로 정한 5.1절 칸 값이라 부르는 쪽이 칸에서 읽는다."""
     n = cq_hop_limit(condition)
-    return (n, HOP_FROM_CQ) if n is not None else (max_hops, HOP_FROM_OPTION)
+    if n is None:
+        return max_hops, HOP_FROM_OPTION
+    if pick is not None and pick[0] == HOP_PICK_OPTION:
+        return max_hops, "%s(%s)" % (HOP_PICK_OPTION, pick[1])
+    if pick is not None and pick[0] == HOP_PICK_DIRECT:
+        return pick[2], "%s(%s)" % (HOP_PICK_DIRECT, pick[1])
+    return n, HOP_FROM_CQ
 
 
 def limit_cell(limit, origin):
@@ -381,7 +394,8 @@ def main(args):
                               for k, v in requested.items() if k not in same]
     message = "설계 옵션: %s %s, %s %s" % (SOURCE_ROW, rows[SOURCE_ROW], HOPS_ROW, rows[HOPS_ROW])
     hint = ("설계 리포트 2절 '%s'·'%s' 행에 rows 의 글을 그대로 적는다" % (SOURCE_ROW, HOPS_ROW) if args.mode == "create"
-            else "설계 리포트 2절 값을 그대로 쓴다")
+            else "rows의 글을 출처째 2절에 그대로 적는다. '--apply'가 옵션 변경 요청을 반영하면 그 행만 '<뒤 값>(요청 <ID>)'로 "
+                 "적는다")
     if requested:
         hint = "requests 의 행을 출처 '옵션 변경' 요청으로 수정 요청서에 적는다(fix_plan.py add). same 의 옵션은 앞 차수 값과 같아 요청을 만들지 않았다"
     return _out(args, EXIT_PASS, message, detail, hint)

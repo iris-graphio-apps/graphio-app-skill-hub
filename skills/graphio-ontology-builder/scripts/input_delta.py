@@ -34,9 +34,10 @@
 
 하위 명령과 부합 조건(조건 번호 뒤 괄호가 그 조건의 뜻이다)
 
-    snapshot  ① 답 뒤 한 번. 설계 리포트 3절 입력마다 '경로 해시앞12자' 줄을 문서 정보 표 아래 입력 확인 값 묶음(HTML
-              주석)에 직접 쓴다. CQ 문서만 입력-사본/<해시>-<파일 이름> 으로 복사하고 필수 CQ 기준을
-              입력-사본/필수-CQ-기준.json 에 남긴다. 증분 반영 때는 조건 1~14를 지난 뒤 관문 1 앞에 다시 돌린다
+    snapshot  ① 답 뒤 한 번. 설계 리포트 3절 입력마다 '입력 No. 해시앞12자' 줄을 문서 정보 표 아래 입력 확인 값 묶음(HTML
+              주석)에 직접 쓴다(경로를 적지 않으므로 실행 폴더를 옮겨도 묶음이 맞다, 결정 254). CQ 문서만 입력-사본/<해시>-<파일 이름> 으로 복사하고 필수 CQ 기준을
+              입력-사본/필수-CQ-기준.json 에 남긴다. 증분 반영 때는 조건 1~14를 지난 뒤 관문 1 앞에 다시 돌린다. 3절 입력
+              No.가 비었거나 1 이상 정수가 아니거나 겹치면 묶음을 쓰지 않고 입력 쪽 멈춤이다(detail 「까닭」에 그 행들, 결정 281)
     changed   입력마다 같음·내용 바뀜·새 파일·뺌·경로만 바뀜과 3절 역할, 문서 종류, 다시 할 단계를 낸다. 파일을 쓰지
               않는다. 3절 경로의 파일이 없어졌고 대응표가 그 입력의 새 경로를 적지 않았으면 멈추지 않고 '뺌'으로 낸다(결정
               115). 대응표가 적은 새 경로나 --extra 경로의 파일이 없을 때만 입력 쪽 멈춤이다. compare 는 대응표로 밝히지
@@ -84,8 +85,8 @@ CQ-차이.md 의 [표시] 줄을 그대로 옮겨 둔다. 표시 줄을 지우�
 inputs(snapshot 은 '경로 (해시)' 글 목록, changed·compare 는 입력마다 {no, label, path, roles, kind, change, stage})·
 kinds(compare)·role_changed·changes(roles, 행은 {no, path, before, after, change, grounds})·filled(roles, changes 행에
 stage 를 더한 행)·source_dropped(roles, changes 행과 같은 칸)·lost_basis(check) 이다. pair 의 detail 「명세 비교」는 CQ-짝.json 과 같은 객체다. 칸은 pairs([앞 행, 뒤 행]
-목록)·added·removed(행 목록)·changed({cq, 갈래} 목록, 갈래는 문장 바뀜·값 칸 바뀜·등급 바뀜)이고 행은 {출처, 번호, 질문,
-값, 등급}이다. 사람용 출력이면 detail 칸마다 표준 오류에 한 줄(글이 아닌 값은 JSON)로 낸다.
+목록)·added·removed(행 목록)·changed({cq, 갈래} 목록, 갈래는 문장 바뀜·값 칸 바뀜·등급 바뀜·통과 조건 바뀜)이고 행은 {출처,
+번호, 질문, 값, 등급, 통과 조건}이다(결정 332). 사람용 출력이면 detail 칸마다 표준 오류에 한 줄(글이 아닌 값은 JSON)로 낸다.
 code 는 멈춤 목록 1장 표의 코드 이름이고 통과하면 null 이다.
 """
 import argparse
@@ -281,15 +282,8 @@ class DeltaReport(dri.Report):
 
     def inputs(self):
         """3절 입력 [(입력 No., Item)]."""
-        out = []
-        for no, r in self.rows("3", "문서"):
-            cell = dri.pick(r, "문서")
-            quoted = re.findall(r"`([^`]+)`", cell)
-            raw = quoted[0] if quoted else re.split(r",\s|\s\(", dri.clean(cell))[0]
-            role = dri.clean(dri.pick(r, "역할"))
-            if raw and not dri.is_none(raw):
-                out.append((no, Item(CQ_ROLE if role.upper().startswith(CQ_ROLE) else role, self.resolve(raw))))
-        return out
+        return [(no, Item(CQ_ROLE if role.upper().startswith(CQ_ROLE) else role, self.resolve(raw)))
+                for no, raw, role in self.input_rows()]
 
     def roles(self):
         return {no: item.role for no, item in self.inputs()}
@@ -352,12 +346,25 @@ def read_report(path, what="설계 리포트를"):
 
 
 def old_inputs(rep):
-    """{입력 No.: (경로, 해시)}. 경로는 3절, 해시는 입력 확인 값 묶음에서 문서 정보 표에 적힌 같은 파일을 찾아 읽는다."""
-    rows = ("CQ 문서", "참고 문서", "스타일 가이드", "서식 가이드")
-    written = {os.path.realpath(rep.resolve(p)): h for _, p, h in rep.input_hashes(rows) if h}
+    """{입력 No.: (경로, 해시)}. 경로는 3절이고, 해시는 입력 확인 값 묶음에서 3절 입력 No.로 찾는다(결정 254). 옛 경로 묶음은
+    문서 정보 표에 적힌 같은 파일을 찾아 읽고, 옛 경로 줄과 입력 No. 줄이 섞였으면 멈춘다."""
+    form = rep.input_block_form()
+    if form == dri.MIXED_FORM:
+        raise InputStop("입력 확인 값 묶음에 옛 경로 줄과 입력 No. 줄이 섞였다", detail=rep.path)
+    if form == dri.PATH_FORM:
+        rows = ("CQ 문서", "참고 문서", "스타일 가이드", "서식 가이드")
+        by_file = {os.path.realpath(rep.resolve(p)): h for _, p, h in rep.input_hashes(rows) if h}
+
+        def written(no, item):
+            return by_file.get(os.path.realpath(item.path))
+    else:
+        values = rep.input_values() or {}
+
+        def written(no, item):
+            return values.get(str(no))
     out = {}
     for no, item in rep.inputs():
-        h = written.get(os.path.realpath(item.path))
+        h = written(no, item)
         if h is None:
             raise InputStop("입력 확인 값 묶음에 입력 해시가 없다", detail="입력 No.%s %s" % (no, item.path))
         out[no] = (item.path, h)
@@ -369,18 +376,23 @@ def old_inputs(rep):
 def snapshot(rep):
     if not rep.has_info_table():
         raise InputStop("설계 리포트에 문서 정보 표가 없다", detail=rep.path)
+    faults = rep.input_no_faults()
+    if faults:      # 입력 No.를 열쇠로 쓰는 묶음이 행을 잃거나 엉뚱한 No.를 적으므로 쓰지 않는다(결정 281)
+        raise InputStop("설계 리포트 3절 입력 No.가 비었거나 1 이상 정수가 아니거나 겹친다(%s). 3절 No. 칸을 고친 뒤 같은 명령을 "
+                        "다시 수행한다" % dri.input_no_fault_text(faults), detail={"3절 어긋난 행": faults})
     copies = os.path.join(rep.folder, COPIES)
     try:
         os.makedirs(copies, exist_ok=True)
     except OSError as e:
         raise OutputFail("입력 사본 폴더를 만들지 못했다", detail=str(e))
     reset_attempts(copies)  # 꼬리표 시도 횟수 파일을 지움(재스냅숏)
-    values = []
+    values, shown = [], []
     for no, item in rep.inputs():  # 3절: 입력 No.·역할·경로
         if not os.path.exists(item.path):
             raise InputStop("입력 파일이 없다", detail="입력 No.%s %s" % (no, item.path))
         h = sha12(item.path)
-        values.append((os.path.abspath(item.path), h))
+        values.append((str(no), h))
+        shown.append("No.%s %s (%s)" % (no, os.path.abspath(item.path), h))
         if item.role == CQ_ROLE:
             try:
                 shutil.copyfile(item.path, os.path.join(copies, "%s-%s" % (h, os.path.basename(item.path))))
@@ -394,7 +406,7 @@ def snapshot(rep):
     except OSError as e:
         raise OutputFail("설계 리포트에 입력 확인 값을 쓰지 못했다", detail=str(e))
     message = "입력 %d건을 기록했다" % len(values)
-    return Outcome(EXIT_PASS, [message], {"inputs": ["%s (%s)" % v for v in values]}, message=message)
+    return Outcome(EXIT_PASS, [message], {"inputs": shown}, message=message)
 
 
 # ── compare: 조건 1·2 ────────────────────────────────────────────────────────
@@ -603,7 +615,8 @@ def read_rejudged(path):
             roles = split_roles(roles)
         if not isinstance(roles, list) or not all(isinstance(x, str) for x in roles):
             raise InputStop("다시 가린 역할 JSON을 읽지 못했다", detail="%s: 'roles' 가 글 목록이 아니다: %r" % (path, r))
-        if no is not None and not str(no).strip().isdigit():
+        ascii_no = (isinstance(no, int) and not isinstance(no, bool)) or (isinstance(no, str) and dri.INPUT_NO.fullmatch(no.strip()))
+        if no is not None and not ascii_no:     # ①·²·true 는 3절 입력 No.가 아니다(결정 305)
             raise InputStop("다시 가린 역할 JSON을 읽지 못했다", detail="%s: 'no' 가 3절 입력 No.나 null 이 아니다: %r" % (path, r))
         out.append({"no": int(no) if no is not None else None, "path": r.get("path"),
                     "roles": [dri.clean(x) for x in roles if dri.clean(x)], "grounds": r.get("grounds")})
@@ -873,18 +886,18 @@ def labels(rep):
 # ── pair: 조건 6 ─────────────────────────────────────────────────────────────
 
 class CQ:
-    """짝지을 CQ 명세 행: (출처, 번호, 질문 원문, 값 뜻·단위, 등급). 출처는 명세 출처 칸이 가리키는 CQ 문서의 3절
-    입력 No. 다(찾지 못하면 None). 질문 원문은 clean 뒤 글자, 등급은 CQ 확인 값 셋째 토막과 같은 값이다."""
+    """짝지을 CQ 명세 행: (출처, 번호, 질문 원문, 값 뜻·단위, 등급, 통과 조건). 출처는 명세 출처 칸이 가리키는 CQ 문서의 3절
+    입력 No. 다(찾지 못하면 None). 질문 원문과 통과 조건은 clean 뒤 글자, 등급은 CQ 확인 값 셋째 토막과 같은 값이다(결정 332)."""
 
     def __init__(self, src, row):
         self.src, self.no, self.text = src, row.no, dri.clean(row.text)
-        self.value, self.grade = row.value, dri.spec_grade(row.grade)
+        self.value, self.grade, self.cond = row.value, dri.spec_grade(row.grade), dri.clean(row.cond)
 
     def key(self):
         return self.no
 
     def as_dict(self):
-        return {"출처": self.src, "번호": self.no, "질문": self.text, "값": self.value, "등급": self.grade}
+        return {"출처": self.src, "번호": self.no, "질문": self.text, "값": self.value, "등급": self.grade, "통과 조건": self.cond}
 
 
 def spec_cqs(report, matched=None):
@@ -905,8 +918,8 @@ def matched_names(rep):
     return {dri.nfc(os.path.basename(p["새 경로"])): p["입력 No."] for p in pairs if p.get("새 경로")}
 
 
-def is_changed(old, new):  # 질문 원문·값 뜻·단위·등급 가운데 하나라도 다름
-    return (old.text, old.value, old.grade) != (new.text, new.value, new.grade)
+def is_changed(old, new):  # 질문 원문·값 뜻·단위·등급·통과 조건 가운데 하나라도 다름(결정 332)
+    return (old.text, old.value, old.grade, old.cond) != (new.text, new.value, new.grade, new.cond)
 
 
 def pair_cqs(old_rows, new_rows):
@@ -922,7 +935,7 @@ def pair_cqs(old_rows, new_rows):
     if clash:
         return fail(6, "CQ 번호 안정", "더한 번호가 기존 번호와 겹친다: %s" % ", ".join("%s" % no for _, no in sorted(clash, key=str)))
     changed = [{"cq": n.key(), "갈래": "문장 바뀜" if o.text != n.text else "값 칸 바뀜" if o.value != n.value
-                else "등급 바뀜"} for o, n in pairs if is_changed(o, n)]
+                else "등급 바뀜" if o.grade != n.grade else "통과 조건 바뀜"} for o, n in pairs if is_changed(o, n)]
     return {"pairs": [[o.as_dict(), n.as_dict()] for o, n in pairs], "added": [r.as_dict() for r in added],
             "removed": [r.as_dict() for r in removed], "changed": changed}
 
@@ -953,7 +966,7 @@ class CQs:
     def new_rows(self):
         return [p[1] for p in self.data.get("pairs", [])] + self.data.get("added", [])
 
-    def changed(self):  # 더함·문장 바뀜·값 칸 바뀜·등급 바뀜 CQ
+    def changed(self):  # 더함·문장 바뀜·값 칸 바뀜·등급 바뀜·통과 조건 바뀜 CQ
         return list(dict.fromkeys([r["번호"] for r in self.data.get("added", [])] +
                                   [c["cq"] for c in self.data.get("changed", [])]))
 

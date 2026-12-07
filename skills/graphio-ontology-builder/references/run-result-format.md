@@ -42,8 +42,9 @@
 
 ## 3. 실행 결과 파일
 
-- 파일 이름은 `<이름>-실행결과-<N>차.json`이다(`<이름>`은 산출물 이름 앞부분이다). 1차에도 `-1차`를 붙인다(`<이름>-실행결과-1차.json`). 스킬은 이 파일을 작업 폴더에 쓴다. `<N>`은 `--create`·`--apply`·`--verify`가 낸 산출물의 차수이고, `--note`는 읽은 검증 분석 결과의 차수다. 같은 이름의 파일이 있으면 덮어쓰므로 이 파일은 그 작업 폴더에서 마지막으로 끝난 실행의 결과다. 작업 폴더와 출력 폴더는 명령 첫머리에 `scripts/publish_outputs.py where`가 정한다([`../SKILL.md`](../SKILL.md) 2.8).
+- 파일 이름은 `<이름>-실행결과-<N>차.json`이다(`<이름>`은 산출물 이름 앞부분이다). 1차에도 `-1차`를 붙인다(`<이름>-실행결과-1차.json`). 스킬은 이 파일을 작업 폴더에 쓴다. `<N>`은 `--create`·`--apply`·`--verify`가 낸 산출물의 차수이고, `--note`는 읽은 검증 분석 결과의 차수다. 산출물을 내기 전에 끝난 `--apply`·`--verify`의 `<N>`은 그 명령이 내려던 차수다. `--apply`는 계획서 차수에 1을 더한 값이고 `--verify`는 작업 폴더의 마지막 차수에 1을 더한 값이다(결정 291). 같은 이름의 파일이 있으면 덮어쓰므로 이 파일은 그 작업 폴더에서 마지막으로 끝난 실행의 결과다. 작업 폴더와 출력 폴더는 명령 첫머리에 `scripts/publish_outputs.py where`가 정한다([`../SKILL.md`](../SKILL.md) 2.8).
 - 안내 호출도 같은 이름으로 쓴다. 작업 폴더·`<이름>`·`<N>`은 받은 표기와 폴더 찾기 규칙으로 정한다. 작업 폴더를 정하지 못하면 스킬을 부른 폴더에, `<이름>`을 정하지 못하면 `<이름>-`을 빼고 `실행결과-<N>차.json`으로, `<N>`을 정하지 못하면 1차로 쓴다.
+- `where`가 `FOLDER_INPUT`으로 거절한 실행은 작업 폴더를 믿을 수 없으므로 스킬을 부른 폴더에 쓰고 `elapsed`는 0이다. `<이름>`·`<N>`은 안내 호출과 같이 정한다. `EXTERNAL_DESIGN_CHANGE`로 멈춘 실행은 `where`가 결과 JSON에 담은 작업 폴더에 쓰고 `elapsed`는 `started_at`부터 잰다(결정 283·290).
 
 | 칸 | 적을 것 |
 |---|---|
@@ -55,15 +56,16 @@
 | outputs | 출력 폴더의 사본 다섯(정의 문서·설계 리포트·검증 리포트·검증 분석 결과·원천 대조 보고서) 경로. 실행이 끝났을 때 출력 폴더에 있는 사본을 적고, 없는 역할은 null이다. 완료로 끝나면 `publish_outputs.py copy`가, 그 밖의 끝(멈춤 대기·입력 필요·실패·중단과 `--note`)은 `publish_outputs.py where`가 낸 JSON의 `outputs`를 그대로 옮긴다. 사본은 차수 없는 이름이다. 안내 호출은 빈 객체(`{}`) |
 | work_outputs | 작업 폴더의 원본 경로. 열쇠는 설계 리포트·정의 문서·검증 리포트·검증 분석 결과·원천 대조 보고서(원천 참고 범위 2~4)·수정 요청서(JSON 원본)·수정 요청서 보기(Markdown)·수정 계획서(JSON 원본)·수정 계획서 보기(Markdown)·누적 이름 대응표 열이다. 해당하는 문서가 없으면 null. 차수가 붙은 이름이라 부르는 쪽은 차수를 이 칸에서 읽는다. 안내 호출은 빈 객체(`{}`). 본보기는 표 아래 |
 | output_record | 작업 폴더의 출력 기록 파일 `<이름>-출력-기록.json` 경로. 아직 출력 폴더에 복사한 적이 없으면 null. `publish_outputs.py`가 낸 JSON의 `output_record`를 옮긴다 |
+| moved[] | 이번 실행의 `copy`가 사람이 고친 출력 파일을 `사람-수정/<날짜>/`로 옮긴 기록. 완료로 끝나면 `copy` 결과의 `moved[]`를 옮기고, 그 밖의 끝은 빈 목록이다. 원소 칸은 `role`·`output`·`to`(출력 폴더 기준 옮긴 자리)·`sha256`·`recorded_sha256`·`round`·`base_round`·`how`다([`../SKILL.md`](../SKILL.md) 2.8). 안내 호출은 빈 목록 |
 | counts | error, warning, no_human_check('사람 확인 없음' 건수) |
 | next[] | action(행동 코드), label(사람에게 보일 한 줄), condition(이 행동을 고를 조건 한 줄. 없으면 빈 글자), args(행동에 넘길 인자 객체. 없으면 `{}`) |
-| leftovers[] | 남은 산출물의 역할(`role`)·작업 폴더 경로(`path`)·버전(`edition`, 본보기의 '1차'처럼 적음)·쓸 수 있는지(`usable`). 본보기는 표 아래. 실패하거나 멈춘 `--verify`가 작업 폴더에 남긴 `<N+1>차` 파일(정의 문서 사본, 설계 리포트, 검증 리포트)도 `usable` false로 적고, 결과 보고에 다음 `--apply`나 `--verify` 전에 그 파일을 `<작업 폴더>/보관/<날짜>/`로 옮기라고 적는다. 옮기지 않으면 `--apply`가 `APPLY_OUTPUT_EXISTS`로 멈춘다 |
+| leftovers[] | 남은 산출물의 역할(`role`)·작업 폴더 경로(`path`)·버전(`edition`, 본보기의 '1차'처럼 적음)·쓸 수 있는지(`usable`). 본보기는 표 아래. 실패하거나 멈춘 `--verify`가 작업 폴더에 남긴 `<N+1>차` 파일(정의 문서 사본, 설계 리포트, 검증 리포트)도 `usable` false로 적고, 결과 보고에 다음 `--apply`나 `--verify` 전에 그 파일을 `<작업 폴더>/보관/<날짜>/`로 옮기라고 적는다. 같은 이름이 이미 있으면 덮어쓰지 않고 확장자 앞에 -2, -3을 붙인다. 옮기지 않으면 `--apply`가 `APPLY_OUTPUT_EXISTS`로 멈춘다 |
 | resume_from | 다시 시작할 곳 |
 | self_repairs[] | 스킬이 스스로 고쳐 다시 한 일의 기록 |
-| elapsed | 걸린 시간. 초 단위 정수. 명령 첫머리 `publish_outputs.py where`가 낸 `started_at`부터 이 파일을 쓰는 때까지 잰다. `where`를 부르지 못하고 끝났으면 0이다 |
+| elapsed | 걸린 시간. 초 단위 정수. 명령 첫머리 `publish_outputs.py where`가 낸 `started_at`부터 이 파일을 쓰는 때까지 잰다. `where`를 부르지 못했거나 `where`가 `FOLDER_INPUT`으로 거절해 `started_at`이 없으면 0이다. `EXTERNAL_DESIGN_CHANGE`로 멈춘 실행은 `where`가 낸 `started_at`부터 잰다 |
 
 - mode와 status는 표에 적힌 값 가운데 하나를 글자 그대로 쓴다. mode 값은 `--create`·`--note`·`--apply`·`--verify`와 빈 글자(안내 호출)이고 status 값은 '완료'·'멈춤 대기'·'입력 필요'·'실패(스킬 쪽)'·'실패(환경)'·'중단'이다. 부르는 쪽(앱)이 이 글자로 실행 종류와 끝난 상태를 가르므로 다른 말로 바꿔 쓰지 않는다. 생성인지 수정인지는 mode로 가르고, 차수는 `leftovers[].edition`으로 안다. 생성부터 다시 한 `--create`도 mode는 `--create`이고 차수는 `<N+1>차`다.
-- 아래는 `--create`가 ⑥에서 받은 답을 수정 요청서 1차에 적고 완료로 끝난 실행 결과 파일에서 `reached`·`outputs`·`work_outputs`·`output_record`·`leftovers[]` 다섯 칸을 옮긴 본보기다. 경로 앞부분은 `<작업 폴더>`·`<출력 폴더>`로 줄였고, `leftovers[]`는 행 하나만 옮겼다. 원천 참고 범위가 1인 실행이라 원천 대조 보고서는 null이다.
+- 아래는 `--create`가 ⑥에서 받은 답을 수정 요청서 1차에 적고 완료로 끝난 실행 결과 파일에서 `reached`·`outputs`·`work_outputs`·`output_record`·`moved[]`·`leftovers[]` 여섯 칸을 옮긴 본보기다. 경로 앞부분은 `<작업 폴더>`·`<출력 폴더>`로 줄였고, `leftovers[]`는 행 하나만 옮겼다. 원천 참고 범위가 1인 실행이라 원천 대조 보고서는 null이다.
 
 ```json
 {
@@ -76,6 +78,7 @@
     "원천 대조 보고서": null
   },
   "output_record": "<작업 폴더>/<이름>-출력-기록.json",
+  "moved": [],
   "work_outputs": {
     "설계 리포트": "<작업 폴더>/<이름>-온톨로지-설계-리포트.md",
     "정의 문서": "<작업 폴더>/<이름>-온톨로지-정의.md",
@@ -132,10 +135,10 @@
 
 - 진행 상태 파일 `<이름>-진행.json`은 작업 폴더에 둔다. 이 파일에 쓰는 것은 `scripts/progress.py`와 멈춤 질문 파일 검사(`scripts/check_design_report.py --stage 멈춤`)뿐이다.
 - 멈춤 질문 파일 검사는 `--answers` 없이 통과할 때 `progress.py wait`와 같은 함수로 waiting_stop·waiting_file을 적는다. ⑥ 큰 답 멈춤 질문 파일(`upper[]`가 0건인 파일)이면 회차 사본(그 회차에 보인 설계 리포트의 사본)을 남긴 뒤 round_copy_file(마지막 회차 사본을 남긴 멈춤 질문 파일 이름)도 적는다. `--answers`로 받은 답 데이터 대조를 통과하면 answered_file(답 데이터 대조를 마지막으로 통과한 멈춤 질문 파일 이름)만 적고, waiting_stop·waiting_file은 그대로 둔다. 관문 1(`scripts/check_design_report.py --stage 설계`)은 round_copy_file과 answered_file 두 칸을 보고, 지금 설계 리포트가 사람이 답하기 전에 고친 버전인지 가린다([`design-report-review.md`](design-report-review.md) 4.6).
-- round_copy_file·answered_file은 멈춤 질문 파일 검사만 적고 `scripts/progress.py`는 그대로 둔다. `scripts/progress.py`가 쓰는 칸은 stage(원문자 한 글자), stage_key(걸음 식별자, [`dialog-output.md`](dialog-output.md) 4장 표), step(진행 표지 줄에서 접두어를 뺀 글), started_at(스크립트가 지금 시각을 초까지 적고 지역 시간대를 붙인 ISO 8601), done[{stage, stage_key, counts}](counts 값은 0 이상 정수), waiting_stop, waiting_file(기다리는 멈춤 질문 파일 이름)이다. `waiting_stop`은 기다리는 멈춤의 표지다. 값은 ① 멈춤 `s1`, ⑥ 멈춤 `s6`, 고르는 되묻기 둘인 덮어쓰기 확인 `overwrite`·해석하지 못한 말 `unreadable` 가운데 하나다.
+- round_copy_file·answered_file은 멈춤 질문 파일 검사만 적는다. 다만 done[]를 비우는 `scripts/progress.py start`(「done[] 비움」 칸이 「늘」인 걸음이나 `--new-round`를 받은 걸음)는 두 칸을 null로 비운다. `scripts/progress.py`가 쓰는 칸은 stage(원문자 한 글자), stage_key(걸음 식별자, [`dialog-output.md`](dialog-output.md) 4장 표), step(진행 표지 줄에서 접두어를 뺀 글), started_at(스크립트가 지금 시각을 초까지 적고 지역 시간대를 붙인 ISO 8601), done[{stage, stage_key, counts}](counts 값은 0 이상 정수), waiting_stop, waiting_file(기다리는 멈춤 질문 파일 이름)이다. `waiting_stop`은 기다리는 멈춤의 표지다. 값은 ① 멈춤 `s1`, ⑥ 멈춤 `s6`, 고르는 되묻기 둘인 덮어쓰기 확인 `overwrite`·해석하지 못한 말 `unreadable` 가운데 하나다.
 - 새 걸음을 열면 앞 걸음을 done 끝에 옮긴 뒤, done에서 진행 표지 표([`dialog-output.md`](dialog-output.md) 4장)의 행 차례가 새 걸음과 같거나 새 걸음보다 뒤인 행을 지운다.
 - 진행 표지 표의 `done[] 비움` 칸이 '늘'인 걸음(roles·fix_design)과, 검증만 모드를 따로 불러 `--new-round`로 여는 verify 걸음은 앞 걸음을 옮기지 않고 done을 비운다.
-- 실행이 완료로 끝날 때만 실행 결과 파일을 쓰기 전에 `finish`가 마지막 걸음을 done에 옮긴다. 마지막 걸음이 verify이면 `finish`는 옮기기 전에 작업 폴더의 출력 기록 파일이 마지막 차수와 맞는지 보고, 맞지 않으면 종료 코드 1, `OUTPUT_NOT_COPIED`로 막는다. 그래서 `scripts/publish_outputs.py copy`를 먼저 부른다([`../SKILL.md`](../SKILL.md) 2.8). 완료가 아닌 상태('멈춤 대기'·'입력 필요'·'실패'·'중단')로 끝나면 지금 걸음은 done에 들지 않는다. `finish`로 끝난 파일에는 '늘'인 걸음이나 `--new-round`를 받은 걸음만 열 수 있다.
+- 실행이 완료로 끝날 때만 실행 결과 파일을 쓰기 전에 `finish`가 마지막 걸음을 done에 옮긴다. 마지막 걸음은 ⑧ `verify`이고, 지금 걸음이 `verify`가 아니면 `finish`가 거절한다(결정 356). `finish`는 걸음과 관계없이 옮기기 전에 작업 폴더의 출력 기록 파일이 마지막 차수와 맞는지 보고, 같은 작업 폴더에서 출력 기록 파일이 있는 다른 이름도 본다. 하나라도 맞지 않으면 종료 코드 1, `OUTPUT_NOT_COPIED`로 막고 어긋남에 그 이름을 적는다. 그래서 `scripts/publish_outputs.py copy`를 먼저 부른다([`../SKILL.md`](../SKILL.md) 2.8). 완료가 아닌 상태('멈춤 대기'·'입력 필요'·'실패'·'중단')로 끝나면 지금 걸음은 done에 들지 않는다. `finish`로 끝난 파일에는 '늘'인 걸음이나 `--new-round`를 받은 걸음만 열 수 있다.
 - 실행 첫머리의 되묻기(`overwrite`)는 걸음을 열기 전에 물으므로 waiting_stop·waiting_file만 바뀌고 다른 칸은 앞 실행 값 그대로다. 이 되묻기를 적을 때 진행 상태 파일이 없었으면 stage·stage_key·step·started_at은 null, done은 빈 목록이다.
 - 실행이 끝났는지와 어떻게 끝났는지는 진행 상태 파일이 아니라 실행 결과 파일로 가린다.
 

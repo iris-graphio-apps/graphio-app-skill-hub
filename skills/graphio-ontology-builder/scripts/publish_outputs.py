@@ -24,36 +24,75 @@ work_dir(없으면 <output_dir>-작업)이다. 두 칸은 비지 않은 상대 �
 <출력 폴더>/사람-수정/<YYYY-MM-DD> 이면 그 <출력 폴더>가, 아니면 그 파일의 폴더가 출력 폴더다. 아무것도 없으면 명령을
 돌리는 폴더에 inputs.json 이 있으면 그것을, 그 폴더가 작업 폴더이면 그 폴더를 쓴다. 두 폴더가 같거나, 위 폴더가
 다르거나, 출력 폴더에 출력 기록 파일이나 진행 상태 파일이 있거나, 위 폴더의 inputs.json 이 이 작업 폴더의 출력 폴더를
-달리 정하면 거절한다. 폴더 경로와 이름은 NFC 로 맞춰 견준다. 폴더는 만들지 않는다. 결과의 outputs 는 출력 기록 파일이
+달리 정하면 거절한다. 폴더 경로와 이름은 NFC 로 맞춰 견준다. 두 경로가 같은지는 둘 다 있으면 파일 시스템에 묻고
+(samefile), 하나라도 없으면 심볼릭 링크를 푼 경로를 NFC 로 맞추고 대소문자를 접어 견준다(결정 260). 작업 폴더 바로 위
+폴더의 inputs.json 을 읽지 못하거나 칸이 맞지 않으면 거절하고(더 위 폴더의 것은 건너뛴다), inputs.json 칸이나 출력 기록
+파일의 경로 칸에 NUL 글자가 있어도 거절한다(결정 261). 폴더는 만들지 않는다. 결과의 outputs 는 출력 기록 파일이
 적은 출력 사본 가운데 지금 출력 폴더에 있는 것이고, started_at 은 where 를 부른 시각이다(실행 결과 elapsed 의 시작).
+--from 으로 받은 파일이 정의 문서(파일 이름이 '<이름>-온톨로지-정의'로 시작하거나, 첫 '# ' 제목이 '<이름> 온톨로지 정의'이거나,
+'## Object Type'절과 '## Link Type'절이 모두 있음. 첫 BOM 은 떼고 읽음, 결정 324)이면
+대조할 이름을 정한다. --name 을 받았으면 그 이름, 파일 이름의 <이름>에 검증 분석 결과가 있으면 그 이름, 아니면 작업 폴더에서
+검증 분석 결과가 있는 이름이 하나일 때 그 이름이다. 이름이 여럿이면 FOLDER_INPUT 으로 거절하고 detail 에 후보 이름을 담는다.
+정한 작업 폴더가 없거나 그 폴더에 대조할 이름의 검증 분석 결과가 없어도 FOLDER_INPUT 으로 거절한다(결정 278·297). 결과 JSON 의
+name 은 정의 문서로 정한 이름이나 --name 이고, 그 밖에는 null 이다.
+--from 으로 받은 파일 규모 표에 차수 표지('| 차수 | <N>차 |', check_design_doc.round_mark)가 있으면 그 차수가 바탕 차수이고
+출력 기록은 보지 않는다. 표지가 없으면 받은 파일이 출력 기록 moved[]의 정의 문서 원소와 같은 파일(그 to 자리이거나 해시가
+같음)일 때 그 원소의 바탕 차수(base_round)를 쓰고, 그런 원소가 여럿이면 바탕 차수를 아는 원소 가운데 가장 이른 값을 쓴다
+(결정 279). 바탕 차수가 작업 폴더의 마지막 차수보다 앞이면, 옛 차수 출력을 바탕으로
+고친 파일이라 종료 코드 2, EXTERNAL_DESIGN_CHANGE 로 멈추고 detail 에 두 차이(바탕 → 받은 파일, 바탕 → 마지막 차수)와 바탕
+뒤 스킬 수정 기록을 자르지 않고 담는다(결정 255). 표지가 마지막 차수보다 뒤이거나 '<N>차'로 읽히지 않으면 같은 코드로 멈추고
+detail 에 받은 파일, 표지 글, 마지막 차수와 알림만 담는다(결정 278). 받은 정의 문서가 작업 폴더의
+<이름>-온톨로지-정의-<마지막+1>차.md 그 파일(검증만 모드가 남긴 작업본, --apply 초안, 사람이 복사해 둔 사본)이고 차수 표지가
+마지막 차수나 마지막+1차이면 바탕을 마지막 차수로 보고 옮김 이력을 보지 않는다(결정 296·323). 표지가 그 밖이거나 없으면 이
+자리 밖의 파일과 같이 대조한다. 같은 글이라도 다른 자리의 사본은 표지로 바탕을 정한다. 작업 폴더에 그 이름의 출력 기록
+파일이 있는데 받은 정의 문서에 표지가 없고 바탕 차수를 아는 같은 옮김 원소도 없거나, 받은 정의 문서를 읽지 못하면 같은 코드로
+멈추고 detail 에 받은 파일, 표지(null), 마지막 차수, 출력 기록 파일과 알림을 담는다(결정 295). 출력 기록이 없는 작업 폴더와
+정의 문서가 아닌 받은 파일은 지금처럼 지난다.
 
 copy: 작업 폴더에서 검증 분석 결과가 있는 가장 높은 차수 N을 고르고, N차 정의 문서·설계 리포트·검증 리포트·
 검증 분석 결과와, N차 설계 리포트 2절 원천 참고 범위가 2~4이면 N차 원천 대조 보고서를 출력 폴더에 바이트 그대로
 복사한다. 출력 폴더의 다섯 이름마다, 지금 파일이 이번 원본과 바이트가 같으면 그대로 두고, 앞 출력 기록의 해시와
 같으면 덮어쓰거나(이번 결과에 없는 역할이면 지우고), 기록과 다르거나 기록이 없으면 출력 폴더 안 사람-수정/<YYYY-MM-DD>/
-로 옮긴 뒤 복사한다(옮길 자리에 같은 이름이 있으면 확장자 앞에 -2, -3). 정의 문서는 맨 앞 '## 규모' 절을 빼고 견주어
-이번 원본과 같으면 옮기지 않고 덮어쓴다(검증만 모드가 사본에서 고치는 곳은 규모 표뿐이다). 다섯 이름 밖 파일은 건드리지
-않는다. 정의 문서 사본이 바뀌었는데 출력 폴더에 converter 산출물(<정의 문서 이름>-ontology.json, -ontology-report.md)이
-있으면 지우지 않고 converter_outputs 에 적는다. 출력 폴더가 없으면 만든다. 사본은 원본과 같은 권한으로, 출력 기록 파일은
+로 옮긴 뒤 복사한다(옮길 자리에 같은 이름이 있으면 확장자 앞에 -2, -3). 정의 문서는 맨 앞 '## 규모' 절의 제목 줄, 첫 표,
+빈 줄만 빼고 견주어 이번 원본과 같으면 옮기지 않고 덮어쓴다(검증만 모드가 사본에서 고치는 곳은 규모 표뿐이다). 그 절에
+사람이 적은 글(표 밖 메모, '### ' 소절)은 견주는 글에 들어 사람-수정으로 옮긴다(결정 256). 다섯 이름 밖 파일은 건드리지
+않는다. 앞 출력 기록 뒤로 출력 폴더의 정의 문서가 바뀌었는데(이번 복사가 덮어썼거나, 출력 정의 문서가 이번 원본과 같은데
+앞 기록 files[]의 정의 문서 해시와 다름. 뒤의 것은 앞 복사가 덮어쓰고 끝 기록을 남기지 못한 경우다, 결정 280) 출력 폴더에
+converter 산출물(<정의 문서 이름>-ontology.json, -ontology-report.md)이 있으면 지우지 않고 converter_outputs 에 적는다. 출력 폴더가 없으면 만든다. 사본은 원본과 같은 권한으로, 출력 기록 파일은
 umask 를 따른 권한으로 쓴다. 마지막에 작업 폴더 <이름>-출력-기록.json 을 쓴다(칸 name, round, copied_at, output_dir,
-files[], removed[], moved[], converter_outputs[]). 앞 기록의 차수가 이번과 같거나 앞 기록이 incomplete 이면 앞 기록의
-removed·moved·converter_outputs 를 이어 적는다. 옮기거나 지우거나 쓴 뒤 다른 파일 쓰기가 실패하면 앞 기록에 이번에 쓴
-사본과 옮기고 지운 파일을 더하고 incomplete 를 참으로 둔 기록을 쓴 뒤 멈춘다(아무것도 바꾸지 못했으면 앞 기록 그대로). 앞 출력 기록 파일의 형식이 맞지 않으면 거절하고
-그 파일을 보관 폴더로 옮기라고 안내한다.
+files[], removed[], moved[], converter_outputs[]). moved[] 원소는 role·output·to·sha256·recorded_sha256·round(옮긴
+복사의 차수)·base_round(정의 문서 규모 표에 차수 표지가 있으면 그 차수이고 읽지 못하거나 이번 차수보다 뒤이면 null(결정 306), 표지가 없으면 앞 기록 files[]에서
+같은 출력 이름 원소의 source 차수. 표지 없는 정의 문서의 해시가 앞 기록 moved[] 정의 문서 원소와 같으면 그 원소들의 가장
+이른 바탕 차수, 결정 279. 모르면 null)·how 이고, 정의 문서 how 는
+바탕 차수가 이번 차수와 같으면 '--verify <옮긴 파일>'을 권하고, 앞이면 권하지 않으며, 모르면 바탕 차수를 표지 행으로
+적어 '--verify <옮긴 파일>'로 넘기거나 출력 폴더의 지금 정의 문서에 다시 정비하거나 '--note'로 요청하라고 하고, 쓰지 못한 표지가
+있으면 그 표지 글을 앞에 붙인다(결정 306). moved 는 차수가 바뀌어도 앞 기록에 쌓고(결정 255), removed·converter_outputs 는 앞 기록의 차수가 이번과
+같거나 앞 기록이 incomplete 일 때만 이어 적는다. 이어 적을 때 role·to·sha256 이 같은 옮김 원소는 하나만 둔다. copy 결과의
+moved 는 이번 차수 원소만이다. 차례는 계획, 앞 기록, 적용, 끝 기록이다(결정 257). 계획은 모든 원본·출력 해시를 읽고 역할마다
+할 일과 옮길 자리를 정하므로 읽기 실패는 아무것도 바꾸기 전에 난다. 계획에 옮김이나 지움이 있으면 차수·files[]는 앞 기록
+그대로 두고 계획한 moved·removed·converter_outputs 를 더한 incomplete 기록을 먼저 쓰고, 못 쓰면 아무것도 바꾸지 않고
+종료 4다. 적용 중 어떤 예외가 나도 실제로 한 일의 incomplete 기록(files[]는 앞 기록에 이번에 처리한 사본을 덮어씀,
+converter_outputs 는 정의 문서를 실제로 덮어썼을 때의 converter 산출물, 결정 258)을 쓰고 처음 예외를 낸다. 실제로 바꾼 것이
+없으면 앞 기록을 처음 바이트로 되돌린다(앞 기록이 없었으면 먼저 쓴 기록을 지운다). 끝 기록을 쓰지 못하면 앞 기록이
+남는다. 앞 출력 기록 파일의 형식이 맞지 않으면 거절하고 그 파일을 보관 폴더로 옮기라고 안내한다.
 
 check: 출력 기록 파일이 없거나 읽지 못하거나 형식이 맞지 않거나 incomplete 이거나, 기록 차수가 copy 가 지금 고를
 차수와 다르거나, 복사할 역할·원본이 다르거나, 출력 이름이 역할마다 정한 이름이 아니거나, 기록의 출력 폴더가 작업
 폴더와 같은 위 폴더 아래 다른 폴더가 아니거나 위 폴더의 inputs.json 이 정한 출력 폴더와 다르거나, 작업 폴더 원본이나
-출력 사본의 해시가 기록과 다르면 맞지 않다고 본다. progress.py finish 가 verify 걸음을 닫기 전에 check_record 를 부른다.
+출력 사본의 해시가 기록과 다르면 맞지 않다고 본다. progress.py finish 가 걸음과 관계없이 check_record 를 부르고, 같은 작업
+폴더에서 출력 기록 파일이 있는 다른 이름도 check_other_records 로 본다(결정 259). 작업 폴더에 차수 문서가 하나도 남지
+않은 다른 이름은 보지 않는다(결정 283).
 
 출력: 표준 출력에 JSON 하나. 통과하면 code null, message_ko 와 결과 칸이고, 거절·멈춤이면 code·message_ko·
-model_hint·detail 이다. 거절·멈춤은 표준 오류에도 사람용 한 줄을 낸다. 글을 자르거나 목록을 접지 않는다.
+model_hint·detail 이다. where 가 폴더를 정한 뒤 EXTERNAL_DESIGN_CHANGE 로 멈추면 통과 결과와 같은 work_dir·output_dir·
+started_at·outputs 도 담는다(결정 283). 거절·멈춤은 표준 오류에도 사람용 한 줄을 낸다. 글을 자르거나 목록을 접지 않는다.
 
-종료 코드: 0 통과, 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED), 2 두 폴더를 정하지 못함(FOLDER_INPUT),
-3 처리하지 못한 예외(SKILL_UNEXPECTED), 4 출력 쓰기 실패(OUTPUT_WRITE_FAILED).
+종료 코드: 0 통과, 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED), 2 두 폴더를 정하지 못함(FOLDER_INPUT)이나
+옛 차수를 바탕으로 고친 정의 문서를 받음(EXTERNAL_DESIGN_CHANGE), 3 처리하지 못한 예외(SKILL_UNEXPECTED), 4 출력 쓰기 실패(OUTPUT_WRITE_FAILED).
 """
 import argparse
 import datetime
+import difflib
 import hashlib
 import json
 import os
@@ -63,6 +102,8 @@ import stat
 import sys
 import tempfile
 import unicodedata
+
+import check_design_doc as cdd     # 정의 문서 규모 표의 차수 표지(round_mark, 결정 278)
 
 RECORD_SUFFIX = "-출력-기록.json"
 PROGRESS_SUFFIX = "-진행.json"
@@ -75,7 +116,38 @@ ALWAYS = tuple(role for role, _ in ROLES[:4])
 SOURCE_REPORT = ROLES[4][0]
 CONVERTER_TAILS = ("-ontology.json", "-ontology-report.md")
 DEFINITION_HOW = "정비만 고쳤으면 '--verify <옮긴 파일>'로, 설계를 바꿨으면 '--note'로 요청한다"
-BROKEN_HINT = ("출력 기록 파일을 작업 폴더 안 보관/<YYYY-MM-DD>/ 로 옮긴 뒤 같은 하위 명령을 다시 부른다. 기록이 없으면 copy 는 "
+# 옮긴 정의 문서의 바탕 차수가 이번 차수보다 앞일 때와 모를 때의 반영 방법(결정 255). %d 는 바탕 차수와 이번 차수다
+OLD_BASE_HOW = ("이 파일은 %d차 출력을 바탕으로 고쳤고, 그 뒤 %d차까지 반영된 수정이 빠져 있다. 이 파일을 '--verify'로 넘기지 말고, "
+                "출력 폴더의 지금 정의 문서에 같은 정비를 다시 한 뒤 '--verify'로 넘기거나 바꾼 뜻을 '--note'로 요청한다")
+# 표지 없는 정의 문서의 바탕 차수를 앞 기록 files[]로 짐작했고 그 차수가 이번 차수보다 앞일 때의 반영 방법(결정 359)
+FILES_BASE_HOW = ("이 파일에는 차수 표지가 없어 앞 출력 기록대로 %d차 출력을 바탕으로 고친 것으로 보았다. 사람이 그보다 옛 사본을 "
+                  "고쳤으면 실제 바탕은 더 앞이다. 어느 쪽이든 %d차까지 반영된 수정이 빠져 있다. 이 파일을 '--verify'로 넘기지 말고, "
+                  "출력 폴더의 지금 정의 문서에 같은 정비를 다시 한 뒤 '--verify'로 넘기거나 바꾼 뜻을 '--note'로 요청한다")
+UNKNOWN_BASE_HOW = ("바탕 차수를 알 수 없다. 이 파일이 바탕으로 삼은 출력 정의 문서의 차수를 맨 앞 규모 표 첫 행에 '| 차수 | <N>차 |'로 "
+                    "적어 '--verify <옮긴 파일>'로 넘기거나, 출력 폴더의 지금 정의 문서에 같은 정비를 다시 한 뒤 '--verify'로 넘기거나, "
+                    "바꾼 뜻을 '--note'로 요청한다")
+# 옮긴 정의 문서의 표지가 읽히지 않거나 이번 차수보다 뒤일 때 UNKNOWN_BASE_HOW 앞에 붙이는 글(결정 306). %s 는 표지 글이다
+UNUSABLE_MARK_HOW = "규모 표의 차수 표지(%s)를 읽지 못했거나 이번 차수보다 뒤다. "
+# 받은 정의 문서를 대조할 작업 폴더를 찾지 못했을 때와 차수 표지로 바탕 차수를 정하지 못했을 때의 글(결정 278)
+NO_WORK_FOR_DEFINITION = "받은 정의 문서를 대조할 작업 폴더를 찾지 못했다. 그 정의 문서를 낸 작업 폴더를 '--work'로 준다"
+MARK_UNUSABLE = "표지로 바탕 차수를 정하지 못했다"
+MARK_UNUSABLE_HINT = ("검사하지 않는다. detail의 표지 글과 마지막 차수를 결과 보고에 보이고, 출력 폴더의 지금 정의 문서에 같은 정비를 "
+                      "다시 해 '--verify'로 넘기거나 바꾼 뜻을 '--note'로 요청하라고 안내한다. 실행 결과 status는 '입력 필요'다")
+# 출력 기록이 있는 작업 폴더에서 받은 정의 문서에 표지도 옮김 이력도 없을 때와 받은 정의 문서를 읽지 못했을 때의 글(결정 295)
+NO_MARK_STOP = "받은 정의 문서 규모 표에 차수 표지가 없고 출력 기록 옮김 이력에도 없어 바탕 차수를 정하지 못해 검사하지 않았다"
+NO_MARK = "차수 표지가 없고 옮김 이력에도 없어 바탕 차수를 알 수 없다"
+NO_MARK_HINT = ("검사하지 않는다. 받은 파일이 바탕으로 삼은 출력 정의 문서의 차수를 맨 앞 '## 규모' 절 첫 표의 첫 행에 "
+                "'| 차수 | <N>차 |'로 적어 같은 파일을 다시 '--verify'로 넘기게 하고, 바탕 차수를 모르면 출력 폴더의 지금 정의 "
+                "문서에 같은 정비를 다시 해 '--verify'로 넘기거나 바꾼 뜻을 '--note'로 요청하라고 안내한다. 실행 결과 status는 "
+                "'입력 필요'다")
+NO_READ = "받은 정의 문서를 읽지 못해 바탕 차수를 정하지 못했고 검사하지 않았다"
+NO_READ_NOTE = "받은 파일을 읽지 못해 차수 표지를 볼 수 없다"
+NO_READ_HINT = ("검사하지 않는다. 받은 파일의 읽기 권한을 확인해 읽을 수 있게 한 뒤 같은 파일을 다시 '--verify'로 넘기게 "
+                "안내한다. 실행 결과 status는 '입력 필요'다")
+SOURCE_ROUND = re.compile(r"-([1-9]\d*)차\.md$")
+SKILL_LOG_HEAD = "## 스킬 수정 기록"
+SKILL_LOG_ROUND = re.compile(r"- ([1-9]\d*)차 ·")
+BROKEN_HINT = ("출력 기록 파일을 작업 폴더 안 보관/<YYYY-MM-DD>/ 로 옮긴 뒤 같은 하위 명령을 다시 부른다. 같은 이름이 이미 있으면 덮어쓰지 않고 확장자 앞에 -2, -3을 붙인다(결정 312). 기록이 없으면 copy 는 "
                "출력 폴더의 다섯 이름 파일을 사람이 고친 파일로 보고 사람-수정/<YYYY-MM-DD>/ 로 옮긴 뒤 복사한다")
 SCALE_HEAD = "## 규모"
 DATE_DIR = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -87,6 +159,7 @@ class Stop(Exception):
 
     exit, code = 2, "FOLDER_INPUT"
     hint = "작업 폴더와 출력 폴더를 같은 위 폴더 아래 서로 다른 폴더로 주고(앱은 inputs.json work_dir) 다시 부른다"
+    extra = None    # 결과 JSON 맨 위에 더할 칸. where 가 폴더를 정한 뒤 멈추면 그 폴더를 담는다(결정 283 라)
 
     def __init__(self, message, detail=None, hint=None):
         super().__init__(message)
@@ -106,6 +179,13 @@ class WriteFail(Stop):
     hint = "출력 폴더와 작업 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 하위 명령을 다시 부른다"
 
 
+class OldBase(Stop):
+    """받은 정의 문서가 옛 차수 출력을 바탕으로 고친 파일이다(결정 255)."""
+    exit, code = 2, "EXTERNAL_DESIGN_CHANGE"
+    hint = ("검사하지 않는다. detail의 두 차이와 바탕 뒤 스킬 수정 기록을 결과 보고에 보이고, 출력 폴더의 지금 정의 문서에 같은 "
+            "정비를 다시 해 '--verify'로 넘기거나 바꾼 뜻을 '--note'로 요청하라고 안내한다. 실행 결과 status는 '입력 필요'다")
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message):  # 인자 오류도 거절 형식(종료 2, JSON 하나)으로 낸다
         raise Stop("인자를 읽지 못했다: %s" % message)
@@ -115,9 +195,30 @@ def nfc(text):
     return unicodedata.normalize("NFC", text)
 
 
+def _fold(path):
+    """두 경로를 견줄 글자. 심볼릭 링크를 풀고 NFC 로 맞춘 뒤 대소문자를 접는다(결정 260)."""
+    return nfc(os.path.realpath(path)).casefold()
+
+
 def same(a, b):
-    """두 경로가 같은 폴더·파일인가. 심볼릭 링크를 풀고 NFC 로 맞춰 견준다(결정 239)."""
-    return nfc(os.path.realpath(a)) == nfc(os.path.realpath(b))
+    """두 경로가 같은 폴더·파일인가. 둘 다 있으면 파일 시스템에 묻는다(대소문자·정규화를 가리는지는 파일 시스템마다
+    다르다). 하나라도 없으면 접은 글자로 견준다(결정 239·260)."""
+    if os.path.exists(a) and os.path.exists(b):
+        try:
+            return os.path.samefile(a, b)
+        except (OSError, ValueError):
+            pass
+    return _fold(a) == _fold(b)
+
+
+def path_key(path):
+    """같은 파일을 한 번만 세는 열쇠. 있는 파일은 (st_dev, st_ino), 없는 파일은 same 이 견주는 접은 글자다. 대소문자만 다른
+    경로와 하드 링크가 같은 열쇠를 받는다(결정 282)."""
+    try:
+        st = os.stat(path)
+    except (OSError, ValueError):
+        return ("글자", _fold(path))
+    return ("파일", st.st_dev, st.st_ino)
 
 
 def sha256(path):
@@ -166,6 +267,8 @@ def output_name(name, part):
 def _relative(base, value, key):
     if not isinstance(value, str) or not value.strip():
         raise Stop("inputs.json '%s' 칸이 비지 않은 글자가 아니다" % key, {"칸": key, "값": value})
+    if "\x00" in value:
+        raise Stop("inputs.json '%s' 칸에 NUL 글자가 있다" % key, {"칸": key, "값": value})
     parts = value.replace("\\", "/").split("/")
     if os.path.isabs(value) or ".." in parts:
         raise Stop("inputs.json '%s' 칸은 inputs.json 폴더 기준 상대 경로여야 하고 '..'을 받지 않는다" % key,
@@ -193,21 +296,29 @@ def _from_inputs(path):
 
 def expected_out(work):
     """작업 폴더의 정해진 출력 폴더(결정 233). 위 폴더들 가운데 inputs.json 이 있고 그 work_dir 이 이 작업 폴더이면 그
-    output_dir 이다. 그런 inputs.json 이 없으면 None(대화 실행은 where 가 받은 값과 출력 기록을 따른다)."""
+    output_dir 이다. 그런 inputs.json 이 없으면 None(대화 실행은 where 가 받은 값과 출력 기록을 따른다). 작업 폴더 바로 위
+    폴더의 inputs.json 은 앱 배치에서 이 작업 폴더를 정하는 파일이라 읽지 못하거나 칸이 맞지 않으면 Stop 이고, 더 위 폴더의
+    것은 다른 실행의 것일 수 있어 건너뛴다(결정 261)."""
     folder = os.path.dirname(os.path.abspath(work))
+    first = True
     while True:
         path = os.path.join(folder, "inputs.json")
         if os.path.isfile(path):
             try:
                 got_work, got_out = _from_inputs(path)
-            except Stop:
+            except Stop as e:
+                if first:
+                    raise Stop("작업 폴더 바로 위 폴더의 inputs.json 을 읽지 못해 정해진 출력 폴더를 확인하지 못했다. "
+                               "inputs.json 을 고치거나 다른 곳으로 옮긴 뒤 다시 부른다",
+                               dict(e.detail, 파일=path, 까닭="%s(%s)" % (e, e.detail["까닭"]) if "까닭" in e.detail else str(e)),
+                               hint="작업 폴더 바로 위 폴더의 inputs.json 을 고치거나 다른 곳으로 옮긴 뒤 같은 하위 명령을 다시 부른다")
                 got_work = None
             if got_work is not None and same(got_work, work):
                 return got_out
         parent = os.path.dirname(folder)
         if parent == folder:
             return None
-        folder = parent
+        folder, first = parent, False
 
 
 def record_faults(rec):
@@ -215,8 +326,7 @@ def record_faults(rec):
     faults = []
     if not isinstance(rec.get("name"), str) or not rec["name"]:
         faults.append("name 칸이 비지 않은 글자가 아니다")
-    r = rec.get("round")
-    if not isinstance(r, int) or isinstance(r, bool) or r < 1:
+    if not _positive(rec.get("round")):
         faults.append("round 칸이 1 이상 정수가 아니다")
     od = rec.get("output_dir")
     if not isinstance(od, str) or not od.strip() or os.path.isabs(od) or os.path.normpath(od) == ".":
@@ -229,9 +339,34 @@ def record_faults(rec):
     for i, f in enumerate(rec["files"] if isinstance(rec.get("files"), list) else []):
         if not isinstance(f, dict) or not all(isinstance(f.get(k), str) for k in ("role", "output", "source", "sha256")):
             faults.append("files[%d] 가 role·output·source·sha256 글자 칸을 가진 객체가 아니다" % i)
+    for i, m in enumerate(rec["moved"] if isinstance(rec.get("moved"), list) else []):
+        if not isinstance(m, dict) or not all(isinstance(m.get(k), str) for k in ("role", "output", "to", "sha256", "how")) \
+                or not isinstance(m.get("recorded_sha256"), (str, type(None))):
+            faults.append("moved[%d] 가 role·output·to·sha256·how 글자 칸과 recorded_sha256(글자나 null)을 가진 객체가 아니다" % i)
+            continue
+        if "round" in m and not _positive(m["round"]):     # round·base_round 가 없는 옛 원소는 받는다(결정 255)
+            faults.append("moved[%d].round 칸이 1 이상 정수가 아니다" % i)
+        if "base_round" in m and m["base_round"] is not None and not _positive(m["base_round"]):
+            faults.append("moved[%d].base_round 칸이 1 이상 정수나 null 이 아니다" % i)
     if "incomplete" in rec and not isinstance(rec["incomplete"], bool):
         faults.append("incomplete 칸이 참·거짓이 아니다")
+    faults += ["%s 칸에 NUL 글자가 있다" % where for where, value in _path_cells(rec)
+               if isinstance(value, str) and "\x00" in value]
     return faults
+
+
+def _positive(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 1
+
+
+def _path_cells(rec):
+    """이름과 경로로 쓰는 글자 칸의 (자리, 값) 목록(결정 261). 형이 맞지 않는 칸은 다른 검사가 맡는다."""
+    cells = [("name", rec.get("name")), ("output_dir", rec.get("output_dir"))]
+    for key, subkeys in (("files", ("role", "output", "source")), ("moved", ("output", "to"))):
+        items = rec.get(key) if isinstance(rec.get(key), list) else []
+        cells += [("%s[%d].%s" % (key, i, k), item.get(k)) for i, item in enumerate(items) if isinstance(item, dict)
+                  for k in subkeys]
+    return cells
 
 
 def read_record(path, broken=Stop):
@@ -262,7 +397,7 @@ def _out_of_work(work, name=None):
     for _, path in _record_files(work, name):
         rec = read_record(path)
         out = os.path.normpath(os.path.join(work, rec["output_dir"]))
-        outs.setdefault(nfc(os.path.realpath(out)), out)
+        outs.setdefault(_fold(out), out)
     if len(outs) == 1:
         return next(iter(outs.values()))
     if len(outs) > 1:
@@ -296,6 +431,8 @@ def _paired_work(out, name=None):
             if not n.endswith(RECORD_SUFFIX) or (name and n != nfc(name) + RECORD_SUFFIX):
                 continue
             rec = _load(os.path.join(cand, entry))
+            if rec is not None and record_faults(rec):   # 형식이 맞지 않는 옆 폴더 기록은 건너뛴다(결정 261)
+                rec = None
             od = rec.get("output_dir") if rec else None
             if isinstance(od, str) and od.strip() and same(os.path.join(cand, od), out):
                 found.append(cand)
@@ -345,9 +482,10 @@ def check_expected(work, out):
 
 
 def where(inputs=None, out=None, work=None, received=None, cwd=None, name=None):
-    """(작업 폴더, 출력 폴더) 절대 경로."""
+    """(작업 폴더 절대 경로, 출력 폴더 절대 경로, 이름). 이름은 받은 파일이 정의 문서이면 대조할 이름(결정 297), 아니면
+    받은 name 이다."""
     cwd = cwd or os.getcwd()
-    name = name or name_of(received)
+    folder_name = name or name_of(received)
     if inputs is None and out is None and work is None and received is None:
         if os.path.isfile(os.path.join(cwd, "inputs.json")):
             inputs = os.path.join(cwd, "inputs.json")
@@ -368,13 +506,66 @@ def where(inputs=None, out=None, work=None, received=None, cwd=None, name=None):
         elif out is None:
             out = _human_parent(folder) or folder
     if work is not None and out is None:
-        out = _out_of_work(os.path.abspath(work), name)
+        out = _out_of_work(os.path.abspath(work), folder_name)
     elif out is not None and work is None:
         out = os.path.abspath(out)
-        work = _paired_work(out, name)
+        work = _paired_work(out, folder_name)
     work, out = check_pair(work, out)
     check_expected(work, out)
-    return work, out
+    if received is not None and is_definition(received):
+        name = definition_name(work, received, name)
+    return work, out, name
+
+
+def definition_name(work, received, name=None):
+    """받은 정의 문서와 대조할 이름(결정 297). --name, 파일 이름의 <이름>에 검증 분석 결과가 있으면 그 이름, 아니면 작업
+    폴더에서 검증 분석 결과가 있는 이름이 하나일 때 그 이름이다. 정하지 못하면 FOLDER_INPUT 으로 거절한다."""
+    if name:
+        if analysis_names(work, name):
+            return nfc(name)
+        missing = name
+    else:
+        missing = name_of(received)
+        if missing and analysis_names(work, missing):
+            return missing
+        found = analysis_names(work)
+        if len(found) == 1:
+            return found[0]
+        if len(found) > 1:
+            raise Stop("받은 정의 문서와 대조할 이름을 정하지 못했다. 작업 폴더에 이름이 여럿이니 '--name <이름>'으로 대조할 "
+                       "이름을 준다", {"받은 파일": os.path.abspath(received), "작업 폴더": work, "후보 이름": found,
+                                     "까닭": "작업 폴더에 검증 분석 결과가 있는 이름이 여럿이다"},
+                       hint="받은 정의 문서가 어느 온톨로지의 것인지 후보 이름에서 사람에게 고르게 하고, '--name <이름>'을 더해 "
+                            "같은 하위 명령을 다시 부른다")
+    raise Stop(NO_WORK_FOR_DEFINITION, {"받은 파일": os.path.abspath(received), "작업 폴더": work,
+                                        "까닭": "작업 폴더에 %s검증 분석 결과가 없다" % ("'%s'의 " % missing if missing else "")
+                                        if os.path.isdir(work) else "작업 폴더가 없다"},
+               hint="받은 정의 문서를 낸 작업 폴더를 '--work'로 주고 같은 하위 명령을 다시 부른다")
+
+
+DEFINITION_NAME = re.compile(r".+-온톨로지-정의")
+DEFINITION_TITLE = re.compile(r"#\s+\S.*\s온톨로지 정의\s*")
+ANALYSIS_NAME = re.compile(r"(.+)-온톨로지-검증-분석-결과(?:-[1-9]\d*차)?\.md")
+
+
+def is_definition(path):
+    """받은 파일이 정의 문서인가. NFC 로 맞춘 파일 이름이 '<이름>-온톨로지-정의'로 시작하거나 첫 '# ' 제목이
+    '<이름> 온톨로지 정의'이거나(결정 278), '## Object Type'절과 '## Link Type'절이 모두 있다(결정 324). 절 제목은
+    정의 문서 검사기와 같이 check_design_doc.section_key 로 읽는다. 첫 BOM 은 _text_lines 가 뗀다."""
+    if DEFINITION_NAME.match(nfc(os.path.basename(path))):
+        return True
+    lines = _text_lines(path) or []
+    heading = next((ln for ln in lines if ln.startswith("# ")), None)
+    if heading is not None and DEFINITION_TITLE.fullmatch(nfc(heading.rstrip("\r\n"))) is not None:
+        return True
+    keys = {cdd.section_key(nfc(ln)) for ln in lines}
+    return bool(keys & {"objecttype", "오브젝트타입"}) and bool(keys & {"linktype", "링크타입"})
+
+
+def analysis_names(work, name=None):
+    """작업 폴더에 검증 분석 결과가 있는 이름 목록. name 을 받으면 그 이름만 본다. 폴더가 없으면 빈 목록이다."""
+    found = sorted({m.group(1) for m in (ANALYSIS_NAME.fullmatch(n) for n in names(work)) if m})
+    return [n for n in found if name is None or n == nfc(name)]
 
 
 # ── 복사할 묶음 ─────────────────────────────────────────────────────────────────
@@ -472,14 +663,23 @@ def _write_record(rec_file, record):
                   _umask_mode())
 
 
-def _move_aside(out, dst, today):
+def _aside(out, dst, today, taken):
+    """사람이 고친 출력 파일을 옮길 자리(계획). 파일이 있거나 이번 계획이 잡은 자리면 확장자 앞에 -2, -3 을 붙인다."""
     folder = os.path.join(out, HUMAN_DIR, today)
     stem, ext = os.path.splitext(os.path.basename(dst))
+    to, k = os.path.join(folder, stem + ext), 2
+    while os.path.lexists(to) or to in taken:
+        to, k = os.path.join(folder, "%s-%d%s" % (stem, k, ext)), k + 1
+    taken.add(to)
+    return to
+
+
+def _move_aside(out, dst, to):
+    """dst 를 계획한 자리 to 로 옮기고 옮긴 자리를 돌려준다. 그새 to 에 파일이 생겼으면 다음 꼬리 번호 자리로 옮긴다."""
     try:
-        os.makedirs(folder, exist_ok=True)
-        to, k = os.path.join(folder, stem + ext), 2
-        while os.path.exists(to):
-            to, k = os.path.join(folder, "%s-%d%s" % (stem, k, ext)), k + 1
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        if os.path.lexists(to):
+            to = _aside(out, dst, os.path.basename(os.path.dirname(to)), set())
         os.replace(dst, to)
     except OSError as e:
         raise WriteFail("사람이 고친 출력 파일을 옮기지 못했다", {"파일": dst, "까닭": e.strerror or str(e)})
@@ -487,7 +687,8 @@ def _move_aside(out, dst, today):
 
 
 def _without_scale(path):
-    """정의 문서 글에서 맨 앞 '## ' 절이 '## 규모'이면 그 절(다음 '## ' 제목 앞까지)을 뺀 글. 읽지 못하면 None."""
+    """정의 문서 글에서 맨 앞 '## ' 절이 '## 규모'이면 그 절(다음 '## ' 제목 앞까지)의 제목 줄, 빈 줄, 첫 표(이어진 '|' 줄
+    묶음)만 뺀 글. 그 절의 다른 글은 남긴다(결정 256). 읽지 못하면 None."""
     try:
         with open(path, encoding="utf-8", newline="") as f:
             lines = f.read().splitlines(keepends=True)
@@ -501,7 +702,16 @@ def _without_scale(path):
         j = i + 1
         while j < len(lines) and not lines[j].startswith("## "):
             j += 1
-        return "".join(lines[:i] + lines[j:])
+        kept, table = [], "앞"            # 첫 표의 앞·안·뒤
+        for row in lines[i + 1:j]:
+            if row.startswith("|") and table != "뒤":
+                table = "안"
+                continue
+            if table == "안":
+                table = "뒤"
+            if row.strip():
+                kept.append(row)
+        return "".join(lines[:i] + kept + lines[j:])
     return "".join(lines)
 
 
@@ -511,8 +721,65 @@ def _same_but_scale(a, b):
     return x is not None and x == _without_scale(b)
 
 
+def _base_round(prev, role, oname, dst, cur, n):
+    """옮길 출력 파일의 (바탕 차수, 쓰지 못한 표지 글, 앞 기록 files[]로 짐작했는가). 정의 문서 규모 표에 차수 표지가 있으면
+    그 차수이고, 읽지 못하거나 이번 차수 n 보다 뒤이면 바탕 차수는 None 이고 표지 글을 함께 돌려준다(결정 278·306). 표지가
+    없는 정의 문서의 해시 cur 가 앞 기록 moved[] 정의 문서 원소의 해시와 같으면 그 원소들의 가장 이른 바탕 차수다(사람이 옮긴
+    파일을 출력 폴더로 되돌린 경우, 결정 279). 그 밖은 앞 기록 files[]에서 같은 출력 이름 원소의 source 차수(차수 없는 이름은
+    1)이고 셋째 값이 참이다(결정 255·359). 앞 기록이나 그 원소가 없으면 None 이다."""
+    if role == ALWAYS[0]:
+        mark = _round_mark(dst)
+        if mark is not None:
+            base, text = mark
+            return (base, None, False) if base is not None and base <= n else (None, text or "빈 칸", False)
+        known = [m["base_round"] for m in (prev or {}).get("moved", [])
+                 if m["role"] == role and m["sha256"] == cur and _positive(m.get("base_round"))]
+        if known:
+            return min(known), None, False
+    for f in (prev or {}).get("files", []):
+        if nfc(f["output"]) == oname:
+            m = SOURCE_ROUND.search(nfc(f["source"]))
+            return (int(m.group(1)) if m else 1), None, True
+    return None, None, False
+
+
+def _how(role, base, n, unusable=None, guessed=False):
+    """옮긴 파일의 반영 방법. 정의 문서는 바탕 차수로 가르고, 쓰지 못한 표지가 있으면 그 표지 글을 앞에 붙인다(결정 255·306).
+    바탕을 앞 기록 files[]로 짐작했으면(guessed) 앞 차수 글에 그 짐작을 밝힌다(결정 359)."""
+    if role != ALWAYS[0]:
+        return REPORT_HOW
+    if base == n:
+        return DEFINITION_HOW
+    if base is not None and base < n:
+        return (FILES_BASE_HOW if guessed else OLD_BASE_HOW) % (base, n)
+    return (UNUSABLE_MARK_HOW % unusable if unusable else "") + UNKNOWN_BASE_HOW
+
+
+def _plan(out, pick, name, prev, n, today):
+    """역할마다 할 일(옮김·지움·복사)과 옮길 자리. 파일을 읽기만 하므로 읽기 실패는 아무것도 바꾸기 전에 난다(결정 257)."""
+    recorded = {f["output"]: f["sha256"] for f in (prev or {}).get("files", [])}
+    steps, taken = [], set()
+    for role, part in ROLES:
+        oname = output_name(name, part)
+        dst, src = os.path.join(out, oname), pick.get(role)
+        new = sha256(src) if src else None
+        cur = sha256(dst) if os.path.isfile(dst) else None
+        move = None
+        if cur is not None and cur != new and cur != recorded.get(oname) \
+                and not (role == ALWAYS[0] and src and _same_but_scale(dst, src)):
+            base, unusable, guessed = _base_round(prev, role, oname, dst, cur, n)
+            move = {"role": role, "output": oname, "to": os.path.relpath(_aside(out, dst, today, taken), out), "sha256": cur,
+                    "recorded_sha256": recorded.get(oname), "round": n, "base_round": base,
+                    "how": _how(role, base, n, unusable, guessed)}
+            cur = None
+        steps.append({"role": role, "output": oname, "dst": dst, "src": src, "sha256": new, "move": move,
+                      "remove": src is None and cur is not None, "copy": src is not None and cur != new})
+    return steps
+
+
 def copy(work, out, name, today=None):
-    """출력 폴더를 채우고 출력 기록 파일을 쓴 뒤 결과 사전을 돌려준다."""
+    """출력 폴더를 채우고 출력 기록 파일을 쓴 뒤 결과 사전을 돌려준다. 차례는 계획, 앞 기록, 적용, 끝 기록이다(결정 257).
+    옮기거나 지우기 전에 끝나지 않은 앞 기록을 쓰고, 적용 중 어떤 예외가 나도 실제로 한 일을 기록에 남긴 뒤 그 예외를 낸다."""
     name = nfc(name)
     work, out = check_pair(work, out)
     check_expected(work, out)
@@ -521,84 +788,130 @@ def copy(work, out, name, today=None):
     n, pick = wanted(work, name)
     rec_file = record_path(work, name)
     prev = read_record(rec_file)
-    recorded = {f["output"]: f["sha256"] for f in (prev or {}).get("files", [])}
     today = today or datetime.date.today().isoformat()
+    steps = _plan(out, pick, name, prev, n, today)
     try:
         os.makedirs(out, exist_ok=True)
     except OSError as e:
         raise WriteFail("출력 폴더를 만들지 못했다", {"출력 폴더": out, "까닭": e.strerror or str(e)})
     carry = bool(prev) and (prev.get("round") == n or prev.get("incomplete") is True)
-    files, removed, moved, definition_changed = [], [], [], False
-    try:
-        for role, part in ROLES:
-            oname = output_name(name, part)
-            dst, src = os.path.join(out, oname), pick.get(role)
-            new = sha256(src) if src else None
-            cur = sha256(dst) if os.path.isfile(dst) else None
-            if cur is not None and cur != new and cur != recorded.get(oname) \
-                    and not (role == ALWAYS[0] and src and _same_but_scale(dst, src)):
-                to = _move_aside(out, dst, today)
-                moved.append({"role": role, "output": oname, "to": os.path.relpath(to, out), "sha256": cur,
-                              "recorded_sha256": recorded.get(oname),
-                              "how": DEFINITION_HOW if role == ALWAYS[0] else REPORT_HOW})
-                cur = None
-            if src is None:
-                if cur is not None:
-                    try:
-                        os.unlink(dst)
-                    except OSError as e:
-                        raise WriteFail("이번 결과에 없는 출력 파일을 지우지 못했다", {"파일": dst, "까닭": e.strerror or str(e)})
-                    removed.append(oname)
-                continue
-            if cur != new:
-                _copy_file(src, dst)
-                definition_changed = definition_changed or role == ALWAYS[0]
-            files.append({"role": role, "output": oname, "source": os.path.basename(src), "sha256": new})
-    except WriteFail:
-        if files or removed or moved:    # 아무것도 바꾸지 못했으면 앞 기록을 그대로 둔다
-            _write_interim(rec_file, prev, name, n, os.path.relpath(out, work), files, removed, moved)
-        raise
+    book = _Book(rec_file, prev, carry, name, n, os.path.relpath(out, work))
     stem = output_name(name, ROLES[0][1])[:-len(".md")]
-    converter = [stem + tail for tail in CONVERTER_TAILS if os.path.isfile(os.path.join(out, stem + tail))] \
-        if definition_changed else []
-    if carry:      # 같은 차수를 다시 복사하거나 앞 복사가 끝나지 못함. 앞 복사의 옮김·지움을 잃지 않는다
-        removed = _merged(prev.get("removed"), removed)
-        moved = _merged(prev.get("moved"), moved)
-        converter = _merged(prev.get("converter_outputs"), converter)
-    record = {"name": name, "round": n, "copied_at": _now(), "output_dir": os.path.relpath(out, work), "files": files,
-              "removed": removed, "moved": moved, "converter_outputs": converter}
-    _write_record(rec_file, record)
-    return result(work, out, name, record)
 
+    def converter_names():
+        return [stem + tail for tail in CONVERTER_TAILS if os.path.isfile(os.path.join(out, stem + tail))]
 
-def _write_interim(rec_file, prev, name, n, output_dir, files, removed, moved):
-    """쓰기 실패로 멈추기 전에 쓰는 끝나지 않은 기록(결정 235). 앞 기록의 파일 해시에 이번에 쓴 사본을 덮고, 옮기고
-    지운 파일을 더하며 incomplete 를 참으로 둔다. 기록마저 쓰지 못하면 그대로 둔다(처음 실패를 알린다)."""
-    kept = {f["output"]: f for f in (prev or {}).get("files", [])}
-    kept.update({f["output"]: f for f in files})
-    before = prev or {}
-    record = {"name": name, "round": before.get("round", n), "copied_at": _now(), "output_dir": output_dir,
-              "files": list(kept.values()),
-              "removed": _merged(before.get("removed"), removed) if prev else removed,
-              "moved": _merged(before.get("moved"), moved) if prev else moved,
-              "converter_outputs": before.get("converter_outputs", []), "incomplete": True}
+    # 앞 출력 기록 뒤로 출력 폴더의 정의 문서가 바뀌었다. 이번 복사가 덮어쓰거나, 앞 복사가 덮어쓰고 끝 기록을 남기지
+    # 못해 출력 정의 문서가 이번 원본과 같은데 앞 기록 files[]의 해시와 다른 경우다(결정 280)
+    recorded_def = {f["output"]: f["sha256"] for f in (prev or {}).get("files", [])}.get(steps[0]["output"])
+    def_changed = steps[0]["copy"] or (steps[0]["src"] is not None and steps[0]["sha256"] != recorded_def)
+    planned_moved = [st["move"] for st in steps if st["move"]]
+    planned_removed = [st["output"] for st in steps if st["remove"]]
+    if planned_moved or planned_removed:      # 옮기거나 지우기 전에 끝나지 않은 기록을 먼저 쓴다. 못 쓰면 아무것도 바꾸지 않았다
+        book.write_ahead(planned_removed, planned_moved, converter_names() if def_changed else [])
+    files, removed, moved, converter, changed = [], [], [], [], False
     try:
-        _write_record(rec_file, record)
-    except WriteFail:
-        pass
+        for st in steps:
+            if st["move"]:
+                to = _move_aside(out, st["dst"], os.path.join(out, st["move"]["to"]))
+                moved.append(dict(st["move"], to=os.path.relpath(to, out)))
+                changed = True
+            if st["remove"]:
+                try:
+                    os.unlink(st["dst"])
+                except OSError as e:
+                    raise WriteFail("이번 결과에 없는 출력 파일을 지우지 못했다", {"파일": st["dst"], "까닭": e.strerror or str(e)})
+                removed.append(st["output"])
+                changed = True
+            if st["src"] is None:
+                continue
+            if st["copy"]:
+                _copy_file(st["src"], st["dst"])
+                changed = True
+            if st["role"] == ALWAYS[0] and def_changed:
+                converter = converter_names()
+            files.append({"role": st["role"], "output": st["output"], "source": os.path.basename(st["src"]),
+                          "sha256": st["sha256"]})
+    except Exception:
+        book.after_failure(changed, files, removed, moved, converter)
+        raise
+    record = {"name": name, "round": n, "copied_at": _now(), "output_dir": book.output_dir, "files": files}
+    record.update(book.history(removed, moved, converter))
+    _write_record(rec_file, record)          # 못 쓰면 앞 기록(끝나지 않은 기록)이 남는다
+    return result(work, out, name, record, this_round=n)
+
+
+class _Book:
+    """copy 한 번의 출력 기록 쓰기. 앞 기록(prev)과 그 파일의 처음 바이트를 쥐고, 끝나지 않은 기록을 쓰거나 되돌린다."""
+
+    def __init__(self, rec_file, prev, carry, name, n, output_dir):
+        self.rec_file, self.prev, self.carry, self.name, self.n, self.output_dir = rec_file, prev, carry, name, n, output_dir
+        self.original = None      # 앞 기록을 먼저 쓴 뒤에만 (처음 바이트 또는 None, 권한)
+        self.ahead = False
+
+    def history(self, removed, moved, converter):
+        """이력 칸. moved 는 늘 앞 기록에 쌓고(결정 255), removed·converter_outputs 는 같은 차수를 다시 복사하거나 앞 기록이
+        incomplete 일 때만 이어 적는다(결정 235)."""
+        before = self.prev or {}
+        return {"removed": _merged(before.get("removed"), removed) if self.carry else removed,
+                "moved": _merged(before.get("moved"), moved),
+                "converter_outputs": _merged(before.get("converter_outputs"), converter) if self.carry else converter}
+
+    def interim(self, files, removed, moved, converter):
+        """끝나지 않은 기록. 차수는 앞 기록 그대로이고 files[]는 앞 기록 해시에 이번에 처리한 사본을 덮어쓴다(결정 235·257)."""
+        kept = {f["output"]: f for f in (self.prev or {}).get("files", [])}
+        kept.update({f["output"]: f for f in files})
+        record = {"name": self.name, "round": (self.prev or {}).get("round", self.n), "copied_at": _now(),
+                  "output_dir": self.output_dir, "files": list(kept.values())}
+        record.update(self.history(removed, moved, converter))
+        record["incomplete"] = True
+        return record
+
+    def write_ahead(self, removed, moved, converter):
+        """계획한 옮김·지움과 converter 산출물을 담은 끝나지 않은 기록을 바꾸기 전에 쓴다. 못 쓰면 WriteFail(종료 4)."""
+        try:
+            with open(self.rec_file, "rb") as f:
+                self.original = (f.read(), stat.S_IMODE(os.stat(self.rec_file).st_mode))
+        except FileNotFoundError:
+            self.original = (None, None)
+        _write_record(self.rec_file, self.interim([], removed, moved, converter))
+        self.ahead = True
+
+    def after_failure(self, changed, files, removed, moved, converter):
+        """적용 중 예외가 났을 때. 바꾼 것이 있으면 실제로 한 일의 끝나지 않은 기록을 쓰고, 없으면 앞 기록을 처음 바이트로
+        되돌린다(앞 기록이 없었으면 먼저 쓴 기록을 지운다). 이 쓰기마저 실패하면 처음 예외를 알리고 지금 기록을 남긴다."""
+        try:
+            if changed:
+                _write_record(self.rec_file, self.interim(files, removed, moved, converter))
+            elif self.ahead and self.original[0] is None:
+                os.unlink(self.rec_file)
+            elif self.ahead:
+                data, mode = self.original
+                _write_atomic(self.rec_file, lambda f: f.write(data), mode)
+        except (OSError, WriteFail):
+            pass
 
 
 def _now():
     return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def _key(item):
+    """이어 적을 때 같은 원소로 보는 열쇠. 옮김 원소는 role·to·sha256 이다(결정 257)."""
+    if isinstance(item, dict):
+        return ("옮김", item.get("role"), item.get("to"), item.get("sha256"))
+    return ("값", json.dumps(item, ensure_ascii=False, sort_keys=True))
+
+
 def _merged(before, now):
-    items = [x for x in (before or []) if x not in now] if isinstance(before, list) else []
+    seen = {_key(x) for x in now}
+    items = [x for x in (before or []) if _key(x) not in seen] if isinstance(before, list) else []
     return items + now
 
 
-def result(work, out, name, record):
-    """where·copy 결과 칸. outputs 는 기록이 적은 출력 사본 가운데 지금 있는 것이다."""
+def result(work, out, name, record, this_round=None):
+    """where·copy 결과 칸. outputs 는 기록이 적은 출력 사본 가운데 지금 있는 것이다. this_round 를 받으면(copy) moved 는
+    그 차수에 옮긴 원소만 담고, 받지 않으면(where·check) 기록 전체 이력이다(결정 255)."""
     by_role = {f["role"]: f for f in (record or {}).get("files", [])}
     outputs, work_outputs = {}, {}
     for role, _ in ROLES:
@@ -607,10 +920,13 @@ def result(work, out, name, record):
         outputs[role] = path if path and os.path.isfile(path) else None
         work_outputs[role] = os.path.join(work, f["source"]) if f else None
     rec_file = record_path(work, name) if name else None
+    moved = (record or {}).get("moved", [])
+    if this_round is not None:
+        moved = [m for m in moved if isinstance(m, dict) and m.get("round") == this_round]
     return {"code": None, "work_dir": work, "output_dir": out, "round": (record or {}).get("round"),
             "outputs": outputs, "work_outputs": work_outputs,
             "output_record": rec_file if rec_file and os.path.isfile(rec_file) else None,
-            "removed": (record or {}).get("removed", []), "moved": (record or {}).get("moved", []),
+            "removed": (record or {}).get("removed", []), "moved": moved,
             "converter_outputs": (record or {}).get("converter_outputs", [])}
 
 
@@ -648,7 +964,7 @@ def check_record(work, name):
         if nfc(f["output"]) != output_name(name, parts[role]):
             faults.append("%s 출력 이름 %s 가 정한 이름 %s 가 아니다" % (role, f["output"], output_name(name, parts[role])))
             continue
-        if f["source"] != os.path.basename(src):
+        if nfc(f["source"]) != nfc(os.path.basename(src)):
             faults.append("%s 원본이 기록(%s)과 다르다(%s)" % (role, f["source"], os.path.basename(src)))
         elif sha256(src) != f["sha256"]:
             faults.append("%s 원본 %s 가 복사한 뒤 바뀌었다" % (role, os.path.basename(src)))
@@ -660,6 +976,154 @@ def check_record(work, name):
     if faults:
         raise NotCopied("출력 기록 파일이 작업 폴더의 마지막 차수와 맞지 않는다", {"출력 기록 파일": rec_file, "어긋남": faults})
     return rec
+
+
+# ── where --from 의 바탕 차수 대조 ──────────────────────────────────────────────────
+
+def check_base(work, out, received, name=None):
+    """받은 파일 규모 표에 차수 표지가 있으면 그 차수가 바탕 차수이고 출력 기록은 보지 않는다. 바탕 차수가 작업 폴더의 마지막
+    차수(검증 분석 결과가 있는 가장 높은 차수)보다 앞이면 OldBase 이고, 표지가
+    마지막 차수보다 뒤이거나 읽히지 않아도 OldBase 다(결정 278). 표지가 없으면 받은 파일이 출력 기록 moved[]의 정의 문서 원소와
+    같은 파일(그 to 자리이거나 해시가 같음)이고 그 원소의 바탕 차수가 마지막 차수보다 앞일 때 OldBase 다(결정 255). 같은 원소가
+    여럿이면 바탕 차수를 아는 원소 가운데 가장 이른 바탕 차수를 쓴다(결정 279). 정의 문서는 where 가 이름을 정해 넘기므로(결정
+    297), 이름이 없어 작업 폴더의 모든 출력 기록을 보는 것은 정의 문서가 아닌 받은 파일뿐이다. 받은 정의 문서가 작업 폴더의
+    <이름>-온톨로지-정의-<마지막+1>차.md 그 파일이고 차수 표지가 마지막 차수나 마지막+1차이면 마지막 차수를 바탕으로 만든 작업본이라
+    옮김 이력을 보지 않고 지난다(결정 296·323). 표지가 그 밖이거나 없으면 이 자리 밖의 파일과 같이 대조한다. 그 이름의 출력
+    기록 파일이 있는 작업 폴더에서 받은 정의 문서를 읽지 못하거나, 표지도 바탕 차수를 아는 같은 옮김 원소도 없으면 바탕 차수를
+    몰라 OldBase 다(결정 295)."""
+    definition =bool(name) and is_definition(received)
+    if definition:
+        files = round_files(work, name)
+        if files["검증 분석 결과"]:
+            last = max(files["검증 분석 결과"])
+            nxt = files["정의 문서"].get(last + 1)
+            mark = _round_mark(received) if nxt and same(received, nxt) else None
+            if mark is not None and mark[0] in (last, last + 1):
+                return
+    rec_file = record_path(work, name) if definition and os.path.isfile(record_path(work, name)) else None
+    if rec_file and _text_lines(received) is None:
+        raise _unknown_base(work, received, name, rec_file, NO_READ, NO_READ_NOTE, NO_READ_HINT)
+    mark = _round_mark(received)
+    if mark is not None:
+        return _check_mark(work, received, name, mark)
+    got = None
+    if os.path.isfile(received):
+        try:
+            got = sha256(received)
+        except OSError:
+            got = None
+    hits = []
+    for nm, path in ([(name, record_path(work, name))] if name else _record_files(work)):
+        for m in (read_record(path) or {}).get("moved", []):
+            if m["role"] != ALWAYS[0] or not _positive(m.get("base_round")):
+                continue
+            if same(received, os.path.join(out, m["to"])) or (got is not None and got == m["sha256"]):
+                hits.append((m["base_round"], nm, path))
+    if not hits:
+        if rec_file:
+            raise _unknown_base(work, received, name, rec_file, NO_MARK_STOP, NO_MARK, NO_MARK_HINT)
+        return
+    base, nm, path = min(hits)
+    files = round_files(work, nm)
+    last = max(files["검증 분석 결과"]) if files["검증 분석 결과"] else None
+    if last is None or base >= last:
+        return
+    raise OldBase("받은 정의 문서는 %d차 출력을 바탕으로 고쳤고 그 뒤 %d차까지 반영된 수정이 빠져 있어 검사하지 않았다"
+                  % (base, last), _base_detail(received, base, last, files["정의 문서"], path))
+
+
+def _unknown_base(work, received, name, rec_file, message, note, hint):
+    """출력 기록이 있는 작업 폴더에서 받은 정의 문서의 바탕 차수를 모를 때의 멈춤(결정 295). 바탕을 모르므로 두 차이와 바탕 뒤
+    스킬 수정 기록은 담지 않는다."""
+    analyses = round_files(work, name)["검증 분석 결과"]
+    return OldBase(message, {"받은 파일": os.path.abspath(received), "표지": None,
+                             "마지막 차수": max(analyses) if analyses else None, "출력 기록 파일": rec_file, "알림": note},
+                   hint=hint)
+
+
+def _round_mark(path):
+    """파일 규모 표의 차수 표지(check_design_doc.round_mark). 파일을 읽지 못하면 None(표지 없음)이다."""
+    lines = _text_lines(path)
+    return cdd.round_mark(lines) if lines is not None else None
+
+
+def _check_mark(work, received, name, mark):
+    """차수 표지로 바탕 차수를 정한 받은 파일의 대조(결정 278). 정의 문서는 where 가 정한 이름 하나의 마지막 차수와 견준다
+    (결정 297). 검증 분석 결과가 없으면 where 가 이미 거절했으므로 지난다."""
+    found = [(max(round_files(work, nm)["검증 분석 결과"]), nm) for nm in analysis_names(work, name)]
+    if not found:
+        return
+    last, nm = max(found)
+    base, text = mark
+    if base == last:
+        return
+    if base is not None and base < last:
+        raise OldBase("받은 정의 문서는 %d차 출력을 바탕으로 고쳤고 그 뒤 %d차까지 반영된 수정이 빠져 있어 검사하지 않았다"
+                      % (base, last), _base_detail(received, base, last, round_files(work, nm)["정의 문서"]))
+    raise OldBase("받은 정의 문서 규모 표의 차수 표지(%s)로 바탕 차수를 정하지 못해 검사하지 않았다" % (text or "빈 칸"),
+                  {"받은 파일": os.path.abspath(received), "표지": text, "마지막 차수": last, "알림": MARK_UNUSABLE},
+                  hint=MARK_UNUSABLE_HINT)
+
+
+def _text_lines(path):
+    """파일의 줄 목록(줄 끝 포함). 없거나 읽지 못하면 None. 첫 BOM 은 떼고 읽는다(결정 324)."""
+    if path is None:
+        return None
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace", newline="") as f:
+            return f.read().splitlines(keepends=True)
+    except OSError:
+        return None
+
+
+def _diff(a, b, a_name, b_name):
+    return "".join(difflib.unified_diff(a, b, fromfile=a_name, tofile=b_name)) if a is not None and b is not None else ""
+
+
+def _base_detail(received, base, last, definitions, rec_file=None):
+    """바탕 차수 멈춤의 detail. 두 차이와 바탕 뒤 스킬 수정 기록을 자르지 않고 담는다(결정 255). 차수 표지로 정한 바탕이면
+    출력 기록 파일 칸이 없다(결정 278)."""
+    received = os.path.abspath(received)
+    base_doc, last_doc = definitions.get(base), definitions.get(last)
+    base_lines, got_lines, last_lines = _text_lines(base_doc), _text_lines(received), _text_lines(last_doc)
+    log, inside = [], False
+    for line in last_lines or []:
+        if line.startswith("## "):
+            inside = line.rstrip() == SKILL_LOG_HEAD
+            continue
+        m = SKILL_LOG_ROUND.match(line) if inside else None
+        if m and int(m.group(1)) > base:
+            log.append(line.rstrip("\r\n"))
+    detail = {"받은 파일": received, "바탕 차수": base, "마지막 차수": last, "바탕 정의 문서": base_doc,
+              "마지막 정의 문서": last_doc, "사람 수정 차이": _diff(base_lines, got_lines, base_doc, received),
+              "바탕 뒤 스킬 수정 기록": log, "바탕 뒤 정의 문서 차이": _diff(base_lines, last_lines, base_doc, last_doc)}
+    if rec_file is not None:
+        detail["출력 기록 파일"] = rec_file
+    if base_lines is None:
+        detail["알림"] = "작업 폴더에 바탕 %d차 정의 문서가 없거나 읽지 못해 두 차이를 만들지 못했다" % base
+    return detail
+
+
+def check_other_records(work, name):
+    """같은 작업 폴더에서 출력 기록 파일이 있는 다른 이름마다 check_record 를 부르고, 맞지 않는 이름이 있으면 그 이름을 붙인
+    어긋남을 모아 NotCopied(결정 259). 출력 기록 파일이 없는 이름(나누기 전 판본이 남긴 이름, 처음 만드는 이름)과 작업 폴더에
+    차수 문서(다섯 역할의 원본)가 하나도 남지 않은 이름(차수 문서를 모두 보관 폴더로 옮긴 이름, 결정 283)은 보지 않는다."""
+    work, name = os.path.abspath(work), nfc(name)
+    faults = []
+    for other, _ in _record_files(work):
+        if other == name or not any(round_files(work, other).values()):
+            continue
+        try:
+            check_record(work, other)
+        except Stop as e:
+            detail = e.detail.get("어긋남") or [v for _, v in sorted(e.detail.items())]
+            faults.append("'%s' 출력 기록: %s(%s)" % (other, e, "; ".join(str(x) for x in detail)))
+    if faults:
+        raise NotCopied("같은 작업 폴더에서 출력 기록 파일이 있는 다른 이름의 출력 기록이 그 이름의 마지막 차수와 맞지 않는다",
+                        {"작업 폴더": work, "어긋남": faults},
+                        hint="어긋남에 적힌 이름으로 'publish_outputs.py copy <작업 폴더> <출력 폴더> --name <그 이름>'을 부르거나, "
+                             "그 이름이 남긴 <N+1>차 파일을 <작업 폴더>/보관/<YYYY-MM-DD>/ 로 옮긴 뒤 'finish'를 다시 부른다. "
+                             "그 이름을 더 쓰지 않으면 남은 차수 문서를 모두 보관 폴더로 옮긴다. 같은 이름이 이미 있으면 덮어쓰지 않고 확장자 앞에 -2, -3을 붙인다(결정 312)")
 
 
 # ── 명령줄 ─────────────────────────────────────────────────────────────────────
@@ -695,10 +1159,18 @@ def run(argv):
     args = build_parser().parse_args(argv)
     if args.cmd == "where":
         started = _now()
-        name = nfc(args.name) if args.name else name_of(args.received)
-        work, out = where(args.inputs, args.out, args.work, args.received, name=name)
-        name = _record_name(work, name)
-        res = result(work, out, name, read_record(record_path(work, name)) if name else None)
+        work, out, decided = where(args.inputs, args.out, args.work, args.received, name=nfc(args.name) if args.name else None)
+        name = _record_name(work, decided or name_of(args.received))
+        rec = read_record(record_path(work, name)) if name else None
+        if args.received:
+            try:
+                check_base(work, out, args.received, name)
+            except OldBase as e:    # 멈춰도 실행 결과 파일을 쓸 작업 폴더와 시작 시각을 정상 결과와 같은 칸으로 낸다(결정 283 라)
+                e.extra = {"work_dir": work, "output_dir": out, "started_at": started,
+                           "outputs": result(work, out, name, rec)["outputs"]}
+                raise
+        res = result(work, out, name, rec)
+        res["name"] = decided
         res["started_at"] = started
         res["message_ko"] = "작업 폴더와 출력 폴더를 정했다"
         return res
@@ -720,7 +1192,9 @@ def main(argv):
     except Stop as e:
         print("%s: %s" % (e.code, e), file=sys.stderr)
         detail = dict(e.detail, **{"종료 코드": e.exit})
-        print(json.dumps({"code": e.code, "message_ko": str(e), "model_hint": e.hint, "detail": detail}, ensure_ascii=False))
+        body = {"code": e.code, "message_ko": str(e), "model_hint": e.hint, "detail": detail}
+        body.update(e.extra or {})
+        print(json.dumps(body, ensure_ascii=False))
         return e.exit
     except Exception as e:  # 처리하지 못한 예외
         message = "출력 복사 스크립트가 예상하지 못한 오류로 멈췄다(%s: %s)" % (type(e).__name__, e)

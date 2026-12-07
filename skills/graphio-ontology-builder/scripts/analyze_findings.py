@@ -21,7 +21,7 @@
     --cq <파일> ...       CQ 문서. 수집할 때 줬으면 같은 파일을 준다
     --warn-mark <기호>    가이드가 정한 경고 기호가 ⚠ 가 아닐 때
     --design-report <파일>  설계 리포트. 문서 정보 표 스킬 판본이 재생성 경계보다 앞이면 재생성 멈춤으로 멈춘다(종료 2).
-                          주면 리포트 판과 파일 이름을 확인하고, 4절 CQ 명세를 다시 셈해 표 아래 CQ 확인 값 묶음과 대조한 뒤(관문 5) 검증 분석 결과 문서 정보 표 아래 입력 확인 값 묶음에 해시를 적는다.
+                          주면 리포트 판과 파일 이름을 확인하고, 4절 CQ 명세를 다시 셈해 표 아래 CQ 확인 값 묶음과 대조한 뒤(관문 5) 검증 분석 결과 문서 정보 표 아래 입력 확인 값 묶음에 열쇠 '설계 리포트'로 해시를 적는다(결정 254).
                           4절 필수 CQ 기준 줄을 읽어 --required-grade 와 대조한다. 그 줄을 읽지 못하면 앞 차수 설계 리포트의 그 줄로 가려,
                           앞 차수 줄이 있으면 줄을 고친 뒤 ⑧ 걸음 4부터 다시 수행하라고 멈추고(종료 1) 없으면 재생성 멈춤으로 멈춘다(종료 2)
     --json               표준 출력에 JSON 하나를 낸다. 칸은 code·message_ko·model_hint·detail
@@ -110,6 +110,7 @@ ALL_CQ = "전체 CQ(필수 등급 판별 불가)"
 
 # 검증 리포트 문서 정보 표에서 검증 분석 결과로 옮기는 행
 CARRY_OVER = ("설계 리포트", "CQ 문서", "원천 역할 문서", "스타일 가이드", "서식 가이드")
+DESIGN_REPORT_KEY = "설계 리포트"   # 검증 분석 결과 입력 확인 값 묶음의 설계 리포트 줄 열쇠(결정 254)
 
 # 지적이 적힌 검증 리포트의 자리. 출처 차례가 묶음 차례를 정한다.
 SOURCE = {"4.2": (0, "검증 리포트 4.2절"), "5": (1, "검증 리포트 5절"), "6": (2, "검증 리포트 6절"),
@@ -450,6 +451,10 @@ def recollect(args, lines, heads):
     if missing:
         raise InputError("검증 리포트 4.1절 표에 No.%s 행이 없다" % "·".join(missing), "검증 리포트 4.1절")
     bad = ["No.%s '%s'" % (n, results[n]["결과"]) for n in CHECKS if result_head(n, results[n]["결과"]) is None]
+    if result_head(HOP_RESULT_ROW, results[HOP_RESULT_ROW]["결과"]) is None:    # 결정 313. No.5 는 붙임 표기 까닭을 따로 적는다
+        raise InputError("검증 리포트 4.1 No.5 결과 칸은 '통과'·'지적 <n>건'·'미수행' 뒤에 5.1절 상한 처리 칸의 표기(`, 상한 예외 <n>건"
+                         "(12절 No.<번호>[, No.<번호>…])`, `, 직접 입력(12절 No.<번호>)`)만 붙인다. 적용 상한 칸의 출처 표기(`직접 입력"
+                         "(요청 <ID>)`, `옵션 따름(…)`)는 붙이지 않는다(적힌 값 '%s')" % results[HOP_RESULT_ROW]["결과"], "검증 리포트 4.1절")
     if bad:
         raise InputError("검증 리포트 4.1절 결괏값이 정해진 값(통과·지적 <n>건·미수행)이 아니다: %s" % ", ".join(bad),
                          "검증 리포트 4.1절")
@@ -482,6 +487,10 @@ def recollect(args, lines, heads):
     if written is None:
         raise InputError("검증 리포트 4.2절 수집 조건 줄의 형식이 수집 스크립트가 낸 형식과 다르다",
                          "수집 스크립트 출력을 4.2절에 다시 붙인다")
+    extra = [ln for ln in notes[1:] if ln.startswith(cf.CONDITION_MARK)]
+    if extra:      # 결정 358. 뼈대(<!-- 수집 조건: <수집 스크립트가 낸 값> -->) 주석이 실제 주석 뒤에 남은 리포트
+        raise InputError("검증 리포트 4.2절 표 아래에 수집 조건 주석이 %d줄 더 있다: %s" % (len(extra), "; ".join(extra)),
+                         "수집 조건 주석은 수집 스크립트가 낸 한 줄만 두고 뼈대 주석 줄은 지운다")
 
     # 다시 수집하기 전에 수집 조건부터 대조해 본다. 수집 뒤 정의 문서가 바뀌어 다시 수집이 실패해도
     # 원인(정의 문서가 바뀜)으로 알리기 위해서다.
@@ -618,6 +627,37 @@ def required_basis(lines, heads, grades, present):
                          "(스킬이 정한 기준이면 뒤에 「(스킬 판단)」, 사람이 ①에서 정했으면 「사람이 정한 등급 '<등급 말>'(① 정정)」)"
                          % (written, ", ".join(grades) or "지정 없음", expected), "옵션 또는 검증 리포트 2절")
     return written
+
+
+# 검증 리포트 5절 첫머리 제외 CQ 건수 줄(결정 246·264). 줄 전체가 이 모양이어야 건수 줄이다(결정 310)
+EXCLUDED_COUNT = re.compile(r"^-\s*CQ 문서가 답할 수 없다고 밝혀 이번 범위에서 제외한 CQ\s*(\d+)\s*건은 설계 리포트 9\.1절에 있다\.?\s*$")
+EXCLUDED_LINE = "- CQ 문서가 답할 수 없다고 밝혀 이번 범위에서 제외한 CQ <n>건은 설계 리포트 9.1절에 있다."
+EXCLUDED_MARKUP = re.compile(r"`|\*\*|__")   # 그 줄을 찾기 전에 떼는 백틱·굵게 표시(결정 289 (가))
+
+
+def check_excluded_count(lines, design):
+    """검증 리포트 5절 표 앞 글머리 줄의 제외 CQ 건수를 설계 리포트 9.1절 '이번 범위에서 제외된 CQ' 행의 서로 다른 물음 수와
+    견준다(결정 264·333). 줄이 없거나 수가 다르면 InputError(ANALYSIS_INPUT)다. 9.1절과 12절의 짝은 관문 1·2가 이미 보았으므로
+    서로 다른 물음 수만 센다. 줄을
+    찾기 전에 백틱(`)과 굵게 표시(**, __)만 뗀다(결정 289 (가)). 나머지 글자는 그대로 견준다. 줄 전체가 건수 줄 모양인 '-' 줄만
+    세고, 그런 줄이 둘 이상이면 InputError 다(결정 310)."""
+    where = "검증 리포트 5절 첫 줄"
+    span = find_section(headings(lines), ("CQ별", "판정표"), ("CQ별", "판정"))
+    head = []
+    for ln in lines[span[0]:span[1]] if span else []:
+        if ln.strip().startswith("|"):
+            break
+        head.append(ln)
+    found = [m for m in (EXCLUDED_COUNT.match(EXCLUDED_MARKUP.sub("", ln).strip()) for ln in head if ln.strip().startswith("-")) if m]
+    if not found:
+        raise InputError("검증 리포트 5절 첫머리에 제외 CQ 건수 줄('%s')이 없다" % EXCLUDED_LINE, where)
+    if len(found) > 1:      # 결정 310. 같은 모양의 줄이 둘 이상이면 어느 줄로 견줄지 정하지 않는다
+        raise InputError("검증 리포트 5절 첫머리에 제외 CQ 건수 줄이 %d줄이다. 한 줄만 둔다" % len(found), where)
+    found = found[0]
+    want = dri.excluded_cq_count(design)
+    if int(found.group(1)) != want:
+        raise InputError("검증 리포트 5절 첫 줄의 제외 CQ %s건이 설계 리포트 9.1절 '%s' 행의 서로 다른 물음 %d건과 다르다"
+                         % (found.group(1), dri.EXCLUDED_CQ, want), where)
 
 
 def cq_findings(args, lines, heads, idx, rules):
@@ -1582,7 +1622,7 @@ def report(args, rules, critical, major, leave, unchecked, counted, info, cmp):
             value = "확인 필요(검증 리포트 문서 정보 표에 없음)"
         p.append("| %s | %s |" % (key, esc(value)))
     if args.design_report:      # --design-report 를 주지 않으면 표에 옮긴 경로뿐이다
-        p += [""] + dri.INPUT_BLOCK.render([(dri.clean(info["설계 리포트"]), cf.file_hash(args.design_report))])
+        p += [""] + dri.INPUT_BLOCK.render([(DESIGN_REPORT_KEY, cf.file_hash(args.design_report))])
 
     applied = {f["규칙"] for f in critical + major + leave}
     p += ["", "## 1. 개요", "",
@@ -1666,7 +1706,7 @@ def main():
     ap.add_argument("definition", help="온톨로지 정의 문서")
     ap.add_argument("report", help="온톨로지 검증 리포트")
     ap.add_argument("--design-report", default=None, metavar="파일",
-                    help="설계 리포트. 주면 '리포트 판' 행과 파일 이름을 확인하고, 4절 CQ 명세를 다시 셈해 표 아래 CQ 확인 값 묶음과 대조한 뒤(관문 5) 검증 분석 결과 문서 정보 표 아래 입력 확인 값 묶음에 해시를 적는다. 4절 「필수 CQ 기준」 줄을 읽어 '--required-grade'와 대조한다. 그 줄을 읽지 못하면 앞 차수 설계 리포트의 그 줄로 가려, 앞 차수 줄이 있으면 줄을 고친 뒤 ⑧ 걸음 4부터 다시 수행하라고 멈추고(종료 1) 없으면 재생성 멈춤으로 멈춘다(종료 2)")
+                    help="설계 리포트. 주면 '리포트 판' 행과 파일 이름을 확인하고, 4절 CQ 명세를 다시 셈해 표 아래 CQ 확인 값 묶음과 대조한 뒤(관문 5) 검증 분석 결과 문서 정보 표 아래 입력 확인 값 묶음에 열쇠 '설계 리포트'로 해시를 적는다. 4절 「필수 CQ 기준」 줄을 읽어 '--required-grade'와 대조한다. 그 줄을 읽지 못하면 앞 차수 설계 리포트의 그 줄로 가려, 앞 차수 줄이 있으면 줄을 고친 뒤 ⑧ 걸음 4부터 다시 수행하라고 멈추고(종료 1) 없으면 재생성 멈춤으로 멈춘다(종료 2)")
     ap.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다. 칸은 'code'·'message_ko'·'model_hint'·'detail'이다")
     ap.add_argument("--required-grade", action="append", default=[], metavar="말",
                     help="등급 칸에서 필수로 볼 등급 말. 여러 번 줄 수 있다. 주지 않으면 모든 CQ를 필수로 본다")
@@ -1728,10 +1768,10 @@ def main():
                                 "CQ 문서를 바꿨으면 '--note'로 계획에 올린 뒤 '--apply'로 반영한다", code="ANALYSIS_CQ_HASH")
             basis = dri.required_cq_basis(design)        # 4절 필수 CQ 기준 줄. 읽지 못하면 None
             if basis is None:        # 앞 차수 줄을 읽으면 새 판 폴더의 표기 실수(GATE_FAILED), 못 읽으면 이번 판 전 폴더(재생성)
-                prev_path, prev_basis = design.info_path("앞 차수 설계 리포트"), None
+                prev_path, prev_basis = dri.prev_report_path(design), None
                 if prev_path:
                     try:
-                        prev_basis = dri.required_cq_basis(dri.read_report(design.resolve(prev_path)))
+                        prev_basis = dri.required_cq_basis(dri.read_report(prev_path))
                     except dri.ReportError as e:
                         raise InputError("설계 리포트 문서 정보 표 '앞 차수 설계 리포트' 행이 가리키는 파일을 읽지 못했다: %s" % e,
                                          "설계 리포트 문서 정보 표 '앞 차수 설계 리포트' 행")
@@ -1744,6 +1784,7 @@ def main():
             if {norm(w) for w in words} != {norm(g) for g in args.required_grade}:        # 「전체 CQ」 면 옵션이 없어야 같음
                 raise InputError("설계 리포트 4절 「필수 CQ 기준」 줄(%s)과 '--required-grade'(%s)가 다르다"
                                  % (label, ", ".join(args.required_grade) or "지정 없음"), "옵션 또는 설계 리포트 4절 필수 CQ 기준 줄")
+            check_excluded_count(lines, design)
         critical, major, leave, unchecked, counted, info = judge(args, lines, rules)
         cmp = previous_comparison(args, rules, critical, major, leave, unchecked, counted["기준"])
         text = report(args, rules, critical, major, leave, unchecked, counted, info, cmp)

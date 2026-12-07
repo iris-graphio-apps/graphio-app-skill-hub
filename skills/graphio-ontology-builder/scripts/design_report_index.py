@@ -15,11 +15,15 @@ check_design_report.py, analyze_findings.py --design-report, compare_definitions
     dri.verdict("있음(판정 정정: 확인 필요 → 있음)")   # '있음'
     dri.spec_hashes(rep)                         # {CQ 번호: '질문 원문 해시/값 뜻·단위 해시/등급'}
     rep.cq_values()                              # 4절 CQ 명세 표 아래 CQ 확인 값 묶음. 위와 같은 사전이고 묶음이 없으면 None
-    rep.input_values()                           # 문서 정보 표 아래 입력 확인 값 묶음 {경로: 해시 앞 12자}. 없으면 None
+    rep.input_values()                           # 문서 정보 표 아래 입력 확인 값 묶음 {입력 No.: 해시 앞 12자}. 없으면 None
+    rep.input_block_form()                       # 그 묶음의 열쇠 형식 'No.'·'경로'(옛 묶음)·'섞임'. 묶음이 없으면 None
+    rep.input_files()                            # 3절 입력 {입력 No.: 연 경로}
     rep.constraint_rows()                        # 6.4절 「속성과 제약」 표 [ConstraintRow]. 표나 칸이 없으면 dri.ReportError
     dri.report_diff(prev, rep)                   # 두 리포트에서 더하거나 뺀 개념·관계와 바뀐 5.1절 행의 이름 목록
     dri.route("`부서 · 부서명 ←(사원의 부서) 사원`")  # 5.1절 응답 경로 칸. Route(props, hops, steps, concepts, hop_counts)
     dri.design_diff(rep, di.load("정의.md"))     # 설계 리포트와 정의 문서의 이름 차이
+    dri.read_key("cq : Ｑ1(필수)")                # 멈춤 질문 파일 열쇠의 (머리말, 나머지) = ('CQ', 'Q1'). 읽지 못하면 None
+    dri.stop_key("물음：질문목록.md 9줄")           # 맞춘 열쇠 글자 '물음:질문목록.md 9줄'
 
 표 행은 칸 이름을 열쇠로 한 사전이다. 열쇠는 칸 이름의 norm 문자열(analyze_findings.norm: 공백·백틱을 지우고
 소문자)이다. 예: '사용cq'·'판정'·'처리'·'cq'·'만들지않은패턴요소'·'정한쪽'·'고른값'·'근거cq'.
@@ -34,6 +38,7 @@ import unicodedata
 import definition_index as di
 import analyze_findings as af
 import rule_catalog as rc
+import publish_outputs as po   # 같은 파일 열쇠(path_key, 결정 282). 그 모듈은 맨 위에서 이 모듈을 불러오지 않는다
 
 TABLE_SECTIONS = ("4", "5.1", "5.2", "6.1", "6.4", "7", "12", "13")
 
@@ -118,9 +123,12 @@ class ValueBlock:
 # 4절 CQ 명세 표 아래 묶음. 관문 1만 쓰고 관문 1·4·5가 읽는다. 값 줄 '번호 질문원문해시12/값뜻단위해시12/등급'. 겹친 번호의 열쇠 '번호(문서 이름)' 에는
 # 공백이 들 수 있어 해시 앞에서 가른다
 CQ_BLOCK = ValueBlock("CQ 확인 값", re.compile(r"^(.+?)\s+([0-9a-f]{12}/[0-9a-f]{12}/.*\S)\s*$"))
-# 문서 정보 표 아래 묶음. input_delta.py snapshot 이 쓰고 관문 1·2·4와 증분 반영이 읽는다. 값 줄 '경로 해시앞12자'.
-# 경로에 공백이 들 수 있어 줄 끝의 해시로 가른다. 검증 분석 결과의 설계 리포트 해시도 같은 형식이다
-INPUT_BLOCK = ValueBlock("입력 확인 값", re.compile(r"^(.+\S)\s+([0-9a-f]{12})\s*$"))
+# 문서 정보 표 아래 묶음. input_delta.py snapshot 이 쓰고 관문 1·2·4와 증분 반영이 읽는다. 값 줄 '입력 No. 해시앞12자'이고
+# 열쇠는 그 순간의 경로가 아니라 입력의 정체인 설계 리포트 3절 입력 No.다(결정 254). 옛 묶음의 열쇠는 절대 경로이고 공백이 들 수
+# 있어 줄 끝의 해시로 가른다. 열쇠는 한 글자(한 자리 No.)부터 받는다. 원천 대조 보고서(열쇠 3절 No.·'정의 문서')와 검증 분석
+# 결과(열쇠 '설계 리포트')도 같은 형식이다
+INPUT_BLOCK = ValueBlock("입력 확인 값", re.compile(r"^(\S(?:.*\S)?)\s+([0-9a-f]{12})\s*$"))
+NO_FORM, PATH_FORM, MIXED_FORM = "No.", "경로", "섞임"   # 입력 확인 값 묶음의 열쇠 형식(결정 254)
 # 해시 앞 12자가 글자로 드러난 자리. 경로 안 폴더 이름(UUID 끝 토막 같은 것)은 치지 않는다
 HASH12 = re.compile(r"(?<![\w./-])[0-9a-f]{12}(?![\w./-])")
 
@@ -135,7 +143,8 @@ DIRECT_BY_WAYS = {frozenset("→"): "UNIDIRECTIONAL", frozenset("←"): "REVERSE
 CQ_ID = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z]+-?\d+)(?![A-Za-z0-9_])")
 # 결정 133·244: 가운뎃점(· ㆍ ・ ･)과 물결(~ ～ ∼ 〜)의 변형도 구분 글자다. 「ㆍ」는 한글 낱자라 \w 에 들므로 숫자 앞 글자에서 뺀다
 NUMERIC_CQ_ID = re.compile(r"(?<![^\Wㆍ])(?<!\.)(\d+)(?![\d.])")
-CQ_GAP = re.compile(r"(?:[\s,，·ㆍ・･/;、~～∼〜]|\([^)]*\)|（[^）]*）)*")
+MIDDOTS, WAVES = "·ㆍ・･", "~～∼〜"      # 결정 133·244·270: 구분 글자 변형의 닫힌 표. 받는 대조는 모두 이 표로 만든다
+CQ_GAP = re.compile(r"(?:[\s,，%s/;、%s]|\([^)]*\)|（[^）]*）)*" % (MIDDOTS, WAVES))
 SEPARATOR = re.compile(r":?-+:?")
 DIGITS = re.compile(r"\d+")
 
@@ -231,6 +240,57 @@ def cq_number(cell):
     return found[0] if found else None
 
 
+# ── 멈춤 질문 파일 열쇠(결정 214 다·241·266) ──────────────────────────────────
+KEY_HEADS = ("물음", "CQ", "개념", "속성", "관계", "연결 키", "옵션", "요소", "가이드", "역할", "합친 키", "홉 수")   # 쌍점으로 끝나는 머리말
+NUMBER_HEADS = ("CQ", "홉 수")      # 나머지를 CQ 번호로 읽는 머리말(결정 241·275)
+SECTION_KEY = re.compile(r"^(5\.2절)\s*No\.\s*(\S.*)$")          # 번호 머리말 '5.2절 No.<n>'
+SECTION_HEAD = "5.2절 No."
+# 멈춤마다 받는 열쇠 머리말(결정 266). s3~s5 열쇠는 단계 끝 항목 목록과 글자 그대로 견주므로 이 표에 두지 않는다
+STOP_KEY_HEADS = {"s1": ("물음", "옵션", "홉 수"),
+                  "s6": ("CQ", SECTION_HEAD, "합친 키", "요소", "가이드", "역할", "옵션")}
+
+
+def _key_str(key):
+    return str(key) if isinstance(key, (str, int)) and not isinstance(key, bool) else ""
+
+
+def read_key(key):
+    """멈춤 질문 파일 열쇠를 (머리말, 나머지)로 읽는다. NFKC 로 바꾸고 쌍점 앞뒤와 끝의 빈칸을 지우며, 머리말은 대소문자를
+    가리지 않고 KEY_HEADS 의 글자로 둔다(결정 241). CQ 열쇠는 CQ 번호를 4절과 같은 방법(cq_number)으로 읽어 번호 뒤 괄호
+    덧붙임을 떼고, 머리말 없이 CQ 번호만 적은 열쇠도 ('CQ', 번호)로 본다. '5.2절 No.<n>'은 (SECTION_HEAD, n)이다. 머리말이
+    KEY_HEADS 밖이거나 쌍점 대신 다른 글자를 쓴 열쇠, 머리말이 없는 열쇠는 None 이다(결정 266)."""
+    text = unicodedata.normalize("NFKC", _key_str(key)).strip()
+    m = SECTION_KEY.match(text)
+    if m:
+        return SECTION_HEAD, m.group(2).strip()
+    head, colon, rest = text.partition(":")
+    if colon:
+        canon = next((h for h in KEY_HEADS if h.casefold() == head.strip().casefold()), None)
+        if canon is None:
+            return None
+        rest = rest.strip()
+        return canon, (cq_number(rest) or rest) if canon in NUMBER_HEADS else rest
+    if text and cq_number(text) == text:
+        return "CQ", text
+    return None
+
+
+def stop_key(key):
+    """멈춤 질문 파일 열쇠와 설계 리포트에서 만든 열쇠를 견줄 대조 글자(결정 214 다·241). read_key 로 읽은 열쇠는
+    '<머리말>:<나머지>'('5.2절 No.<n>'), 읽지 못한 열쇠는 NFKC 로 바꾸고 앞뒤 빈칸을 뗀 글자다. 다른 번호 표기('Q01'과
+    'Q1')는 같은 열쇠로 보지 않는다."""
+    got = read_key(key)
+    if got is None:
+        return unicodedata.normalize("NFKC", _key_str(key)).strip()
+    return ("%s%s" if got[0] == SECTION_HEAD else "%s:%s") % got
+
+
+def shown_key(key):
+    """까닭 글에 보일 열쇠. 보이지 않는 글자(유니코드 분류 Cf 와 U+0020 이 아닌 Zs)를 '\\uXXXX'로 드러낸다(결정 266)."""
+    return "".join("\\u%04X" % ord(ch) if unicodedata.category(ch) == "Cf" or (unicodedata.category(ch) == "Zs" and ch != " ")
+                   else ch for ch in _key_str(key))
+
+
 def split_items(cell):
     """한 칸에 쉼표로 이어 적은 값을 나눈다. 괄호 안의 쉼표로는 나누지 않는다."""
     out, cur, depth = [], "", 0
@@ -248,9 +308,26 @@ def split_items(cell):
     return [x.strip() for x in out if x.strip()]
 
 
-def split_join(cell):
-    """7절 연결 속성 칸. 'a = b' 형식이면 양쪽, 이름 하나면 그 이름 하나의 집합."""
-    return {x.strip() for x in re.split(r"\s*(?:=|↔|⇔)\s*", clean(cell)) if x.strip()}
+JOIN_SIGN = re.compile(r"\s*(?:=|↔|⇔)\s*")
+JOIN_LIST = re.compile(r"[,，;；、]")
+
+
+class JoinCellError(ValueError):
+    """7절 연결 속성 칸이 한 짝 형식이 아니다(결정 267). 글자는 사람용 까닭이다."""
+
+
+def link_join(cell):
+    """7절 연결 속성 칸 → (출발 속성, 도착 속성). 이름 하나면 양쪽이 그 이름이고 '없음' 류면 None 이다. 'a = b'(= 대신 ↔·⇔)
+    한 짝이 아니면(짝 둘 이상, 빈 쪽, 한쪽에 쉼표·쌍반점·모점으로 이름 둘 이상) JoinCellError 다. Graphio 관계는 양쪽에 속성
+    하나씩만 잇는다(결정 267)."""
+    text = clean(cell)
+    if is_none(text):
+        return None
+    sides = JOIN_SIGN.split(text)
+    if len(sides) > 2 or not all(s.strip() for s in sides) or any(JOIN_LIST.search(s) for s in sides):
+        raise JoinCellError("연결 속성 칸은 '<출발 속성> = <도착 속성>' 한 짝이나, 양쪽 이름이 같으면 이름 하나로 적는다. "
+                            "Graphio 관계는 양쪽에 속성 하나씩만 잇는다(적힌 값 '%s')" % text)
+    return sides[0].strip(), sides[-1].strip()
 
 
 def concept_props(cell):
@@ -362,9 +439,19 @@ def _tables(lines, span):
     return out
 
 
+INPUT_NO = re.compile(r"[0-9]+")
+
+
+def input_no_fault_text(faults):
+    """input_no_faults 결과를 「No. 빈 칸, 1a, 4, 4」처럼 행 차례대로 적은 글(결정 281)."""
+    return "No. " + ", ".join(f["No."] or "빈 칸" for f in faults)
+
+
 def _row_number(row):
+    """표 행 번호. No. 칸이 ASCII 숫자일 때만 정수로 읽는다. ①·²·전각 숫자는 isdigit() 이 참이어도 int() 가 읽지 못하므로 글로
+    둔다(결정 305). 빈 칸은 줄 번호다."""
     text = clean(row.get("no.", ""))
-    return int(text) if text.isdigit() else (text or row.line + 1)
+    return int(text) if INPUT_NO.fullmatch(text) else (text or row.line + 1)
 
 
 def section_span(rep, no):
@@ -516,23 +603,94 @@ class Report:
             return here
         return os.path.abspath(p)
 
-    def _file_key(self, path):
-        """입력 경로를 대조하는 열쇠. 표는 상대 경로, 묶음은 절대 경로로 적혀도 같은 파일이면 같다."""
-        return nfc(os.path.realpath(self.resolve(path)))
+    def file_key(self, path):
+        """입력 경로를 대조하는 열쇠. 표는 상대 경로, 묶음은 절대 경로로 적혀도 같은 파일이면 같다. 열쇠는 publish_outputs.path_key
+        라서 대소문자만 다른 경로와 하드 링크도 같은 열쇠를 받는다(결정 316 보강, 결정 기록 172번)."""
+        return po.path_key(self.resolve(path))
 
     def input_values(self):
-        """문서 정보 표 아래 입력 확인 값 묶음 {경로: 해시 앞 12자}. 묶음이 없으면 None."""
+        """문서 정보 표 아래 입력 확인 값 묶음 {열쇠: 해시 앞 12자}. 열쇠는 3절 입력 No.이고 옛 묶음은 절대 경로다.
+        묶음이 없으면 None."""
         return INPUT_BLOCK.read(self.lines, self._info_span())
 
+    def input_block_form(self):
+        """입력 확인 값 묶음의 열쇠 형식. 모든 열쇠가 입력 No.면 NO_FORM, 모두 '/'로 시작하면 옛 묶음 PATH_FORM, 그 밖은
+        MIXED_FORM 이다. 묶음이 없으면 None(결정 254)."""
+        values = self.input_values()
+        if values is None:
+            return None
+        if all(k.isdigit() for k in values):
+            return NO_FORM
+        return PATH_FORM if all(k.startswith("/") for k in values) else MIXED_FORM
+
+    def _input_table(self):
+        """3절 입력 표('문서' 칸이 있는 첫 표)에서 경로가 있는 행의 [(입력 No., 적힌 경로, 행)]. 경로는 문서 칸의 첫 백틱
+        글자이고 백틱이 없으면 첫 토막이다. 경로가 비었거나 '해당 없음'인 행은 뺀다."""
+        out = []
+        for no, r in self.rows("3", "문서"):
+            cell = pick(r, "문서")
+            quoted = re.findall(r"`([^`]+)`", cell)
+            raw = quoted[0] if quoted else re.split(r",\s|\s\(", clean(cell))[0]
+            if raw and not is_none(raw):
+                out.append((no, raw, r))
+        return out
+
+    def input_rows(self):
+        """3절 입력 표의 [(입력 No., 적힌 경로, 역할)]. 경로가 비었거나 '해당 없음'인 행은 뺀다."""
+        return [(no, raw, clean(pick(r, "역할"))) for no, raw, r in self._input_table()]
+
+    def input_no_faults(self):
+        """3절 입력 표에서 경로가 있는 행 가운데 No. 칸이 비었거나 1 이상 정수(ASCII 숫자)가 아니거나 다른 행과 같은 수인 행의
+        [{"No.": No. 칸 글, "문서": 문서 칸 글}]. input_files 는 No.를 열쇠로 한 사전이라 겹친 행 하나를 잃으므로 사전에
+        담기 전의 행으로 판정한다(결정 281)."""
+        found = [(clean(r.get("no.", "")), r) for _, _, r in self._input_table()]
+        nums = [int(t) if INPUT_NO.fullmatch(t) and int(t) >= 1 else None for t, _ in found]
+        return [{"No.": t, "문서": clean(pick(r, "문서"))} for (t, r), v in zip(found, nums)
+                if v is None or nums.count(v) > 1]
+
+    def input_files(self):
+        """3절 입력 {입력 No. 글자: 연 경로}."""
+        return {str(no): self.resolve(raw) for no, raw, _ in self.input_rows()}
+
+    def input_no_of(self, path):
+        """이 리포트에 적힌 경로(문서 정보 표 입력 행 경로 등)나 절대 경로와 같은 파일인 3절 행의 입력 No. 글자. 없으면 None."""
+        key = self.file_key(path)
+        return next((str(no) for no, raw, _ in self.input_rows() if self.file_key(raw) == key), None)
+
     def input_hashes(self, labels):
-        """입력 행 경로마다 [(행 이름, 경로, 입력 확인 값 묶음의 해시)]. 묶음이나 그 경로 줄이 없으면 해시 자리가 None 이다."""
-        written = {self._file_key(p): h for p, h in (self.input_values() or {}).items()}
-        return [(label, p, written.get(self._file_key(p))) for label in labels for p in self.info_paths(label)]
+        """입력 행 경로마다 [(행 이름, 경로, 입력 확인 값 묶음의 해시)]. 묶음이 입력 No. 형식이면 표 경로와 같은 파일인 3절 행의
+        No.로 찾고, 옛 경로 형식이면 같은 파일인 묶음 경로로 찾는다(결정 254). 묶음이 없거나 섞였거나, 표 경로에 맞는 3절 행이나
+        그 줄이 없으면 해시 자리가 None 이다."""
+        values, form = self.input_values() or {}, self.input_block_form()
+        if form == NO_FORM:
+            def written(p):
+                no = self.input_no_of(p)
+                return values.get(no) if no is not None else None
+        elif form == PATH_FORM:
+            by_file = {self.file_key(p): h for p, h in values.items()}
+
+            def written(p):
+                return by_file.get(self.file_key(p))
+        else:
+            def written(p):
+                return None
+        return [(label, p, written(p)) for label in labels for p in self.info_paths(label)]
 
     def stray_input_values(self, labels):
-        """입력 확인 값 묶음에만 있고 입력 행에는 없는 경로."""
-        listed = {self._file_key(p) for label in labels for p in self.info_paths(label)}
-        return [p for p in (self.input_values() or {}) if self._file_key(p) not in listed]
+        """입력 확인 값 묶음과 문서 정보 표 입력 행이 맞지 않는 자리의 설명 목록. 옛 경로 묶음은 묶음에만 있는 경로다. 입력 No.
+        묶음은 3절에 없는 묶음 No.와, 문서 정보 표 입력 행에 없는 3절 행이다(표와 3절을 직접 대조한다, 결정 254). 표 경로에 맞는
+        3절 행이 없는 것은 input_hashes 의 None 자리로 센다."""
+        listed = {self.file_key(p) for label in labels for p in self.info_paths(label)}
+        form = self.input_block_form()
+        if form == PATH_FORM:
+            return ["입력 확인 값 묶음에만 있음: %s" % p for p in self.input_values() if self.file_key(p) not in listed]
+        if form != NO_FORM:
+            return []
+        rows = {str(no): raw for no, raw, _ in self.input_rows()}
+        out = ["입력 확인 값 묶음의 입력 No.%s 가 설계 리포트 3절에 없음" % no for no in self.input_values() if no not in rows]
+        out += ["설계 리포트 3절 입력 No.%s(%s)가 문서 정보 표 입력 행에 없음" % (no, raw) for no, raw in rows.items()
+                if self.file_key(raw) not in listed]
+        return out
 
     def has_info_table(self):
         """첫 제목 앞 구간에 표 줄이 있는가. with_input_values 는 이 구간의 표 뒤에 묶음을 쓴다."""
@@ -540,7 +698,7 @@ class Report:
         return any(ln.strip().startswith("|") for ln in self.lines[start:end])
 
     def with_input_values(self, items):
-        """문서 정보 표 아래 입력 확인 값 묶음을 items([(경로, 해시 앞 12자)])로 새로 쓴 리포트 글자.
+        """문서 정보 표 아래 입력 확인 값 묶음을 items([(입력 No., 해시 앞 12자)])로 새로 쓴 리포트 글자.
         묶음이 있으면 그 자리에서 바꾸고 없으면 표 뒤에 빈 줄 하나를 두고 넣는다. 부르는 쪽이 문서 정보 표가 있는지 먼저 본다."""
         span = self._info_span()
         lines = list(self.lines)
@@ -653,24 +811,22 @@ class Report:
                     [] if is_none(cell) or clean(cell).startswith(PENDING) else split_items(cell))
                 if concept:
                     out |= {(concept, p) for p in names if not is_none(p)}
-        for _, _, pairs in self.link_pairs() if include_links else ():
+        for _, _, pairs, _ in self.link_pairs() if include_links else ():
             out |= pairs
         return {(c, p) for c, p in out if c and p}
 
     def link_pairs(self):
-        """7절 행마다 (No., 관계 이름, 연결 속성 칸의 (개념, 속성) 짝 집합). 칸이 'a = b' 형식이면 (출발, a)·(도착, b),
-        이름 하나면 출발·도착 개념 모두의 그 이름이다. 칸이 '없음' 류면 빈 집합이다."""
+        """7절 행마다 (No., 관계 이름, (개념, 속성) 짝 집합, 형식 까닭). 칸은 link_join 으로 읽어 (출발, a)·(도착, b)다. '없음'
+        류면 빈 집합, 한 짝 형식이 아니면 빈 집합과 까닭이다(결정 267). 까닭은 관문 1·4가 어긋남으로 낸다."""
         out = []
         for no, r in self.rows("7"):
-            joins = sorted(split_join(pick(r, "연결 속성")))
             src, dst = clean(r.get("출발", "")), clean(r.get("도착", ""))
-            pairs = set()
-            if len(joins) == 1 and not is_none(joins[0]):
-                pairs = {(src, joins[0]), (dst, joins[0])}
-            elif len(joins) == 2:
-                a, b = [x.strip() for x in re.split(r"\s*(?:=|↔|⇔)\s*", clean(pick(r, "연결 속성")), 1)]
-                pairs = {(src, a), (dst, b)}
-            out.append((no, clean(pick(r, "관계")), {(c, p) for c, p in pairs if c and p}))
+            try:
+                join, why = link_join(pick(r, "연결 속성")), None
+            except JoinCellError as e:
+                join, why = None, str(e)
+            pairs = {(src, join[0]), (dst, join[1])} if join else set()
+            out.append((no, clean(pick(r, "관계")), {(c, p) for c, p in pairs if c and p}, why))
         return out
 
     def constraint_rows(self):
@@ -800,6 +956,16 @@ def prev_report_name(path, n):
     return "%s.md" % base if n - 1 <= 1 else "%s-%d차.md" % (base, n - 1)
 
 
+def prev_report_path(rep):
+    """설계 리포트 rep 의 문서 정보 표 '앞 차수 설계 리포트' 행이 가리키는 파일을 같은 폴더에서 연 경로(결정 304). 적힌 글의
+    마지막 경로 토막만 쓰고 폴더 부분은 보지 않는다. 작업 폴더를 복사하거나 옮겨도 이어 가게 하려는 것이다(결정 254). 행이
+    없거나 '해당 없음'이면 None 이다."""
+    written = rep.info_path("앞 차수 설계 리포트")
+    if not written:
+        return None
+    return os.path.join(rep.folder, os.path.basename(clean(written).rstrip("/")))
+
+
 def old_report(rep):
     """문서 정보 표 '스킬 판본'이 재생성 경계(rc.REGENERATE_BEFORE)보다 앞인 설계 리포트인가. 읽는 쪽은 옛 형식을 읽지 않고
     재생성 멈춤으로 끝낸다. 행이 없거나 판본 형식이 아니면 거짓이다."""
@@ -820,19 +986,34 @@ def read_report(path, cls=None):
 
 # ── CQ 명세와 CQ 확인 값 ──────────────────────────────────────────────────────
 
-SPEC_COLUMNS = ("CQ 번호", "질문 원문", "출처", "등급/필수 여부", "값 뜻·단위")   # CQ 명세 표에서 읽는 칸
+SPEC_COLUMNS = ("CQ 번호", "질문 원문", "출처", "등급/필수 여부", "통과 조건", "값 뜻·단위")   # CQ 명세 표에서 읽는 칸(결정 332)
 UNSURE = "확인 필요"
+EXCLUDED_CQ = "이번 범위에서 제외된 CQ"     # ① 명세에 없는 물음의 셋째 선택지이자 9.1절 제외 사유 유형(결정 246·264)
+EXCLUDED_CQ_REASON = "이번 범위에서 제외된 CQ(CQ 문서가 답할 수 없다고 밝힘)"   # 9.1절 그 행의 제외 사유 글자
+
+
+def excluded_cq_rows(rep):
+    """9.1절 행 가운데 제외 사유가 EXCLUDED_CQ 로 시작하는 [(No., 행)](결정 264). 관문 1·2와 검증 분석이 함께 센다."""
+    return [(no, r) for no, r in rep.rows("9.1") if clean(pick(r, "제외 사유")).startswith(EXCLUDED_CQ)]
+
+
+def excluded_cq_count(rep):
+    """9.1절 '이번 범위에서 제외된 CQ' 행의 서로 다른 물음 수(결정 333). 항목 칸 글자의 <br> 과 빈칸을 빈칸 하나로 맞춰 견준다."""
+    return len({re.sub(r"\s+", " ", re.sub(r"<br\s*/?>", " ", pick(r, "항목"))).strip() for _, r in excluded_cq_rows(rep)})
 
 
 class SpecRow:
     """4절 CQ 명세 표 한 행. key 는 CQ 확인 값 묶음의 열쇠(cq_key), no 는 CQ 번호, text 는 질문 원문 칸 글자(막은
     세로줄만 푼 그대로), source·grade·value 는 출처·등급/필수 여부·값 뜻·단위 칸의 clean 뒤 글자, line 은 설계
-    리포트 줄 자리(0부터)다."""
-    __slots__ = ("key", "no", "text", "source", "grade", "value", "line")
+    리포트 줄 자리(0부터)다. note 는 비고 칸의 clean 뒤 글자다(칸이 없으면 빈 글자, 결정 264). cond 는 통과 조건 칸의 clean 뒤
+    글자다(결정 332)."""
+    __slots__ = ("key", "no", "text", "source", "grade", "value", "cond", "note", "line")
 
     def __init__(self, key, row):
         self.key, self.no, self.text = key, cq_number(pick(row, "CQ 번호")), pick(row, "질문 원문")
         self.source, self.grade, self.value = (clean(pick(row, c)) for c in ("출처", "등급/필수 여부", "값 뜻·단위"))
+        self.cond = clean(pick(row, "통과 조건"))
+        self.note = clean(pick(row, "비고"))
         self.line = row.line
 
 
@@ -1060,8 +1241,9 @@ def spaced_name_clashes(rep):
 def design_diff(rep, idx):
     """설계 리포트(6.1·속성·7절)와 정의 문서 색인(DefinitionIndex)의 이름 차이 [차이 한 건].
     이름은 공백을 뺀 글자로 견준다(결정 171). 차이 행에는 더함이면 정의 문서 이름, 그 밖은 설계 리포트 이름을 적는다.
-    이름이 바뀌면 짝짓지 않고 뺌·더함 두 건으로 낸다. 갈래는 더함·뺌·관계 방향·연결 속성·속성 수·구조 패턴
-    가운데 하나다. 관계 방향은 출발과 도착이 맞바뀐 관계와, 7절 '방향' 칸과 정의 문서 방향 칸이 다른 관계다(두 칸은
+    이름이 바뀌면 짝짓지 않고 뺌·더함 두 건으로 낸다. 갈래는 더함·뺌·관계 방향·연결 속성·속성 수·식별 속성·구조 패턴
+    가운데 하나다. 식별 속성은 6.1절 식별 속성 칸과 정의 문서 PK 표시가 다른 개념이다(결정 273. 정의 문서 첫 표를 읽지
+    못한 개념은 견주지 않는다). 관계 방향은 출발과 도착이 맞바뀐 관계와, 7절 '방향' 칸과 정의 문서 방향 칸이 다른 관계다(두 칸은
     di.read_direct 로 규격 이름에 맞춰 견주고, 어느 한쪽을 읽지 못하면 견주지 않는다)."""
     out = []
     want = {squeeze_name(clean(pick(r, "개념"))): (clean(pick(r, "개념")), r) for _, r in rep.rows("6.1") if clean(pick(r, "개념"))}
@@ -1076,6 +1258,10 @@ def design_diff(rep, idx):
         written = rep.int_cell(want[n][1], "속성 수")
         if written is not None and written != len([p for p in have[n].children if p.name]):
             out.append(diff_row("개념", want[n][0], "속성 수"))
+        keys = {squeeze_name(p) for p in identifier_props(pick(want[n][1], "식별 속성"))}
+        marked = idx.pk_rows(have[n])                  # 첫 표를 읽지 않았으면 None
+        if marked is not None and keys != {squeeze_name(p.name) for p in marked}:
+            out.append(diff_row("개념", want[n][0], "식별 속성"))
     rels = {_sq(k): (k, r) for k, (_, r) in zip(rep.rel_keys("7"), rep.rows("7"))}
     got = {_sq((e.name, e.source, e.target)): e for e in idx.relations}
     for k in sorted(set(got) - set(rels)):
@@ -1087,8 +1273,11 @@ def design_diff(rep, idx):
             out.append(diff_row("관계", rels[k][0], "구조 패턴" if form and not is_none(form) else "뺌",
                                 form if form and not is_none(form) else None))
     for k in sorted(set(rels) & set(got)):
-        joins = {squeeze_name(j) for j in split_join(pick(rels[k][1], "연결 속성"))}
-        if joins and joins != {squeeze_name(got[k].source_prop), squeeze_name(got[k].target_prop)}:
+        try:
+            join = link_join(pick(rels[k][1], "연결 속성"))
+        except JoinCellError:
+            join = (clean(pick(rels[k][1], "연결 속성")),) * 2   # 한 짝 형식 밖 칸은 관문 1·4가 막는다. 차이로는 다른 값으로 본다
+        if join and {squeeze_name(j) for j in join} != {squeeze_name(got[k].source_prop), squeeze_name(got[k].target_prop)}:
             out.append(diff_row("관계", rels[k][0], "연결 속성"))
         want_dir, have_dir = di.read_direct(clean(rels[k][1].get("방향", ""))), di.read_direct(got[k].direct)
         if want_dir and have_dir and want_dir != have_dir:
