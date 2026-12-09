@@ -28,13 +28,17 @@
 3절 입력 No.이고(3절에 없으면 보고서 폴더 기준 경로), 정의 문서 줄의 열쇠는 '정의 문서'다(결정 254).
 
 종료 코드: 0 통과, 1 SOURCE_MATCH_FAILED(어긋남. 보고서를 고쳐 다시 검사), 2 SOURCE_MATCH_INPUT(입력을 읽지 못함),
-3 처리하지 못한 예외, 4 출력(보고서 묶음·표준 출력)을 쓰지 못함.
+3 처리하지 못한 예외와 단계 계약 표가 정한 것과 다름(SKILL_VERSION_MISMATCH, 명령을 읽기 전에 멈춤.
+stage_contract.stop_if_broken), 4 출력(보고서 묶음·표준 출력)을 쓰지 못함.
 """
 import argparse
 import json
 import os
 import sys
 
+import stage_contract as sc
+if __name__ == "__main__":
+    sc.stop_if_broken(sys.argv[1:])  # check_design_report 가 불러올 때 단계 계약 표를 읽으므로 표가 깨졌으면 그 앞에서 종료 3
 import check_design_report as cdr
 import definition_index as di
 import design_options as opt

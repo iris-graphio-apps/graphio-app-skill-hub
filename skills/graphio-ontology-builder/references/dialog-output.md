@@ -30,6 +30,7 @@
 - 문구의 `<n>건`에서 `<n>`은 건수이고, 채우는 법은 표 아래 목록에 있다.
 - 멈춤 안에서 고치고 다시 보이는 일은 새 걸음이 아니므로 줄을 다시 내지 않는다. 어떤 일이 여기에 드는지는 [`../SKILL.md`](../SKILL.md) 「1) 작업 순서」의 진행 표지 문단에 있다.
 
+<!-- 자동 생성 구역 시작(진행 표지 표). references/stage-contract.md 의 「1.1 걸음」 표에서 scripts/stage_contract.py render 가 그린다. 손으로 고치지 않는다 -->
 | 원문자 | 걸음 식별자 | 쓰는 차수·모드 | done[] 비움 | 문구 |
 |---|---|---|---|---|
 | ① | `roles` | `--create`(「처음부터」, ①부터 다시, 생성부터 다시 하는 재생성 포함) | 늘 | 참고 문서 역할 가리기·CQ 명세 쓰기 시작 |
@@ -41,12 +42,13 @@
 | ⑥ | `review` | `--create` | 아님 | 설계안 확인 시작 |
 | ⑦ | `describe` | `--create`·`--apply` | 아님 | 설명 쓰고 서식으로 옮기기 시작 |
 | ⑧ | `verify` | `--create`·`--apply`·`--verify` | `--new-round`를 받을 때 | 검사하고 검증 리포트와 검증 분석 결과 쓰기 시작 |
+<!-- 자동 생성 구역 끝(진행 표지 표) -->
 
 - `쓰는 차수·모드` 칸은 그 걸음을 쓰는 명령이다. `--apply`에서만 쓰는 걸음은 `--apply`의 몇째 차례부터 몇째 차례까지 이어지는지도 적는다([`fix-procedure.md`](fix-procedure.md) 7.2 `--apply` 처리 차례). `--apply`는 `fix_design` → `describe` → `verify`를 열고 `review`(⑥)는 열지 않는다. `--note`는 걸음을 열지 않는다. `done[] 비움` 칸은 그 걸음을 열 때 진행 상태 파일의 done[](마친 걸음 목록)을 비우는지를 정한다([`run-result-format.md`](run-result-format.md) 4장).
 - 새 걸음을 열 때 done에서 지울 행을 정하는 진행 상태 파일 규칙([`run-result-format.md`](run-result-format.md) 4장)의 「같거나 뒤」는 이 표의 행 차례로 비교한다. 원문자로 비교하지 않으므로 원문자가 같은 ⑤인 `relations`와 `fix_design`도 차례가 다르다.
 - 문구에 `<n>건`이 있는 걸음(③·`fix_design`)은 모델이 `scripts/progress.py`에 준 `--n` 값으로 스크립트가 그 `<n>`을 채운다.
 - `done[] 비움` 칸 값은 '늘'·'아님'·'`--new-round`를 받을 때' 셋이고, `--new-round`는 그 칸이 '`--new-round`를 받을 때'인 걸음만 받는다.
-- `scripts/progress.py`가 이 표를 실행할 때 읽고, 표의 행 차례를 걸음 차례로 쓴다. 열 이름을 바꾸거나 `done[] 비움` 칸 값을 이 셋 밖의 값으로 바꾸면 스크립트가 판본이 맞지 않음(`SKILL_VERSION_MISMATCH`)으로 멈춘다. 행의 칸 수가 머리와 다르거나, 원문자가 ①~⑧ 밖이거나, 걸음 식별자가 비었거나 겹쳐도 같다.
+- 이 표는 [`stage-contract.md`](stage-contract.md) 1.1절 걸음 표의 앞 다섯 칸을 `scripts/stage_contract.py render`가 옮겨 그린 자동 생성 구역이라 손으로 고치지 않는다. `scripts/progress.py`는 그 걸음 표를 실행할 때 읽고, 표의 행 차례를 걸음 차례로 쓴다. 그 표의 열 이름을 바꾸거나 `done[] 비움` 칸 값을 이 셋 밖의 값으로 바꾸면 스크립트가 판본이 맞지 않음(`SKILL_VERSION_MISMATCH`)으로 멈춘다. 행의 칸 수가 머리와 다르거나, 원문자가 ①~⑧ 밖이거나, 걸음 식별자가 비었거나 겹쳐도 같다.
 
 ## 5. 실행 환경별 출력 방식
 

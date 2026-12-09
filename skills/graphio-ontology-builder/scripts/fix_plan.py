@@ -27,7 +27,8 @@
              형식 행이다(결정 301). 멈춤 s1 의 명세에 없는 물음 요청에는 기준 차수 설계 리포트 「CQ 문서」 행의 그 파일 해시를
              cq_sha12 에 채우고, 같은 물음의 마지막 앞 요청(삭제 아님)이 '적용'이고 같은 CQ 문서 해시와 같은 답이면 PLAN_FORM
              이다(결정 333·341). 정한 쪽이 '기본값(사람 확인 없음) · 답 파일'인 새 생성 중 요청(① 명세에 없는 물음 요청은 뺌)의
-             보인 근거가 「남은 항목 기본값대로」가 아니면 PLAN_FORM 이다(결정 353)
+             보인 근거가 「남은 항목 기본값대로」가 아니면 PLAN_FORM 이다(결정 353). 멈춤 표지가 경계 멈춤 bd 인 행(stop.stop 이
+             bd)은 그 행의 다른 칸을 보지 않고 PLAN_FORM 으로 막는다. 경계 멈춤의 답은 요청서에 적지 않는다(18 설계 문서 5.5절)
     log      설계 리포트 12절 표 몸통만 요청서와 계획서에서 다시 그린다. 표 머리글, 12절의 다른 글, 다른 절은 바이트 그대로 둔다.
              설계 리포트 차수가 E 이면 생성 시작 차수 G 는 생성 중 요청(stop 이 있는 요청)의 basis 가운데 E 이하에서 가장 큰 값이고
              없으면 1 이다. 첫째 몫은 basis 가 G 인 s3·s4·s5·s6 요청 가운데 출처가 '멈춤 질문'이 아닌 것을 요청 ID 차례로, 둘째 몫은 G 이상
@@ -119,6 +120,7 @@ add·record·check·resolve·drop 은 가장 높은 검증 분석 결과 차수�
     RESOLVE_REFUSED        2  해결 표기를 받을 수 없는 요청이다(resolve)
     DROP_REFUSED           2  삭제 표기는 보류 요청만 받는다(drop)
     SKILL_UNEXPECTED       3  예상 밖 예외
+    SKILL_VERSION_MISMATCH 3  단계 계약 표(references/stage-contract.md)가 스크립트와 맞지 않는다(명령을 읽기 전에 멈춘다)
     OUTPUT_WRITE_FAILED    4  파일이나 표준 출력에 쓰지 못했다
 COMMAND_GUIDE·PLAN_NOT_APPLICABLE 은 실행 결과 파일의 stop_reason.code 이고 이 스크립트는 내지 않는다.
 
@@ -136,6 +138,9 @@ import sys
 import tempfile
 import unicodedata
 
+import stage_contract as sc
+if __name__ == "__main__":
+    sc.stop_if_broken(sys.argv[1:])  # check_design_report 가 불러올 때 단계 계약 표를 읽으므로 표가 깨졌으면 그 앞에서 종료 3
 import check_design_report as cdr  # 개인정보 패턴(personal_data·PII_PATTERNS·PII_MASK)과 파일 해시(sha12)는 이 모듈 것을 쓴다
 import collect_findings as cf      # 표 칸 막기(esc)와 읽기(split_row)
 import design_options as opt         # 옵션 변경 요청의 바꿀 내용과 재생성 승인(결정 158)
@@ -2066,6 +2071,11 @@ def cmd_add(args):
         where = "rows[%d]" % i
         if not isinstance(raw, dict):
             faults.append(fault(where, "객체가 아니다"))
+            continue
+        if isinstance(raw.get("stop"), dict) and raw["stop"].get("stop") == cdr.BOUNDARY:
+            faults.append(fault(join(where, "stop.stop"), "경계 멈춤(%s)의 답은 실행을 이어 갈지만 정하므로 수정 요청서에 적지 "
+                                "않는다. 이 행을 빼고 'progress.py start <boundary.next>'로 다음 걸음을 연다" % cdr.BOUNDARY,
+                                적힌_값=cdr.BOUNDARY))
             continue
         if "id" in raw:
             faults.append(fault(join(where, "id"), "요청 ID는 스크립트가 매긴다. 행에 적지 않는다"))

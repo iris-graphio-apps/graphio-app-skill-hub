@@ -997,38 +997,32 @@ def cond5(rep, before, cqs):
     return None
 
 
-VALUE_COLUMN = "사용 항목"   # 연결표(5.1절)에서 조건 8이 세는 칸
-
-
-def value_names(row):
-    """연결표(5.1절) 행 사용 항목 칸의 이름 집합. 빈 값·'해당 없음'은 뺀다."""
-    return {x for x in dri.split_items(dri.pick(row or {}, VALUE_COLUMN)) if not dri.is_none(x)}
-
-
-def require_value_column(rep, what):
-    """연결표(5.1절)에 행이 있는데 사용 항목 칸이 없으면 입력 쪽 멈춤(종료 코드 2). 글은 read_report 가 ReportError(절·칸 없음)를
-    바꾸는 것과 같고, detail 에 그 파일 경로가 든다. 칸이 없는 표를 빈 이름 집합으로 세면 조건 8이 늘 지나기 때문이다."""
-    if rep.rows("5.1") and not rep.rows("5.1", VALUE_COLUMN):
-        e = dri.ReportError(rep.path, dri.NO_PART, "5.1절 CQ-구조 연결표의 '%s' 칸" % VALUE_COLUMN)
+def cq_items(rep, what):
+    """항목 분해표(5.4절)를 CQ로 모은 {CQ 번호: 항목 이름 집합}. 연결표(5.1절)에 행이 있는데 항목 분해표나 그 칸이 없으면 입력 쪽
+    멈춤(종료 코드 2)이다. 글은 read_report 가 ReportError(절·칸 없음)를 바꾸는 것과 같고, detail 에 그 파일 경로가 든다.
+    표가 없는 리포트를 빈 이름 집합으로 세면 조건 8이 늘 지나기 때문이다."""
+    try:
+        return rep.item_names()
+    except dri.ReportError as e:
+        if not rep.rows("5.1"):
+            return {}
         raise InputStop("%s 읽지 못했다(%s)" % (what, e.problem), detail=str(e))
 
 
 def cond8(rep, before, cqs):
-    """연결표(5.1절) 사용 항목 칸으로 센다. 바뀌지 않은 CQ 행의 사용 항목 이름 집합이 증분 앞 사본과 같고, 바뀐 CQ의
-    사용 항목 이름이 증분 앞 사본 연결표의 사용 항목·사용 속성 이름 안에 있으면 지난다."""
-    require_value_column(before, "증분 앞 사본을")
-    require_value_column(rep, "설계 리포트를")
-    changed, old = cqs.changed(), dict(before.keyed_rows("5.1"))
-    known = {n for r in old.values() for n in value_names(r)}
+    """항목 분해표(5.4절)의 항목 칸으로 센다. 바뀌지 않은 CQ의 항목 이름 집합이 증분 앞 사본과 같고, 바뀐 CQ의 항목 이름이
+    증분 앞 사본의 5.4절 항목·5.1절 사용 속성 이름 안에 있으면 지난다. CQ는 연결표(5.1절) 행 차례로 보고, 연결표에 행이 없는
+    5.4절 CQ를 그 뒤에 본다."""
+    old, now = cq_items(before, "증분 앞 사본을"), cq_items(rep, "설계 리포트를")
+    changed = cqs.changed()
+    known = {n for names in old.values() for n in names}
     known |= {n for pair in before.names("5.1", "사용 속성") for n in pair}
-    for cq, row in rep.keyed_rows("5.1"):
-        names = value_names(row)
-        if cq in changed:
-            bad = bool(names - known)
-        else:
-            bad = names != value_names(old.get(cq))
+    order = [cq for cq, _ in rep.keyed_rows("5.1")]
+    for cq in order + [c for c in now if c not in order]:
+        names = now.get(cq, set())
+        bad = bool(names - known) if cq in changed else names != old.get(cq, set())
         if bad:
-            return "%s 사용 항목에 기존에 없는 답 요소" % cq
+            return "%s 5.4절 항목에 기존에 없는 답 요소" % cq
     return None
 
 

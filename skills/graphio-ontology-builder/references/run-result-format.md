@@ -28,7 +28,7 @@
 | note | 요청을 수정 요청서에 적고 수정 계획서를 세워 알림(`--note`). 고른 지적, 사람 요청, CQ 변경, 입력 변경, 결정 필요의 답, 보류 요청의 해결(`--note --resolve <ID>`)과 삭제(`--note --drop <ID>`)가 모두 이 호출로 들어옴. 설계 리포트와 정의 문서는 고치지 않음 |
 | apply | 수정 계획서대로 설계 리포트 → 정의 문서 → 검증을 사람 확인 없이 끝까지 해 `<N+1>차` 산출물을 냄(`--apply`). 계획서에 시작을 막는 행이 없고 '가능' 행이 있을 때만 고름 |
 | verify | 사람이 정비에 해당하는 것만 고친 정의 문서를 검사·보고만 다시 함(`--verify`) |
-| answer_request | 멈춤 질문에 답함. 부르는 쪽이 사람에게 물어 답 파일을 쓴 뒤 `--create --answers <답 파일>`로 다시 부름 |
+| answer_request | 멈춤 질문에 답함. 부르는 쪽이 사람에게 물어 답 파일을 쓴 뒤, 첫 호출과 같은 출력 폴더와 작업 폴더(`--out`·`--work`, 또는 `--inputs`)를 함께 넘겨 `--create --answers <답 파일>`로 다시 부름 |
 | create | `--create`로 생성함. 안내 호출의 `next[]`에서는 새로 생성하는 길이고, `PLAN_REGENERATE` 뒤에는 생성부터 다시 하기로 승인한 요청이 있는 같은 작업 폴더에서 ①부터 다시 생성해 `<N+1>차`를 내는 길임 |
 | regenerate | 검증 분석 전의 생성 실행(`--create`)을 ①부터 다시 함. 검증 분석 뒤에는 쓰지 않음. 검증 분석 뒤 입력 문서가 바뀌면 note(입력 변경 요청)를, 생성부터 다시 하기로 승인했으면 create를 씀 |
 | convert | 정의 문서를 graphio JSON으로 옮김(graphio-ontology-converter) |
@@ -37,7 +37,7 @@
 | correct_input_list | 부르는 쪽이 입력 목록 파일(`inputs.json`)을 고친 뒤 같은 답 데이터로 스킬을 다시 부름. 사람에게 다시 묻지 않음 |
 | retry | 실패한 단계를 다시 함 |
 | handover | 다음 처리를 사람에게 넘김 |
-| restart_new_folder | 새 폴더에서 산출물을 처음부터 다시 생성함. 0.5.3보다 앞 판본의 산출물(`OLD_OUTPUT_REGENERATE`)과 'CQ 문서 없음' 폴더에만 씀. 검증 분석 뒤 입력 문서가 바뀐 것은 새 폴더 재생성으로 돌리지 않음 |
+| restart_new_folder | 새 폴더에서 산출물을 처음부터 다시 생성함. 0.5.4보다 앞 판본의 산출물(`OLD_OUTPUT_REGENERATE`)과 'CQ 문서 없음' 폴더에만 씀. 검증 분석 뒤 입력 문서가 바뀐 것은 새 폴더 재생성으로 돌리지 않음 |
 | stop | 끝냄 |
 
 ## 3. 실행 결과 파일
@@ -60,7 +60,7 @@
 | counts | error, warning, no_human_check('사람 확인 없음' 건수) |
 | next[] | action(행동 코드), label(사람에게 보일 한 줄), condition(이 행동을 고를 조건 한 줄. 없으면 빈 글자), args(행동에 넘길 인자 객체. 없으면 `{}`) |
 | leftovers[] | 남은 산출물의 역할(`role`)·작업 폴더 경로(`path`)·버전(`edition`, 본보기의 '1차'처럼 적음)·쓸 수 있는지(`usable`). 본보기는 표 아래. 실패하거나 멈춘 `--verify`가 작업 폴더에 남긴 `<N+1>차` 파일(정의 문서 사본, 설계 리포트, 검증 리포트)도 `usable` false로 적고, 결과 보고에 다음 `--apply`나 `--verify` 전에 그 파일을 `<작업 폴더>/보관/<날짜>/`로 옮기라고 적는다. 같은 이름이 이미 있으면 덮어쓰지 않고 확장자 앞에 -2, -3을 붙인다. 옮기지 않으면 `--apply`가 `APPLY_OUTPUT_EXISTS`로 멈춘다 |
-| resume_from | 다시 시작할 곳 |
+| resume_from | 다시 시작할 곳. 글자이고, 다음에 열 걸음 식별자(`properties` 같은 것)이거나 멈춤 표지와 회차를 이은 것(`s6-2` 같은 것)이다. 경계 멈춤(`bd`)으로 끝난 실행은 `stop_reason.code` `ANSWER_WAIT`, `detail`에 경계 멈춤 파일 이름, 이 칸에 `boundary.next`를 적는다. 다시 시작할 곳이 없으면 null |
 | self_repairs[] | 스킬이 스스로 고쳐 다시 한 일의 기록 |
 | elapsed | 걸린 시간. 초 단위 정수. 명령 첫머리 `publish_outputs.py where`가 낸 `started_at`부터 이 파일을 쓰는 때까지 잰다. `where`를 부르지 못했거나 `where`가 `FOLDER_INPUT`으로 거절해 `started_at`이 없으면 0이다. `EXTERNAL_DESIGN_CHANGE`로 멈춘 실행은 `where`가 낸 `started_at`부터 잰다 |
 
@@ -135,11 +135,14 @@
 
 - 진행 상태 파일 `<이름>-진행.json`은 작업 폴더에 둔다. 이 파일에 쓰는 것은 `scripts/progress.py`와 멈춤 질문 파일 검사(`scripts/check_design_report.py --stage 멈춤`)뿐이다.
 - 멈춤 질문 파일 검사는 `--answers` 없이 통과할 때 `progress.py wait`와 같은 함수로 waiting_stop·waiting_file을 적는다. ⑥ 큰 답 멈춤 질문 파일(`upper[]`가 0건인 파일)이면 회차 사본(그 회차에 보인 설계 리포트의 사본)을 남긴 뒤 round_copy_file(마지막 회차 사본을 남긴 멈춤 질문 파일 이름)도 적는다. `--answers`로 받은 답 데이터 대조를 통과하면 answered_file(답 데이터 대조를 마지막으로 통과한 멈춤 질문 파일 이름)만 적고, waiting_stop·waiting_file은 그대로 둔다. 관문 1(`scripts/check_design_report.py --stage 설계`)은 round_copy_file과 answered_file 두 칸을 보고, 지금 설계 리포트가 사람이 답하기 전에 고친 버전인지 가린다([`design-report-review.md`](design-report-review.md) 4.6).
-- round_copy_file·answered_file은 멈춤 질문 파일 검사만 적는다. 다만 done[]를 비우는 `scripts/progress.py start`(「done[] 비움」 칸이 「늘」인 걸음이나 `--new-round`를 받은 걸음)는 두 칸을 null로 비운다. `scripts/progress.py`가 쓰는 칸은 stage(원문자 한 글자), stage_key(걸음 식별자, [`dialog-output.md`](dialog-output.md) 4장 표), step(진행 표지 줄에서 접두어를 뺀 글), started_at(스크립트가 지금 시각을 초까지 적고 지역 시간대를 붙인 ISO 8601), done[{stage, stage_key, counts}](counts 값은 0 이상 정수), waiting_stop, waiting_file(기다리는 멈춤 질문 파일 이름)이다. `waiting_stop`은 기다리는 멈춤의 표지다. 값은 ① 멈춤 `s1`, ⑥ 멈춤 `s6`, 고르는 되묻기 둘인 덮어쓰기 확인 `overwrite`·해석하지 못한 말 `unreadable` 가운데 하나다.
+- round_copy_file·answered_file은 멈춤 질문 파일 검사만 적는다. 다만 done[]를 비우는 `scripts/progress.py start`(「done[] 비움」 칸이 「늘」인 걸음이나 `--new-round`를 받은 걸음)는 두 칸을 null로 비운다. `scripts/progress.py`가 쓰는 칸은 stage(원문자 한 글자), stage_key(걸음 식별자, [`dialog-output.md`](dialog-output.md) 4장 표), step(진행 표지 줄에서 접두어를 뺀 글), started_at(스크립트가 지금 시각을 초까지 적고 지역 시간대를 붙인 ISO 8601), done[{stage, stage_key, counts, gate}](counts 값은 0 이상 정수. gate는 출구 관문을 지나 옮긴 행에만 있음), waiting_stop, waiting_file(기다리는 멈춤 질문 파일 이름), pause(경계 멈춤을 둘 뒤 걸음 식별자 목록), furthest(이번 흐름에서 연 걸음 가운데 걸음 표 차례가 가장 뒤인 걸음), waiting_counts(경계 멈춤으로 멈춘 `start`가 받은 `--count` 건수. 값은 {이름: 0 이상 정수}이고 경계 멈춤이 처음 적으며, 그 뒤 waiting_stop·waiting_file을 null로 두는 `start`와 `finish`가 null로 비운다. 경계 멈춤으로 멈춘 적이 없는 파일에는 이 칸이 없다)이다. `waiting_stop`은 기다리는 멈춤의 표지다. 값은 ① 멈춤 `s1`, ③~⑤ 끝 멈춤 `s3`·`s4`·`s5`, ⑥ 멈춤 `s6`, 경계 멈춤 `bd`, 고르는 되묻기 둘인 덮어쓰기 확인 `overwrite`·해석하지 못한 말 `unreadable` 가운데 하나다.
+- `gate`는 {step, passed, checks, report_sha12, prefilled}이고 `scripts/progress.py start`가 걸음 경계에서 돌린 출구 관문(`scripts/stage_gate.py`) 결과를 옮긴 것이다. prefilled는 뒤 걸음이 맡는 칸에 미리 쓴 글의 기록이고 판정을 바꾸지 않는다(결정 361). 경계 멈춤에서 이어 간 걸음의 행에는 이어 가는 `start`가 지금 설계 리포트로 다시 돌린 출구 관문 결과를 옮긴다.
+- `pause`는 `scripts/progress.py <진행 상태 파일> pause <all | none | 걸음 식별자[,걸음 식별자…]>`가 적는다. all은 [`stage-contract.md`](stage-contract.md) 1.1 「경계 멈춤」 칸이 '받음'인 걸음 모두를 표 차례로, none은 빈 목록으로 적고, '받지 않음'인 걸음(`roles`·`fix_design`)이나 표에 없는 값은 종료 코드 2 `PROGRESS_INPUT`으로 거절한다. 진행 상태 파일이 없으면 걸음 없는 새 파일을 만든다. 「done[] 비움」이 '늘'이거나 `--new-round`를 받은 `start`는 furthest를 그 걸음으로 되돌리고, 그 걸음이 `roles`가 아니면 pause도 비운다.
+- 걸음 경계의 `start`는 지금 걸음과 새 걸음이 모두 생성 걸음이고 새 걸음이 생성 차례의 바로 다음 걸음일 때 출구 관문을 돌린다. 걸리면 종료 코드 1 `STAGE_CONTRACT`로 파일을 쓰지 않는다. 지나고 새 걸음이 pause에 있으며 furthest보다 차례가 뒤이면 경계 멈춤 파일을 쓰고 waiting_stop `bd`·waiting_file을 적은 뒤 새 걸음을 열지 않는다. 이때 stage·stage_key·step·started_at·done은 그대로다. waiting_stop이 `bd`인 파일에 「done[] 비움」 칸이 「늘」이 아니고 `--new-round`도 받지 않은 `start`를 부르면 answered_file이 waiting_file과 같고 새 걸음이 그 파일의 `boundary.next`일 때만 앞 걸음의 출구 관문을 다시 돌리고, 지나면 연다. 답 대조 뒤에 설계 리포트나 입력 파일이 바뀌어 관문에 걸리면 멈추지 않는 경계와 같은 종료 코드로 파일을 쓰지 않는다. 열 때 앞 걸음 done 행의 counts는 그 `start`가 받은 `--count`이고, `--count`가 없으면 waiting_counts다. 생성 차례를 건너뛴 `start`는 종료 코드 2 `STEP_SKIPPED`로 거절한다. 처리 차례 전체는 `scripts/progress.py` 머리 설명에 있다.
 - 새 걸음을 열면 앞 걸음을 done 끝에 옮긴 뒤, done에서 진행 표지 표([`dialog-output.md`](dialog-output.md) 4장)의 행 차례가 새 걸음과 같거나 새 걸음보다 뒤인 행을 지운다.
 - 진행 표지 표의 `done[] 비움` 칸이 '늘'인 걸음(roles·fix_design)과, 검증만 모드를 따로 불러 `--new-round`로 여는 verify 걸음은 앞 걸음을 옮기지 않고 done을 비운다.
 - 실행이 완료로 끝날 때만 실행 결과 파일을 쓰기 전에 `finish`가 마지막 걸음을 done에 옮긴다. 마지막 걸음은 ⑧ `verify`이고, 지금 걸음이 `verify`가 아니면 `finish`가 거절한다(결정 356). `finish`는 걸음과 관계없이 옮기기 전에 작업 폴더의 출력 기록 파일이 마지막 차수와 맞는지 보고, 같은 작업 폴더에서 출력 기록 파일이 있는 다른 이름도 본다. 하나라도 맞지 않으면 종료 코드 1, `OUTPUT_NOT_COPIED`로 막고 어긋남에 그 이름을 적는다. 그래서 `scripts/publish_outputs.py copy`를 먼저 부른다([`../SKILL.md`](../SKILL.md) 2.8). 완료가 아닌 상태('멈춤 대기'·'입력 필요'·'실패'·'중단')로 끝나면 지금 걸음은 done에 들지 않는다. `finish`로 끝난 파일에는 '늘'인 걸음이나 `--new-round`를 받은 걸음만 열 수 있다.
-- 실행 첫머리의 되묻기(`overwrite`)는 걸음을 열기 전에 물으므로 waiting_stop·waiting_file만 바뀌고 다른 칸은 앞 실행 값 그대로다. 이 되묻기를 적을 때 진행 상태 파일이 없었으면 stage·stage_key·step·started_at은 null, done은 빈 목록이다.
+- 실행 첫머리의 되묻기(`overwrite`)는 걸음을 열기 전에 물으므로 waiting_stop·waiting_file만 바뀌고 다른 칸은 앞 실행 값 그대로다. 이 되묻기를 적을 때 진행 상태 파일이 없었으면 stage·stage_key·step·started_at·furthest는 null, done·pause는 빈 목록이다.
 - 실행이 끝났는지와 어떻게 끝났는지는 진행 상태 파일이 아니라 실행 결과 파일로 가린다.
 
 ## 5. 앱에 내는 파일과 사람용 글

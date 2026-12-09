@@ -3,22 +3,28 @@
 함수로 기다리는 멈춤을 적는 멈춤 질문 파일 검사(check_design_report.py --stage 멈춤)만 쓴다.
 
     python3 scripts/progress.py <진행 상태 파일> start <걸음 식별자> [--n <수>] [--count <건수 이름>=<수> …] [--new-round] [--json]
+    python3 scripts/progress.py <진행 상태 파일> pause <all | none | 걸음 식별자[,걸음 식별자…]> [--json]
     python3 scripts/progress.py <진행 상태 파일> wait <멈춤 질문 파일> [--json]
     python3 scripts/progress.py <진행 상태 파일> finish [--count <건수 이름>=<수> …] [--json]
 
 진행 상태 파일은 <작업 폴더>/<이름>-진행.json 이다(작업 폴더와 출력 폴더는 17 설계 문서 21장).
 
-걸음 표: 스크립트 폴더 기준 ../references/dialog-output.md 에서 「## 4. 진행 표지 줄」 절의 첫 표를 실행 때 읽는다.
-행은 definition_index.split_row 로 나누고 칸 글자는 백틱을 걷어 읽는다. 머리 칸이 (원문자, 걸음 식별자, 쓰는 차수·모드,
-done[] 비움, 문구)와 다르거나, 원문자가 ①~⑧ 밖이거나, 걸음 식별자가 겹치거나, 「done[] 비움」 칸이 「늘」·「아님」·
-「--new-round를 받을 때」 밖이면 종료 3 SKILL_VERSION_MISMATCH 이고 파일을 쓰지 않는다. 표 차례가 걸음 차례다.
-load_steps(path=None) 는 표 행 목록을 돌려준다. 행마다 원문자·걸음 식별자·비움·문구이고, path 를 주지 않으면 위
-문서를 읽는다(다른 도구가 같은 표를 읽을 때 씀).
+걸음 표와 멈춤 표지: start 와 wait 는 실행 때 stage_contract.load() 로 단계 계약 표(스크립트 폴더 기준
+../references/stage-contract.md)를 읽는다. start 는 1.1절 걸음 표의 원문자·걸음 식별자·「done[] 비움」·문구를 쓰고, 표
+차례가 걸음 차례다. wait 는 1.3절 멈춤 표지를 쓴다. 표가 stage_contract.py 가 정한 것과 다르면(머리 칸, 원문자 ①~⑧, 겹친
+걸음 식별자, 닫힌 값 등. 그 스크립트 머리 설명) 종료 3 SKILL_VERSION_MISMATCH 이고 파일을 쓰지 않는다.
+load_steps(path=None) 는 평가 도구가 읽는 진행 표지 네 칸 목록을 돌려준다. 행마다 (원문자, 걸음 식별자, 비움, 문구)이고,
+path 를 주지 않으면 위 문서를 읽는다.
 
 진행 상태 파일 칸: stage(원문자 한 글자), stage_key(걸음 식별자), step(문구. <n>건 자리는 --n 값으로 채운 글),
-started_at(스크립트가 지금 시각을 초까지, 지역 시간대를 붙인 ISO 8601), done(행마다 {stage, stage_key, counts},
-counts 는 {이름: 0 이상 정수}), waiting_stop, waiting_file. 걸음 없이 wait 가 새로 만든 파일은 stage·stage_key·step·
-started_at 이 null 이다. JSON 은 ensure_ascii 거짓, 들여쓰기 2, 끝에 줄 바꿈 하나로 쓴다.
+started_at(스크립트가 지금 시각을 초까지, 지역 시간대를 붙인 ISO 8601), done(행마다 {stage, stage_key, counts}, 출구
+관문을 지나 옮긴 행은 gate 칸도 있다. counts 는 {이름: 0 이상 정수}), waiting_stop, waiting_file, pause(경계 멈춤을 둘 뒤 걸음
+식별자 목록), furthest(이번 흐름에서 연 걸음 가운데 표 차례가 가장 뒤인 걸음). waiting_counts({이름: 0 이상 정수})는 경계
+멈춤으로 멈춘 start 가 받은 --count 건수이고 그 start 가 처음 적는다. 그 뒤 waiting_stop·waiting_file 을 null 로 두는 start 와
+finish 가 null 로 비운다. 걸음 없이 wait·pause 가 새로 만든 파일은
+stage·stage_key·step·started_at·furthest 가 null 이다. JSON 은 ensure_ascii 거짓, 들여쓰기 2, 끝에 줄 바꿈 하나로 쓴다.
+gate 는 {step, passed, checks, report_sha12, prefilled}로 stage_gate.py 판정 결과를 옮긴 것이다(references/stage-contract.md
+1.2절, 18 설계 문서 5.3절).
 멈춤 질문 파일 검사는 round_copy_file·answered_file 칸도 적는다(check_design_report.py). done[]를 비우는 start 는 두 칸이
 있으면 null 로 비우고(지난 흐름의 회차 사본과 답 파일을 새 흐름에 남기지 않는다, 결정 283), 그 밖에는 두 칸을 그대로 둔다.
 
@@ -32,10 +38,37 @@ counts}(counts 는 --count 로 받은 건수, 없으면 빈 객체)로 done 끝�
 행을 지운다. stage·stage_key·step·started_at 을 새 걸음 값으로 쓰고 waiting_stop·waiting_file 을 null 로 둔다. 표준
 출력에 「[진행 <원문자>/⑧] <step>」 한 줄을 낸다(--json 이면 그 줄을 detail 「진행 표지 줄」에 담음).
 
+start 의 경계 처리(18 설계 문서 5.2절). 「done[] 비움」이 「늘」이거나 --new-round 를 받은 start 는 경계가 아니다. furthest 를
+새 걸음으로 되돌리고, 새 걸음이 첫 생성 걸음(roles)이 아니면 pause 도 비운다. 그 밖의 start 는 다음 차례로 처리한다.
+1. waiting_stop 이 bd(경계 멈춤)이면 이어 가는 start 다. answered_file 이 waiting_file 과 다르면(답 대조 전) 「경계 멈춤이
+   답을 기다린다」로, 새 걸음이 그 파일의 boundary.next 와 다르면 그 걸음을 연다고 알려 거절한다(종료 2 PROGRESS_INPUT).
+   맞으면 지금 걸음의 출구 관문을 2번과 같이 다시 돌린다. 답을 기다리는 동안이나 대조한 뒤에 설계 리포트가 바뀔 수 있고(답
+   대조는 경계 멈춤 파일 해시를 지금 리포트와 견주지 않는다), 대조한 뒤에 입력 파일이 바뀔 수 있어 멈출 때 돈 판정을 쓰지 않는다. 걸리거나 입력 쪽 멈춤으로 끝나면 2번과 같은 코드로 파일을 쓰지 않고 멈춘다. 지나면 새 걸음을 열고
+   앞 걸음의 done 행에 다시 돌린 gate 를 붙인다. 그 행의 counts 는 이 start 가 받은 --count 이고, --count 가 없으면 멈춘
+   start 가 남긴 waiting_counts 다.
+2. 지금 걸음과 새 걸음이 모두 생성 걸음(단계 계약 표 1.1절 출구 관문이 있는 걸음)이고 finish 로 끝나지 않았을 때, 새 걸음이
+   생성 차례에서 바로 다음 걸음이면 경계다. 진행 상태 파일 폴더의 가장 높은 차수 설계 리포트
+   <이름>-온톨로지-설계-리포트[-N차].md 에 stage_gate.judge(지금 걸음)를 판정 전용으로 돌린다. 리포트가 없거나 걸리면 파일을
+   쓰지 않고 종료 1 STAGE_CONTRACT 로 걸린 검사와 내용을 모두 알린다. 판정이 입력 쪽 멈춤으로 끝나면(입력 파일이 바뀌었거나
+   재생성 경계보다 앞 판 등) 파일을 쓰지 않고 그 멈춤 코드로 종료 2 다. 지나면 앞 걸음 done 행에 gate 를 붙인다. 새 걸음이
+   pause 에 있고 furthest 보다 표 차례가 뒤이면 stage_gate.pause_file 로 경계 멈춤 파일 <이름>-멈춤-bd-<seq>.json 을 쓰고
+   waiting_stop 을 bd, waiting_file 을 그 파일 이름으로 적는다. 이때 지금 걸음은 그대로 두고 새 걸음을 열지 않으며 done 행도
+   옮기지 않는다(이어 가는 start 가 옮김). 받은 --count 는 waiting_counts 에 남긴다. 표준 출력에 그 파일의 멈춤 글과
+   「멈춤 질문 파일: <경로>」를 내고 종료 0이다(--json 이면 detail 「경계 멈춤 파일」에 경로를 담음).
+3. 같은 조건에서 새 걸음이 바로 다음 걸음보다 뒤이면 걸음 건너뛰기다. 파일을 쓰지 않고 종료 2 STEP_SKIPPED 다. 처음 여는
+   start(지금 걸음 없음)와 지금 걸음이 생성 걸음이 아닌 start(fix_design 뒤)는 건너뛰기로 보지 않는다.
+4. 새 걸음이 지금 걸음보다 앞이면 경계로 보지 않고 연다. 새 걸음을 열면 furthest 를 표 차례가 더 뒤인 쪽으로 둔다.
+미리 채움(stage_gate.judge 의 prefilled)은 gate.prefilled 에 기록만 하고 판정을 바꾸지 않는다(결정 361). 관문에 주는
+furthest 는 진행 상태 파일의 furthest 가 생성 걸음이고 지금 걸음보다 뒤이면 그것, 아니면 지금 걸음이다.
+
+pause: 값 all 은 단계 계약 표 1.1절 「경계 멈춤」이 「받음」인 걸음 모두를 표 차례로, none 은 빈 목록으로, 쉼표로 이은 걸음
+식별자는 표 차례로 겹침 없이 적는다. 표에 없거나 「받지 않음」인 걸음(roles, fix_design)이 있으면 파일을 쓰지 않고 종료 2
+PROGRESS_INPUT 이다. 진행 상태 파일이 없으면 새로 만들고, 있으면 pause 칸만 바꾼다. 표준 출력에는 내지 않는다.
+
 wait: 진행 상태 파일이 없으면 done 이 비고 stage·stage_key·step·started_at 이 null 인 새 파일로 시작하고, 있으면
 읽는다(읽지 못하거나 JSON 객체가 아니면 거절). 지금 걸음이 없어도 거절하지 않는다. 실행 첫머리의 되묻기
 (overwrite)는 start roles 앞에 서기 때문이다. 멈춤 질문 파일을 읽어(읽지 못하거나 JSON 객체가 아니거나 stop 이
-s1·s3·s4·s5·s6·overwrite·unreadable 밖이면 거절) waiting_stop 에 stop 값을, waiting_file 에 그 파일 이름(경로를 뺀
+단계 계약 표 1.3절 멈춤 표지 밖이면 거절) waiting_stop 에 stop 값을, waiting_file 에 그 파일 이름(경로를 뺀
 이름)을 적는다. done·stage·stage_key·step·started_at 은 그대로다(같은 작업 폴더에 남은 앞 실행의 done 을 묻기 전에
 지우지 않음). 표준 출력에는 내지 않는다.
 
@@ -50,40 +83,65 @@ publish_outputs.check_record 로 작업 폴더(진행 상태 파일의 폴더)�
 
 쓰기: 같은 폴더의 임시 파일에 쓴 뒤 os.replace 로 바꿔 넣는다. 거절·멈춤에서는 파일을 바꾸지 않는다.
 
-종료 코드: 0 통과, 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED), 2 거절(PROGRESS_INPUT), 3 처리하지 못한 예외(SKILL_UNEXPECTED)와 걸음 표가 다름
-(SKILL_VERSION_MISMATCH), 4 출력 쓰기 실패(OUTPUT_WRITE_FAILED). 거절·멈춤은 표준 오류에 사람용 한 줄을 내고, --json 이면
-표준 출력에 JSON 하나(칸 code·message_ko·model_hint·detail, 통과하면 code null, detail 에 「종료 코드」와 진행 상태 파일
-경로)를 낸다.
+종료 코드: 0 통과(경계 멈춤 파일을 쓰고 멈춘 경우 포함), 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED)과 출구
+관문에 걸림(STAGE_CONTRACT), 2 거절(PROGRESS_INPUT), 걸음 건너뛰기(STEP_SKIPPED), 출구 관문의 입력 쪽 멈춤(그 멈춤 코드),
+3 처리하지 못한 예외(SKILL_UNEXPECTED)와 걸음 표가 다름(SKILL_VERSION_MISMATCH), 4 출력 쓰기 실패(OUTPUT_WRITE_FAILED).
+거절·멈춤은 표준 오류에 사람용 글을 내고(출구 관문에 걸리면 걸린 검사마다 줄을 더함), --json 이면 표준 출력에 JSON
+하나(칸 code·message_ko·model_hint·detail, 통과하면 code null, detail 에 「종료 코드」와 진행 상태 파일 경로. 출구 관문에
+걸리면 「설계 리포트」와 「걸린 검사」)를 낸다.
 """
+import sys
+
+if __name__ == "__main__":  # 출구 관문 모듈이 이 모듈을 다시 부르므로, 스크립트로 돌 때 두 번 읽히지 않게 한다
+    sys.modules.setdefault("progress", sys.modules[__name__])
+
 import argparse
-import collections
 import datetime
 import json
 import os
 import re
-import sys
 import tempfile
 import unicodedata
 
 import definition_index as di
+import stage_contract as sc
 
-TABLE_DOC = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "references", "dialog-output.md")
-TABLE_SECTION = "## 4. 진행 표지 줄"
-TABLE_HEAD = ("원문자", "걸음 식별자", "쓰는 차수·모드", "done[] 비움", "문구")
-MARKS = "①②③④⑤⑥⑦⑧"
-ALWAYS, NEVER, ON_NEW_ROUND = "늘", "아님", "--new-round를 받을 때"  # 'done[] 비움' 칸 값
-COUNT_SLOT = "<n>건"   # 진행 표지 문구의 건수 자리(references/dialog-output.md 4장 표의 `<n>건`. 칸을 읽을 때 백틱은 뗀다)
+COUNT_SLOT = "<n>건"   # 진행 표지 문구의 건수 자리(references/stage-contract.md 1.1절 표의 `<n>건`. 칸을 읽을 때 백틱은 뗀다)
 PROGRESS_SUFFIX = "-진행.json"
-STOP_MARKS = ("s1", "s3", "s4", "s5", "s6", "overwrite", "unreadable")
 NUMBER = re.compile(r"[0-9]+")
-
-Step = collections.namedtuple("Step", "mark key clear phrase")
+BOUNDARY = "bd"   # 경계 멈춤 표지(references/stage-contract.md 1.3절)
+ALL, NONE = "all", "none"   # pause 값
+REPORT_FILE = "%s-온톨로지-설계-리포트%s.md"
 
 
 class Stop(Exception):
-    """파일을 쓰지 않고 멈춘다. 갈래마다 종료 코드·멈춤 코드·model_hint 가 정해져 있다."""
+    """파일을 쓰지 않고 멈춘다. 갈래마다 종료 코드·멈춤 코드·model_hint 가 정해져 있다. detail 은 --json 출력 detail 에 더할 칸이다."""
 
     exit, code, hint = 2, "PROGRESS_INPUT", "인자를 고쳐 같은 하위 명령을 다시 부른다"
+
+    def __init__(self, message, detail=None):
+        super().__init__(message)
+        self.detail = detail or {}
+
+
+class GateFail(Stop):
+    exit, code = 1, "STAGE_CONTRACT"
+    hint = ("걸린 검사가 가리키는 설계 리포트 칸을 고친 뒤 같은 'start'를 다시 부른다. 같은 까닭으로 두 번 걸리면 멈추고 "
+            "사람에게 알린다")
+
+
+class Skipped(Stop):
+    exit, code = 2, "STEP_SKIPPED"
+    hint = "건너뛴 걸음을 먼저 열어 마친 뒤 생성 차례대로 'start'를 부른다"
+
+
+class GateInput(Stop):
+    """출구 관문 판정이 입력 쪽 멈춤으로 끝났다. 멈춤 코드와 hint 는 그 멈춤의 것이다."""
+
+    def __init__(self, message, code, hint, detail=None):
+        super().__init__(message, detail)
+        self.code = code
+        self.hint = hint or Stop.hint
 
 
 class TableMismatch(Stop):
@@ -106,43 +164,22 @@ class Parser(argparse.ArgumentParser):
         raise Stop("인자를 읽지 못했다: %s" % message)
 
 
-def load_steps(path=None):
-    """진행 표지 표 행 목록(Step: 원문자·걸음 식별자·비움·문구). 표 차례가 걸음 차례다. 표가 정한 것과 다르면 TableMismatch."""
-    path = path or TABLE_DOC
+def contract(path=None):
+    """단계 계약 표(stage_contract.Contract). 표가 정한 것과 다르면 TableMismatch."""
     try:
-        lines = di.read_text(path).splitlines()
-    except di.ReadError as e:
-        raise TableMismatch("진행 표지 표 문서를 읽지 못했다: %s" % e)
-    at = next((i for i, ln in enumerate(lines) if ln.strip() == TABLE_SECTION), None)
-    if at is None:
-        raise TableMismatch("진행 표지 표 문서에 「%s」 절이 없다: %s" % (TABLE_SECTION[3:], path))
-    rows = []
-    for ln in lines[at + 1:]:
-        if ln.startswith("## ") or (rows and not ln.lstrip().startswith("|")):
-            break
-        if ln.lstrip().startswith("|"):
-            rows.append(tuple(c.replace("`", "").strip() for c in di.split_row(ln)))
-    if not rows or rows[0] != TABLE_HEAD:
-        raise TableMismatch("진행 표지 표 머리 칸이 정한 것과 다르다: %s" % " / ".join(rows[0] if rows else ("표 없음",)))
-    steps, seen = [], set()
-    for cells in rows[2:]:
-        if len(cells) != len(TABLE_HEAD):
-            raise TableMismatch("진행 표지 표 행의 칸 수가 머리와 다르다: %s" % " / ".join(cells))
-        mark, key, _, clear, phrase = cells
-        if len(mark) != 1 or mark not in MARKS:
-            raise TableMismatch("진행 표지 표 원문자가 ①~⑧ 밖이다: %s" % mark)
-        if not key or key in seen:
-            raise TableMismatch("진행 표지 표 걸음 식별자가 비었거나 겹친다: %s" % (key or "빈칸"))
-        if clear not in (ALWAYS, NEVER, ON_NEW_ROUND):
-            raise TableMismatch("진행 표지 표 'done[] 비움' 칸 값이 정한 셋 밖이다: %s" % clear)
-        seen.add(key)
-        steps.append(Step(mark, key, clear, phrase))
-    return steps
+        return sc.load(path)
+    except sc.TableMismatch as e:
+        raise TableMismatch(str(e))
+
+
+def load_steps(path=None):
+    """진행 표지 네 칸 목록. 행마다 (원문자, 걸음 식별자, 비움, 문구)이고 표 차례가 걸음 차례다."""
+    return [(s.mark, s.key, s.clear, s.phrase) for s in contract(path).steps]
 
 
 def new_state():
     return {"stage": None, "stage_key": None, "step": None, "started_at": None, "done": [],
-            "waiting_stop": None, "waiting_file": None}
+            "waiting_stop": None, "waiting_file": None, "pause": [], "furthest": None}
 
 
 def read_json(path, what):
@@ -167,6 +204,13 @@ def read_state(path, must=False):
     done = data.get("done", [])
     if not isinstance(done, list) or not all(isinstance(r, dict) for r in done):
         raise Stop("진행 상태 파일 'done' 칸이 객체 목록이 아니다: %s" % path)
+    pause = data.get("pause", [])
+    if not isinstance(pause, list) or not all(isinstance(k, str) for k in pause):
+        raise Stop("진행 상태 파일 'pause' 칸이 글자 목록이 아니다: %s" % path)
+    counts = data.get("waiting_counts")
+    if counts is not None and not (isinstance(counts, dict) and all(
+            isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in counts.values())):
+        raise Stop("진행 상태 파일 'waiting_counts' 칸이 {이름: 0 이상 정수} 객체나 null 이 아니다: %s" % path)
     state = new_state()
     state.update(data)
     state["done"] = list(done)
@@ -189,8 +233,9 @@ def parse_counts(items):
     return counts
 
 
-def start(state, steps, args):
-    """새 걸음을 연다. 돌려주는 값은 진행 표지 줄이다."""
+def start(state, contract, args, path):
+    """새 걸음을 열거나 경계 멈춤 파일을 쓰고 멈춘다. 돌려주는 값은 (표준 출력 글, 경계 멈춤 파일 경로 또는 None)이다."""
+    steps = contract.steps
     order = {s.key: i for i, s in enumerate(steps)}
     if args.key not in order:
         raise Stop("걸음 식별자가 진행 표지 표에 없다: %s" % args.key)
@@ -203,32 +248,157 @@ def start(state, steps, args):
     if args.n is not None and not NUMBER.fullmatch(args.n):
         raise Stop("'--n' 값이 0 이상 정수가 아니다: %s" % args.n)
     counts = parse_counts(args.count)
-    if args.new_round and step.clear != ON_NEW_ROUND:
+    if args.new_round and step.clear != sc.ON_NEW_ROUND:
         raise Stop("'--new-round'를 받지 않는 걸음이다: %s" % step.key)
-    fresh = step.clear == ALWAYS or args.new_round
+    fresh = step.clear == sc.ALWAYS or args.new_round
     if finished(state) and not fresh:
         raise Stop("'finish'로 끝난 진행 상태 파일에 '늘'이 아닌 걸음을 '--new-round' 없이 열었다: %s" % step.key)
+    gen = [s.key for s in steps if s.gate]
+    here, gate = state["stage_key"], None
     if fresh:
         state["done"] = []
         for key in ("answered_file", "round_copy_file"):
             if key in state:
                 state[key] = None
+        state["furthest"] = step.key
+        if step.key != gen[0]:
+            state["pause"] = []
     else:
-        if state["stage_key"] is not None and not finished(state):
-            state["done"].append({"stage": state["stage"], "stage_key": state["stage_key"], "counts": counts})
-        here = order[step.key]
-        state["done"] = [r for r in state["done"] if order.get(r.get("stage_key"), -1) < here]
+        if state.get("waiting_stop") == BOUNDARY:
+            resume(state, path, step.key)
+            gate = exit_gate(state, contract, path, here, gen)  # 답 대조 뒤에도 리포트·입력이 바뀔 수 있어 멈출 때의 판정을 쓰지 않는다
+            if not args.count:
+                counts = state.get("waiting_counts") or {}
+        elif here in gen and step.key in gen and not finished(state):
+            skip = gen.index(step.key) - gen.index(here)
+            if skip > 1:
+                raise Skipped("'%s' 다음 생성 걸음은 '%s'다. '%s'를 건너뛰어 열 수 없다"
+                              % (here, gen[gen.index(here) + 1], "', '".join(gen[gen.index(here) + 1:gen.index(step.key)])))
+            if skip == 1:
+                gate = exit_gate(state, contract, path, here, gen)
+                furthest = state.get("furthest")
+                if step.key in state["pause"] and (furthest not in order or order[step.key] > order[furthest]):
+                    return pause_here(state, contract, path, here, step.key, gate, counts)
+        if here is not None and not finished(state):
+            row = {"stage": state["stage"], "stage_key": here, "counts": counts}
+            if gate is not None:
+                row["gate"] = gate
+            state["done"].append(row)
+        state["done"] = [r for r in state["done"] if order.get(r.get("stage_key"), -1) < order[step.key]]
+        furthest = state.get("furthest")
+        if furthest not in order or order[step.key] > order[furthest]:
+            state["furthest"] = step.key
     text = step.phrase.replace(COUNT_SLOT, "%d건" % int(args.n), 1) if wants_n else step.phrase
     state.update(stage=step.mark, stage_key=step.key, step=text,
-                 started_at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                 waiting_stop=None, waiting_file=None)
-    return "[진행 %s/⑧] %s" % (step.mark, text)
+                 started_at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
+    clear_waiting(state)
+    return "[진행 %s/⑧] %s" % (step.mark, text), None
 
 
-def wait(state, stop_path):
+def same_name(a, b):
+    return isinstance(a, str) and isinstance(b, str) and unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b)
+
+
+def resume(state, path, key):
+    """경계 멈춤에서 이어 가는 start 가 답 대조를 마쳤고 새 걸음이 그 멈춤의 다음 걸음인지 본다. 아니면 Stop."""
+    name = state.get("waiting_file")
+    if not same_name(name, state.get("answered_file")):
+        raise Stop("경계 멈춤 '%s'이 답을 기다린다. 'check_design_report.py --stage 멈춤 --stop-file <그 파일> --answers <답 "
+                   "데이터>'로 답을 대조한 뒤 'start'를 부른다" % name)
+    data = read_json(os.path.join(os.path.dirname(os.path.abspath(path)), name), "경계 멈춤 파일을")
+    boundary = data.get("boundary") if isinstance(data.get("boundary"), dict) else {}
+    if boundary.get("next") != key:
+        raise Stop("경계 멈춤 '%s'은 '%s' 걸음을 연다. 받은 걸음: %s" % (name, boundary.get("next"), key))
+
+
+def name_of(path):
+    base = unicodedata.normalize("NFC", os.path.basename(path))
+    if not base.endswith(PROGRESS_SUFFIX) or base == PROGRESS_SUFFIX:
+        raise Stop("진행 상태 파일 이름이 '<이름>%s' 형식이 아니다: %s" % (PROGRESS_SUFFIX, path))
+    return os.path.dirname(os.path.abspath(path)), base[:-len(PROGRESS_SUFFIX)]
+
+
+def design_report(path):
+    """진행 상태 파일 폴더에서 이름이 같은 가장 높은 차수 설계 리포트 경로. 없으면 None."""
+    work, name = name_of(path)
+    form = re.compile(r"^%s(?:-(\d+)차)?\.md$" % re.escape((REPORT_FILE % (name, ""))[:-3]))
+    found = []
+    for f in os.listdir(work):
+        m = form.match(unicodedata.normalize("NFC", f))
+        if m:
+            found.append((int(m.group(1) or 1), f))
+    return os.path.join(work, max(found)[1]) if found else None
+
+
+def gate_furthest(state, gen, here):
+    furthest = state.get("furthest")
+    return furthest if furthest in gen and gen.index(furthest) > gen.index(here) else here
+
+
+def exit_gate(state, contract, path, here, gen):
+    """지금 걸음 here 의 출구 관문을 판정 전용으로 돌린다. 지나면 done 행과 경계 멈춤 파일에 옮길 gate 를 돌려준다."""
+    import stage_gate as sg
+    cdr = sg.cdr
+    report = design_report(path)
+    mark = next(s.mark for s in contract.steps if s.key == here)
+    if report is None:
+        raise GateFail("%s %s 걸음의 출구 관문을 돌릴 설계 리포트가 없다(%s)"
+                       % (mark, here, os.path.join(name_of(path)[0], REPORT_FILE % (name_of(path)[1], ""))))
+    try:
+        v = sg.judge(report, here, gate_furthest(state, gen, here))
+    except sg.pg.PairTableError as e:
+        raise TableMismatch(str(e))
+    except sc.TableMismatch as e:
+        raise TableMismatch(str(e))
+    except cdr.INPUT_ERRORS as e:
+        message = getattr(e, "message", None) or str(e)
+        raise GateInput("%s %s 걸음의 출구 관문이 입력 쪽 멈춤으로 끝났다: %s" % (mark, here, message),
+                        getattr(e, "code", None) or "GATE_INPUT", getattr(e, "hint", None),
+                        {"설계 리포트": report, "멈춤 detail": str(getattr(e, "detail", "") or "")})
+    if not v.passed:
+        lines = ["- %s %s: %s" % (f.check, item["갈래"], item_text(item["내용"])) for f in v.failed for item in f.items]
+        raise GateFail("%s %s 걸음의 출구 관문을 지나지 못했다(걸린 검사 %d개)\n%s" % (mark, here, len(v.failed), "\n".join(lines)),
+                       {"설계 리포트": report, "걸린 검사": [{"check": f.check, "items": f.items} for f in v.failed]})
+    return {"step": here, "passed": True, "checks": v.checks, "report_sha12": cdr.sha12(report), "prefilled": v.prefilled}
+
+
+def item_text(item):
+    return item if isinstance(item, str) else json.dumps(item, ensure_ascii=False)
+
+
+def pause_here(state, contract, path, here, nxt, gate, counts):
+    """경계 멈춤 파일을 쓰고 진행 상태 파일에 기다리는 멈춤으로 적는다. 지금 걸음과 done 은 그대로 두고, 앞 걸음 건수는 이어
+    가는 start 가 done 행에 옮기도록 waiting_counts 에 남긴다."""
+    import stage_gate as sg
+    work, name = name_of(path)
+    try:
+        stop_path, data = sg.pause_file(design_report(path), gate, here, nxt, work, name)
+    except OSError as e:
+        raise WriteFail("경계 멈춤 파일을 쓰지 못했다: %s (%s)" % (work, e.strerror or e))
+    state.update(waiting_stop=BOUNDARY, waiting_file=os.path.basename(stop_path), waiting_counts=counts)
+    return "%s\n멈춤 질문 파일: %s" % (data["text_md"], stop_path), stop_path
+
+
+def set_pause(state, contract, value):
+    pausable = [s.key for s in contract.steps if s.pausable]
+    if value == ALL:
+        wanted = pausable
+    elif value == NONE:
+        wanted = []
+    else:
+        keys = [k.strip() for k in value.split(",")]
+        wrong = [k for k in keys if k not in pausable]
+        if wrong or not keys:
+            raise Stop("'pause' 값은 '%s', '%s', 쉼표로 이은 걸음 식별자(%s) 가운데 하나다. 받을 수 없는 값: %s"
+                       % (ALL, NONE, ", ".join(pausable), ", ".join(wrong) or value))
+        wanted = [k for k in pausable if k in keys]
+    state["pause"] = wanted
+
+
+def wait(state, stop_path, marks):
     data = read_json(stop_path, "멈춤 질문 파일을")
-    if data.get("stop") not in STOP_MARKS:
-        raise Stop("멈춤 질문 파일 'stop' 값이 정한 표지(%s) 밖이다: %s" % (" / ".join(STOP_MARKS), data.get("stop")))
+    if data.get("stop") not in marks:
+        raise Stop("멈춤 질문 파일 'stop' 값이 정한 표지(%s) 밖이다: %s" % (" / ".join(marks), data.get("stop")))
     state.update(waiting_stop=data["stop"], waiting_file=os.path.basename(stop_path))
 
 
@@ -246,8 +416,15 @@ def finish(state, args, path=None):
     if state["stage_key"] != "verify":
         raise Stop("'finish'는 ⑧ verify 걸음을 닫는다. 지금 걸음이 '%s'이다. 'start verify'를 먼저 부른다" % state["stage_key"])
     state["done"].append({"stage": state["stage"], "stage_key": state["stage_key"], "counts": counts})
-    state.update(waiting_stop=None, waiting_file=None)
+    clear_waiting(state)
     return True
+
+
+def clear_waiting(state):
+    """waiting_counts 는 경계 멈춤이 처음 적는 칸이라, 그 칸이 없는 진행 상태 파일에는 더하지 않는다."""
+    state.update(waiting_stop=None, waiting_file=None)
+    if "waiting_counts" in state:
+        state["waiting_counts"] = None
 
 
 def check_copied(path):
@@ -295,16 +472,18 @@ def build_parser():
     s.add_argument("--n", default=None, metavar="<수>", help="문구의 <n>건 자리를 채울 수")
     s.add_argument("--count", action="append", metavar="<건수 이름>=<수>", help="앞 걸음에서 센 건수")
     s.add_argument("--new-round", action="store_true", help="'done[]'를 비우고 연다(그 칸이 '--new-round를 받을 때'인 걸음)")
+    pz = sub.add_parser("pause", help="경계 멈춤 정책을 적는다")
+    pz.add_argument("value", metavar="<all | none | 걸음 식별자[,걸음 식별자…]>")
     w = sub.add_parser("wait", help="기다리는 멈춤을 적는다")
     w.add_argument("stop_file", metavar="<멈춤 질문 파일>")
     f = sub.add_parser("finish", help="지금 걸음을 'done[]' 끝에 옮긴다")
     f.add_argument("--count", action="append", metavar="<건수 이름>=<수>", help="지금 걸음에서 센 건수")
-    for p in (s, w, f):
+    for p in (s, pz, w, f):
         p.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다")
     return ap
 
 
-def emit(as_json, path, exit_code, code, message, hint, line=None):
+def emit(as_json, path, exit_code, code, message, hint, line=None, more=None):
     if not as_json:
         if line:
             print(line)
@@ -312,6 +491,7 @@ def emit(as_json, path, exit_code, code, message, hint, line=None):
     detail = {"종료 코드": exit_code, "진행 상태 파일": path}
     if line:
         detail["진행 표지 줄"] = line
+    detail.update(more or {})
     print(json.dumps({"code": code, "message_ko": message, "model_hint": hint, "detail": detail}, ensure_ascii=False))
 
 
@@ -319,16 +499,28 @@ def main(argv):
     as_json, path = "--json" in argv, (argv[0] if argv else None)
     try:
         args = build_parser().parse_args(argv)
-        as_json, path, line = args.json, args.progress, None
+        as_json, path, line, more = args.json, args.progress, None, {}
         if args.cmd == "start":
-            steps = load_steps()
+            table = contract()
             state = read_state(path)
-            line = start(state, steps, args)
+            line, stopped = start(state, table, args, path)
             write_state(path, state)
-            message = "걸음을 열고 진행 상태 파일을 썼다"
-        elif args.cmd == "wait":
+            if stopped:
+                message, more = "경계 멈춤 파일을 쓰고 멈췄다", {"경계 멈춤 파일": stopped}
+                if as_json:
+                    more["멈춤 글"], line = line, None
+            else:
+                message = "걸음을 열고 진행 상태 파일을 썼다"
+        elif args.cmd == "pause":
+            table = contract()
             state = read_state(path)
-            wait(state, args.stop_file)
+            set_pause(state, table, args.value)
+            write_state(path, state)
+            message = "경계 멈춤 정책을 진행 상태 파일에 적었다"
+        elif args.cmd == "wait":
+            marks = contract().stop_marks
+            state = read_state(path)
+            wait(state, args.stop_file, marks)
             write_state(path, state)
             message = "기다리는 멈춤을 진행 상태 파일에 적었다"
         else:
@@ -340,14 +532,14 @@ def main(argv):
                 message = "지금 걸음이 이미 'done'에 있어 진행 상태 파일을 바꾸지 않았다"
     except Stop as e:
         print("진행 상태 파일을 쓰지 않았다: %s" % e, file=sys.stderr)
-        emit(as_json, path, e.exit, e.code, str(e), e.hint)
+        emit(as_json, path, e.exit, e.code, str(e), e.hint, more=e.detail)
         return e.exit
     except Exception as e:  # 처리하지 못한 예외
         message = "진행 스크립트가 예상하지 못한 오류로 멈췄다(%s: %s)" % (type(e).__name__, e)
         print("진행 상태 파일을 쓰지 않았다: %s" % message, file=sys.stderr)
         emit(as_json, path, 3, "SKILL_UNEXPECTED", message, "스크립트를 고치지 말고 사용자에게 알린다")
         return 3
-    emit(as_json, path, 0, None, message, None, line)
+    emit(as_json, path, 0, None, message, None, line, more)
     return 0
 
 

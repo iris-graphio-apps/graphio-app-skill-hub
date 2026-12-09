@@ -19,6 +19,9 @@ check_design_report.py, analyze_findings.py --design-report, compare_definitions
     rep.input_block_form()                       # 그 묶음의 열쇠 형식 'No.'·'경로'(옛 묶음)·'섞임'. 묶음이 없으면 None
     rep.input_files()                            # 3절 입력 {입력 No.: 연 경로}
     rep.constraint_rows()                        # 6.4절 「속성과 제약」 표 [ConstraintRow]. 표나 칸이 없으면 dri.ReportError
+    rep.item_rows()                              # 5.4절 항목 분해표 [ItemRow]. 표나 칸이 없으면 dri.ReportError
+    rep.item_names()                             # 5.4절 항목 분해표를 CQ로 모은 {CQ 번호: 항목 이름 집합}
+    rep.guide_rows()                             # 9.3절 가이드 위반 후보 표 [GuideRow]. 표나 칸이 없으면 dri.ReportError
     dri.report_diff(prev, rep)                   # 두 리포트에서 더하거나 뺀 개념·관계와 바뀐 5.1절 행의 이름 목록
     dri.route("`부서 · 부서명 ←(사원의 부서) 사원`")  # 5.1절 응답 경로 칸. Route(props, hops, steps, concepts, hop_counts)
     dri.design_diff(rep, di.load("정의.md"))     # 설계 리포트와 정의 문서의 이름 차이
@@ -40,7 +43,7 @@ import analyze_findings as af
 import rule_catalog as rc
 import publish_outputs as po   # 같은 파일 열쇠(path_key, 결정 282). 그 모듈은 맨 위에서 이 모듈을 불러오지 않는다
 
-TABLE_SECTIONS = ("4", "5.1", "5.2", "6.1", "6.4", "7", "12", "13")
+TABLE_SECTIONS = ("4", "5.1", "5.2", "5.4", "6.1", "6.4", "7", "9.3", "12", "13")
 
 NONE = "해당 없음"
 PENDING = "정의 문서 작성 뒤 기재"      # 설계 단계 판에서만 쓰는 닫힌 값
@@ -48,6 +51,10 @@ CQ_SECTION = "4"                       # CQ 명세 표와 CQ 확인 값 묶음�
 CONSTRAINT_SECTION = "6.4"             # 「속성과 제약」 표가 있는 절
 # 「속성과 제약」 표에서 읽는 칸. 단위·허용값·필수 여부·다중성·참조는 정의 문서 [제약] 구간의 항목 이름과 같다
 CONSTRAINT_COLUMNS = ("개념", "속성", "속성 유형", "데이터 타입", "단위", "허용값", "필수 여부", "다중성", "참조", "근거")
+ITEM_SECTION = "5.4"                   # 항목 분해표가 있는 절
+ITEM_COLUMNS = ("CQ", "항목", "쓰임", "요소 종류", "관계 표현", "묶은 개념", "실현")
+GUIDE_SECTION = "9.3"                  # 가이드 위반 후보 표가 있는 절
+GUIDE_COLUMNS = ("요소", "어긴 규칙", "알아차린 걸음", "근거")
 
 
 class ValueBlock:
@@ -164,10 +171,14 @@ class Row(dict):
 
 # ── 글자 다듬기 ───────────────────────────────────────────────────────────────
 
+def bare(text):
+    """칸 글자에서 백틱·굵게·줄바꿈 표지를 걷는다. 낫표는 남긴다."""
+    return re.sub(r"<br\s*/?>", " ", text or "").replace("`", "").replace("**", "").strip()
+
+
 def clean(text):
     """칸 글자에서 서식 표지(백틱·굵게·낫표·줄바꿈 표지)를 걷는다."""
-    s = re.sub(r"<br\s*/?>", " ", text or "").replace("`", "").replace("**", "")
-    return s.strip().strip("「」").strip()
+    return bare(text).strip("「」").strip()
 
 
 def is_none(text):
@@ -603,6 +614,14 @@ class Report:
             return here
         return os.path.abspath(p)
 
+    def cwd_only(self, path):
+        """리포트에 적힌 상대 경로가 설계 리포트 폴더 기준으로는 없고 명령을 돌리는 폴더 기준으로만 있으면(resolve 가 명령을
+        돌리는 폴더로 물러서는 경우) 설계 리포트 폴더 기준으로 고쳐 적을 상대 경로를, 아니면 None 을 돌려준다."""
+        p = os.path.expanduser(clean(path or ""))
+        if not p or os.path.isabs(p) or os.path.exists(os.path.join(self.folder, p)) or not os.path.exists(p):
+            return None
+        return os.path.relpath(os.path.realpath(p), os.path.realpath(self.folder))
+
     def file_key(self, path):
         """입력 경로를 대조하는 열쇠. 표는 상대 경로, 묶음은 절대 경로로 적혀도 같은 파일이면 같다. 열쇠는 publish_outputs.path_key
         라서 대소문자만 다른 경로와 하드 링크도 같은 열쇠를 받는다(결정 316 보강, 결정 기록 172번)."""
@@ -843,6 +862,39 @@ class Report:
                               % (CONSTRAINT_SECTION, "·".join("'%s'" % c for c in lost)))
         return [ConstraintRow(_row_number(r), r) for r in rows]
 
+    def item_rows(self):
+        """ITEM_SECTION 절 항목 분해표의 행 [ItemRow]. 그 절이나 표, ITEM_COLUMNS 칸이 없으면 ReportError(problem 은 NO_PART)."""
+        return [ItemRow(_row_number(r), r) for r in self._fixed_table(ITEM_SECTION, ITEM_COLUMNS, "항목 분해표")]
+
+    def item_names(self):
+        """항목 분해표를 CQ로 모은 {CQ 번호: 항목 이름 집합}. 항목 칸은 split_items 로 나누고 '해당 없음' 류는 뺀다. CQ 칸에서
+        번호를 읽지 못한 행은 뺀다."""
+        out = {}
+        for row in self.item_rows():
+            names = {x for x in split_items(row.cells["항목"]) if not is_none(x)}
+            if row.cq and names:
+                out.setdefault(row.cq, set()).update(names)
+        return out
+
+    def guide_rows(self):
+        """GUIDE_SECTION 절 가이드 위반 후보 표의 행 [GuideRow]. 표 대신 '해당 없음' 줄만 둔 절은 []. 그 절이 없거나 표도 그 줄도
+        없거나 GUIDE_COLUMNS 칸이 없으면 ReportError(problem 은 NO_PART)."""
+        span = section_span(self, GUIDE_SECTION)
+        if span and not _tables(self.lines, span) and any(clean(x) == NONE for x in self.lines[span[0]:span[1]]):
+            return []
+        return [GuideRow(_row_number(r), r) for r in self._fixed_table(GUIDE_SECTION, GUIDE_COLUMNS, "가이드 위반 후보 표")]
+
+    def _fixed_table(self, no, columns, what):
+        span = section_span(self, no)
+        found = _tables(self.lines, span) if span else []
+        if not found:
+            raise ReportError(self.path, NO_PART, "%s절 %s" % (no, what))
+        head, rows = found[0]
+        lost = [c for c in columns if af.norm(c) not in head]
+        if lost:
+            raise ReportError(self.path, NO_PART, "%s절 %s의 %s 칸" % (no, what, "·".join("'%s'" % c for c in lost)))
+        return rows
+
     def rel_keys(self, no="7"):
         return [(clean(r.get("관계", "")), clean(r.get("출발", "")), clean(r.get("도착", "")))
                 for _, r in self.rows(no)]
@@ -900,6 +952,27 @@ class ConstraintRow:
     def key(self):
         """(개념, 속성). props() 의 열쇠와 같은 모양이다."""
         return self.cells["개념"], self.cells["속성"]
+
+
+class ItemRow:
+    """5.4절 항목 분해표 한 행. cells 는 ITEM_COLUMNS 칸 이름을 열쇠로 한 bare 뒤 글자(관계 표현 「참석」의 낫표가 남는다),
+    cq 는 CQ 칸의 첫 CQ 번호(없으면 None), no 는 No. 칸, line 은 설계 리포트 줄 자리(0부터)다."""
+    __slots__ = ("no", "line", "cells", "cq")
+
+    def __init__(self, no, row):
+        self.no, self.line = no, row.line
+        self.cells = {c: bare(row[af.norm(c)]) for c in ITEM_COLUMNS}
+        self.cq = cq_number(self.cells["CQ"])
+
+
+class GuideRow:
+    """9.3절 가이드 위반 후보 표 한 행. cells 는 GUIDE_COLUMNS 칸 이름을 열쇠로 한 bare 뒤 글자(요소 「사원 정보」의 낫표가
+    남는다)다."""
+    __slots__ = ("no", "line", "cells")
+
+    def __init__(self, no, row):
+        self.no, self.line = no, row.line
+        self.cells = {c: bare(row[af.norm(c)]) for c in GUIDE_COLUMNS}
 
 
 def cq_doc_names(rep):

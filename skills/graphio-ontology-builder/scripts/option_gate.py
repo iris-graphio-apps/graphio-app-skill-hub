@@ -7,6 +7,11 @@
     og.check(rep, res)                  # 2절 옵션 두 행과 출처 '요청 <ID>'·차수 사이 값·승인된 재생성 차수의 요청 값, 문서 정보 표
                                         # '원천 대조 보고서' 행, 5.1절 홉 수 상한·상한 처리, 6.5절 원천 참고 기록, 6.1절
                                         # 근거 CQ, 6.3절 요구 근거, 공백을 빼면 같은 이름. hop_limits 목록을 돌려준다
+    og.check_round_rows(rep, res)       # og.check 를 나눈 하위 검사. 출구 관문(stage_gate.py)이 검사 하나씩 부른다.
+    og.check_option_rows(rep, res)      # check_round_rows, check_identifiers, check_option_rows(읽은 옵션을 돌려줌),
+    og.check_names(rep, res)            # check_names, check_concept_cqs, check_added_props, check_link_props,
+    og.check_record(rep, res) ...       # check_record, check_hops(hop_limits 를 돌려줌). og.check 는 이것들을 이 차례로 부른다
+    og.check_record(rep, res, kinds, shape=False)  # 6.5절 가운데 kinds 요소 종류의 행만. 출구 관문이 걸음마다 나눠 부른다
     og.requested_options(rep)           # 승인된 재생성 차수에서 승인 요청으로 정한 옵션 {key: (값, 요청 ID)}. ①에서 바꾸지 않는다
     og.regenerated(rep, n)              # n차가 같은 작업 폴더의 승인된 재생성으로 만든 차수인가(결정 204·262·263)
     og.check_requested_options(rep, res, opts)  # 그 옵션의 2절 값·출처 대조. 관문 1·4와 ① 멈춤 질문 파일 검사가 부른다
@@ -920,38 +925,49 @@ def _design_elements(rep):
     return out
 
 
-def _check_record(rep, res, opts, spec_cqs):
+def _check_record(rep, res, opts, spec_cqs, kinds=KINDS, shape=True):
+    """kinds 요소 종류의 6.5절 행과 설계 요소만 본다. 절·표 모양과 정해진 값 밖 요소 종류의 행은 shape 일 때만 센다."""
     if opts is None:
         return
+    out = res if shape else _Discard()
     where0 = "%s절 원천 참고 기록" % RECORD_SECTION
     text = rep.section_text(RECORD_SECTION)
     if text is None:
-        res.missing.append(where0)
+        out.missing.append(where0)
         return
     rule = opt.SOURCE_USE[opts.source_use]     # 값마다의 동작은 값 표 칸으로 읽는다(결정 145·169)
     if not rule.reads_source:
         want = "해당 없음(원천 참고 범위 %d)" % opts.source_use
         body = [ln.strip().lstrip("-* ").strip() for ln in text.splitlines() if ln.strip()]
         if body != [want]:
-            res.mismatches.append({"자리": where0, "까닭": "원천 참고 범위 %d에서는 '%s' 한 줄이어야 한다" % (opts.source_use, want)})
+            out.mismatches.append({"자리": where0, "까닭": "원천 참고 범위 %d에서는 '%s' 한 줄이어야 한다" % (opts.source_use, want)})
         return
     rows = rep.rows(RECORD_SECTION, "원천 판정")
     if not rows:
         if rule.asks_missing or not _says_none(text):
-            res.missing.append(where0 + " 표")
+            out.missing.append(where0 + " 표")
         return
     lost = [c for c in RECORD_COLUMNS if af.norm(c) not in rows[0][1]]
     if lost:
-        res.missing += ["%s 표의 '%s' 칸" % (where0, c) for c in lost]
+        out.missing += ["%s 표의 '%s' 칸" % (where0, c) for c in lost]
         return
     design, sources = _design_elements(rep), source_documents(rep)
     excluded = {p for _, r in rep.rows("9.1") for p in cell_pieces(dri.pick(r, "항목"))}   # 조각으로 견준다(결정 188)
     seen = set()
     for no, r in rows:
-        _check_record_row(rep, res, opts, no, r, spec_cqs, design, sources, excluded, seen)
+        kind = dri.clean(dri.pick(r, "요소 종류"))
+        if kind in KINDS and kind not in kinds:
+            continue
+        _check_record_row(rep, res if kind in KINDS else out, opts, no, r, spec_cqs, design, sources, excluded, seen)
     if rule.asks_missing:
-        for kind, name in sorted(design - seen):
+        for kind, name in sorted(e for e in design - seen if e[0] in kinds):
             res.missing.append("%s의 '%s %s' 행(원천 참고 범위 4는 모든 요소를 판정한다)" % (where0, kind, name))
+
+
+class _Discard:
+    """세지 않는 관문 결과. 6.5절 모양은 ③ 검사가 세므로 ④·⑤ 검사는 모양이 틀리면 세지 않고 멈춘다."""
+    def __init__(self):
+        self.missing, self.mismatches = [], []
 
 
 def _says_none(text):
@@ -1068,9 +1084,33 @@ def _check_identifiers(rep, res):
 
 def check(rep, res):
     """관문 1·4 공통. hop_limits 목록을 돌려준다."""
+    check_round_rows(rep, res)
+    check_identifiers(rep, res)
+    opts = check_option_rows(rep, res)
+    spec_cqs = spec_numbers(rep)
+    check_names(rep, res)
+    _check_concept_cqs(rep, res, spec_cqs)
+    check_added_props(rep, res)
+    check_link_props(rep, res)
+    _check_record(rep, res, opts, spec_cqs)
+    return _check_hops(rep, res, opts)
+
+
+# 출구 관문(stage_gate.py)이 검사 하나씩 부르는 하위 검사. check 는 이것들을 위 차례로 함께 부른다.
+
+def check_round_rows(rep, res):
+    """문서 정보 표 '차수' 칸과 파일 이름의 차수, '앞 차수 설계 리포트' 행."""
     _check_round_cell(rep, res)
     _check_prev_report(rep, res)
+
+
+def check_identifiers(rep, res):
+    """6.1절 식별 속성 칸의 없음 표기."""
     _check_identifiers(rep, res)
+
+
+def check_option_rows(rep, res):
+    """2절 옵션 두 행과 출처, 문서 정보 표 '원천 대조 보고서' 행. 읽은 옵션을 돌려주고 읽지 못하면 None 이다."""
     opts = _options(rep, res)
     if opts is not None:
         carried = carried_options(rep, res, opts)
@@ -1078,22 +1118,60 @@ def check(rep, res):
         _check_round_values(rep, res, opts, carried)
         check_requested_options(rep, res, opts)
     _check_report_row(rep, res, opts)
+    return opts
+
+
+def options_or_none(rep):
+    """2절 옵션. 읽지 못하면 세지 않고 None 이다(check_option_rows 가 센다)."""
     try:
-        spec_cqs = list(dict.fromkeys(r.no for r in dri.read_cq_spec(rep) if r.no))
+        return opt.read_options(rep)
+    except opt.OptionRowError:
+        return None
+
+
+def spec_numbers(rep):
+    """4절 CQ 명세의 CQ 번호 목록. 표가 없으면 빈 목록이다."""
+    try:
+        return list(dict.fromkeys(r.no for r in dri.read_cq_spec(rep) if r.no))
     except dri.ReportError as e:
         if e.problem != dri.NO_PART:
             raise
-        spec_cqs = []
+        return []
+
+
+def check_names(rep, res):
+    """공백을 빼면 같은 개념·속성·관계 이름과, 6.1절 개념 이름·7절 관계 이름에 든 12절 대상 구분 글자."""
     for kind, names in dri.spaced_name_clashes(rep):     # 관문 4가 공백을 빼고 견주므로 가를 수 없는 이름(결정 171)
         res.mismatches.append({"자리": "%s 이름 %s" % (kind, ", ".join("'%s'" % n for n in names)),
                                "까닭": "공백을 빼면 같은 이름이다. 정의 문서 등록 이름은 공백을 쓰지 않아 둘을 가를 수 없으므로 "
                                        "한쪽 이름을 바꾼다"})
     _check_name_separators(rep, res)
-    _check_concept_cqs(rep, res, spec_cqs)
+
+
+def check_concept_cqs(rep, res):
+    """6.1절 근거 CQ가 4절 CQ 명세의 번호를 하나 이상 가리키는지."""
+    _check_concept_cqs(rep, res, spec_numbers(rep))
+
+
+def check_added_props(rep, res):
+    """6.3절 요구 근거."""
     _check_added_props(rep, res, source_documents(rep))
+
+
+def check_link_props(rep, res):
+    """7절 연결 속성 칸(결정 248·267)."""
     _check_link_props(rep, res)
-    _check_record(rep, res, opts, spec_cqs)
-    return _check_hops(rep, res, opts)
+
+
+def check_record(rep, res, kinds=KINDS, shape=True):
+    """6.5절 원천 참고 기록 가운데 kinds 요소 종류의 행. shape 이면 절·표 모양과 정해진 값 밖 요소 종류의 행도 센다.
+    2절 옵션을 읽지 못하면 세지 않는다."""
+    _check_record(rep, res, options_or_none(rep), spec_numbers(rep), kinds, shape)
+
+
+def check_hops(rep, res):
+    """5.1절 홉 수 상한·상한 처리. hop_limits 목록을 돌려준다."""
+    return _check_hops(rep, res, options_or_none(rep))
 
 
 def _check_link_props(rep, res):

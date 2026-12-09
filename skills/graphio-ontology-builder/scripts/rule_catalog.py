@@ -28,12 +28,12 @@ DEFAULT_PATH = os.path.normpath(os.path.join(HERE, "..", "references", "rule-cat
 
 # 스킬 판본. 설치된 스킬은 저장소의 registry.json 을 읽지 못하므로 스킬 폴더 안 이 한 곳에 둔다.
 # registry.json 의 version 과 같아야 한다(저장소 graphio-ontology-builder-workspace/precommit_check.py 가 대조해 본다).
-SKILL_VERSION = "0.5.3"
+SKILL_VERSION = "0.5.4"
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
 # 이 판본보다 앞에 만든 설계 리포트·검증 분석 결과는 읽지 않고 재생성 멈춤(OLD_OUTPUT_REGENERATE)으로 끝낸다.
-# 0.5.3에서 설계 리포트 7절·검증 리포트 6절의 칸 이름과 검사 메시지 글자가 바뀌어, 옛 산출물을 읽으면 칸을 놓치거나
-# 앞 검증 분석 결과 대조가 해소·신규로 갈린다. 옛 형식을 읽는 분기는 두지 않는다
-REGENERATE_BEFORE = "0.5.3"
+# 0.5.4에서 설계 리포트 5.1절 사용 항목 칸이 5.4절 항목 분해표로 옮겨 가고 9.3절이 생겨, 옛 리포트로는 걸음 경계에서 이어 갈 수 없다.
+# 0.5.3에서는 7절·검증 리포트 6절의 칸 이름과 검사 메시지 글자가 바뀌었다. 옛 형식을 읽는 분기는 두지 않는다
+REGENERATE_BEFORE = "0.5.4"
 
 LIST_HEAD = ("규칙", "이름", "등급", "탐지 방식", "외부 코드", "상태", "바뀐 판본")
 DESC_HEAD = ("규칙", "설명", "발생 경로 표기", "해결 방안", "기본 참고 자료")

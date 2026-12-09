@@ -12,6 +12,10 @@ DSN-01·DSN-08 후보는 관문을 멈추지 않고 목록으로만 돌려준다
     gate.check_after_verify(rep, res, "정의.md")      # 관문 4(--stage 검증뒤). 관문 1 검사를 함께 한다
     gate.principle_candidates(rep, "정의.md")         # [{"규칙", "위치", "까닭"}]. 정의 문서 없이 부르면 DSN-08 후보만
     gate.relation_kind_pairs()                        # 구조 패턴 문서 짝 표 (Pair(관계 종류, 구조 패턴 No., 구조 패턴), ...)
+    gate.pattern_names()                              # 구조 패턴 문서 3.1 패턴 목록의 패턴 이름 목록
+    gate.check_concept_basis(rep, res)                # 관문 1·4 검사를 나눈 하위 검사. 출구 관문(stage_gate.py)이 하나씩 부른다.
+    gate.check_relation_kinds(rep, res)               # check_concept_basis, check_relation_kinds, check_directions,
+    gate.check_property_rows(rep, res) ...            # check_property_rows, check_link_property_rows, check_definition_rows
 
 부르는 쪽이 할 일
 - 관문 1은 check_design_stage(rep, res)를, 관문 4는 check_after_verify(rep, res, <정의 문서 경로>)를 부른다. 관문 4에서
@@ -108,6 +112,17 @@ def _pattern_names(path, tables):
         if no.isdigit() and len(cells) > 1:
             out[int(no)] = re.split(r"[(（]", dri.clean(cells[1]), 1)[0].strip()
     return out
+
+
+def pattern_names(path=None):
+    """구조 패턴 문서 3.1 패턴 목록의 패턴 이름 목록(표 차례). 표가 어긋나면 PairTableError."""
+    path = path or PATTERNS_PATH
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError as e:
+        raise PairTableError("구조 패턴 문서 %s를 읽지 못했다(%s)" % (path, e))
+    return list(_pattern_names(path, _doc_tables(lines)).values())
 
 
 def relation_kind_pairs(path=None):
@@ -547,6 +562,10 @@ def _check(rep, res, idx):
     _check_concepts(rep, res, sources)
     _check_relations(rep, res, sources, pairs)
     _check_directions(rep, res)
+    _check_property_rows(rep, res, idx, rep.props(include_title=False))
+
+
+def _check_property_rows(rep, res, idx, wanted):
     rows = _constraint_rows(rep, res)
     if rows is None:
         return
@@ -555,12 +574,69 @@ def _check(rep, res, idx):
         res.mismatches.append({"자리": _row_where(row), "까닭": "5.1절 사용 속성, 6.1절 식별 속성, 6.3절, 7절 연결 속성 어디에도 "
                                                                "밝히지 않은 속성의 행이다. CQ가 요구하거나 규격이 요구하는 "
                                                                "속성만 둔다(결정 154)"})
-    wanted = rep.props(include_title=False)
+    wanted = set(wanted)
     if idx is not None:
         wanted |= _check_definition(res, rows, idx)
+    _missing_rows(res, rows, wanted)
+
+
+def _missing_rows(res, rows, wanted):
     have = {dri.squeeze_name_key(row.key) for row in rows}
     res.missing += ["6.4절 「속성과 제약」 표의 '%s › %s' 행" % key for key in sorted(wanted)
                     if dri.squeeze_name_key(key) not in have]
+
+
+def check_definition_rows(rep, res, idx):
+    """출구 관문 D-대조. 정의 문서에 없는 6.4절 행, [제약] 구간과 다른 제약, 설계 리포트가 밝히지 않았는데 정의 문서에만 있는
+    속성의 빠진 6.4절 행을 센다. 설계 리포트가 밝힌 속성의 빠진 행은 P-속성제약이 센다. 6.4절을 읽지 못하면 세지 않는다."""
+    try:
+        rows = rep.constraint_rows()
+    except dri.ReportError as e:
+        if e.problem != dri.NO_PART:
+            raise
+        return
+    told = {dri.squeeze_name_key(k) for k in rep.props(include_title=False)}
+    _missing_rows(res, rows, {k for k in _check_definition(res, rows, idx) if dri.squeeze_name_key(k) not in told})
+
+
+# 출구 관문(stage_gate.py)이 검사 하나씩 부르는 하위 검사. 관문 1·4의 _check 는 이것들을 위 차례로 함께 부른다.
+
+def check_concept_basis(rep, res):
+    """6.1절 정의 근거."""
+    _check_concepts(rep, res, _basis_sources(rep))
+
+
+def check_relation_kinds(rep, res):
+    """7절 관계 종류·뜻 근거·구조 패턴 짝. 짝 표가 어긋나면 PairTableError."""
+    _check_relations(rep, res, _basis_sources(rep), relation_kind_pairs())
+
+
+def check_directions(rep, res):
+    """7절 방향·방향 근거와 5.1절 응답 경로."""
+    _check_directions(rep, res)
+
+
+def _own_and_link_props(rep):
+    own = rep.props(include_title=False, include_links=False)
+    squeezed = {dri.squeeze_name_key(k) for k in own}
+    return own, {k for k in rep.props(include_title=False) if dri.squeeze_name_key(k) not in squeezed}
+
+
+def check_property_rows(rep, res):
+    """6.4절 「속성과 제약」 표의 칸과 닫힌 값, 밝히지 않은 속성의 행, 그리고 5.1절 사용 속성·6.1절 식별 속성·6.3절이 밝힌
+    속성마다 표 행이 있는지. 7절 연결 속성에만 나오는 속성의 행은 check_link_property_rows 가 센다."""
+    _check_property_rows(rep, res, None, _own_and_link_props(rep)[0])
+
+
+def check_link_property_rows(rep, res):
+    """7절 연결 속성에만 나오는 속성마다 6.4절 표 행이 있는지. 표를 읽지 못하면 check_property_rows 가 세므로 세지 않는다."""
+    try:
+        rows = rep.constraint_rows()
+    except dri.ReportError as e:
+        if e.problem != dri.NO_PART:
+            raise
+        return
+    _missing_rows(res, rows, _own_and_link_props(rep)[1])
 
 
 def check_design_stage(rep, res):
