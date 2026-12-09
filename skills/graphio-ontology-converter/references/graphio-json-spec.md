@@ -80,7 +80,7 @@
 
 ## 3. linkTypes
 
-두 Object Type 사이의 관계다. **값이 같은지 보는 조인**이므로 양쪽 연결 속성이 반드시 있어야 한다.
+두 Object Type 사이의 관계다. **값이 같은지 보는 연결**이므로 양쪽 연결 속성이 반드시 있어야 한다.
 
 이 스킬의 '연결 속성'은 Graphio 원문과 화면의 '조인 속성'과 같은 대상이다. 원문(`docs/OntologyConcept.md`·`docs/ExportImport.md`)과 화면 표기(Link Type 편집의 「조인 속성 선택」)는 `sourcePropertyName`·`targetPropertyName`에 적는 속성을 그렇게 부른다.
 
@@ -107,7 +107,7 @@ Order.customer_id  ==  Customer.id
 | `REVERSE_DIRECTIONAL` | target → source | "고객이 주문을 가리킨다" (정의는 주문 쪽에서 했으나 화살표는 반대) |
 | `BIDIRECTIONAL` | 양방향 | "주문과 고객이 서로를 가리킨다" |
 
-방향은 그래프 탐색과 화면 표시에 쓰는 뜻 정보다. 조인 자체는 방향과 무관하게 값이 같으면 성립한다.
+방향은 그래프 탐색과 화면 표시에 쓰는 뜻 정보다. 연결 자체는 방향과 무관하게 값이 같으면 성립한다.
 
 관계의 양끝은 **같은 파일 안의 `objectTypes` 에서만 풀린다.** 풀린다는 것은 이름으로 대상 Object Type 을 찾아 연결된다는 뜻이다. 대상 환경에 이미 있는 Object Type 이름을 가리켜도 풀리지 않고 `GOS61107` 이 붙는다. 관계를 옮기려면 양끝 Object Type 도 같은 파일에 담는다.
 

@@ -353,7 +353,7 @@ def check_link_types(link_types, catalog, pk_by_ot, rep):
                 rep.add(WARNING, "-", path + ".targetPropertyName",
                         "%r 은 %s 의 식별 속성(%s)이 아니다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."
                         % (tp, tgt, ", ".join(sorted(target_pks))),
-                        "문서에 유일한 속성이 있으면 그것으로 조인한다. "
+                        "문서에 유일한 속성이 있으면 그것으로 잇는다. "
                         "값이 반복되는지는 파일에 담기지 않으므로 리포트 6절에 적는다.", label)
 
         sig = (name, src, sp, tgt, tp, direct)
