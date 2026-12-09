@@ -23,7 +23,7 @@ langgraph 기반 **graphio-app-framework** 개발에 필요한 Claude 스킬을 
 | graphio-app-test | graphio | app-framework | graphio app 로컬 테스트 (Test UI / curl) |
 | **korean-writing** | korean | writing | 한국어 문서를 새로 쓸 때 번역투를 걷어내는 규칙 (교정은 파일 지정 호출) |
 | graphio-ontology-builder | graphio | ontology | 업무 문서(검증질문·참고 문서·두 가이드)를 읽어 온톨로지를 설계하고 정의 서식(.md)으로 정리 |
-| graphio-ontology-converter | graphio | ontology | 온톨로지 정의 서식(.md)을 graphio 온톨로지 JSON 으로 옮기고 규격을 검증 |
+| graphio-ontology-converter | graphio | ontology | 온톨로지 정의 서식(.md)을 graphio 온톨로지 JSON 으로 옮기고 규격을 검증. 문서 오류가 남으면 JSON 없이 리포트만 작성하고 앞 실행의 JSON 은 `보관/<날짜>/` 로 이동, `-o` 가 정의 문서와 같으면 아무 파일도 쓰지 않고 중단(종료 코드 2). 서식 밖에 적어 읽지 않은 곳은 원문과 함께 리포트에 기록하고, 검사기 메시지는 「조인」 대신 「연결」 계열 낱말 사용 |
 
 ## 스킬 사용하기 (설치)
 
