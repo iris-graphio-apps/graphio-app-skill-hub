@@ -75,14 +75,17 @@ def find_marks(cell):
     return [(MARK_BY_NAME[m.group(1)], m.group(2)) for m in MARK_RE.finditer(dri.clean(cell or ""))]
 
 
-# 12절 대상·연쇄 대상 칸을 조각으로 나누는 구분 글자. ' · '는 속성 열쇠 안에 쓰여 구분 글자가 아니다(결정 165)
-TARGET_SPLIT = re.compile(r"\s*(?:[,;、]|<br\s*/?>)\s*")
+# 12절 대상·연쇄 대상 칸을 조각으로 나누는 구분 글자(결정 165). 쉼표·쌍반점·<br>과, 뒤에 절 번호('<n>절')나 열쇠 머리말
+# ('<종류>:')이 오는 ' · '다. --apply 행의 대상은 계획 행의 report_places 를 ' · '로 이은 것이다. 속성 열쇠
+# '속성:<개념> · <속성>' 안의 ' · ' 뒤에는 속성 이름이 오므로 나누지 않는다
+TARGET_SPLIT = re.compile(r"\s*(?:[,;、]|<br\s*/?>)\s*|\s+·\s+(?=[`*「]*(?:\d+(?:\.\d+)*\s*절|(?:%s)\s*:))"
+                          % "|".join(map(re.escape, dri.KEY_HEADS)))
 KEY_FORM = re.compile(r"^(개념|속성|관계|연결 키|CQ|홉 수)\s*:\s*")
 FREE_HEAD = re.compile(r"^(?:\d+(?:\.\d+)*절\s*(?:No\.\s*\S+)?\s*)?(?:(?:개념|속성|관계|연결 키)\s+)?")
 
 
 def cell_pieces(cell):
-    """칸 글을 구분 글자(쉼표, 쌍반점, <br>)로 나눈 조각 목록. 빈 조각과 '해당 없음'은 뺀다. <br>은 dri.clean 이 빈칸으로
+    """칸 글을 구분 글자(TARGET_SPLIT)로 나눈 조각 목록. 빈 조각과 '해당 없음'은 뺀다. <br>은 dri.clean 이 빈칸으로
     바꾸므로 서식 표지를 걷기 전에 나눈다(결정 165)."""
     out = []
     for piece in TARGET_SPLIT.split(cell or ""):
@@ -1330,6 +1333,8 @@ UNLISTED_ANSWERS = UNLISTED_CHOICES + (DIRECT.chosen,)          # 그 행의 고
 PATHLESS_CHOICES = ("경로 없음으로 둠", "고쳐서 경로를 만듦")      # ⑥ 경로 없는 필수 CQ(결정 194)
 COMPOSITE_CHOICES = ("합친 키로 잇는다", "관계를 뺀다")            # ⑥ 두 값을 합친 키로 잇는 관계(결정 267)
 TYPE_CHECK_CHOICES = ("이 유형으로 둔다", "관계유형을 바꾼다")       # ⑥ 관계유형 확인이 필요한 관계(관계 설정 가이드 3.4절)
+HUMAN_CHOICES = ("승인한다", "요청을 취소한다", "CQ 문서를 고친다")   # ⑥ 사람 관계 확인(관계 설정 가이드 4.5절). 기본값 '나'
+HUMAN_NO_DEFAULT = "이 항목은 기본값으로 정하지 않습니다"          # 그 항목 질문 글에 적는 문장(설계 문서 19 15.4.1절)
 SOURCE_USE_CHOICES = ("원천 참고 범위를 2로 낮춤", "그대로 진행")    # ① 원천 참고 범위 옵션 항목. 기본값 '가'(결정 274)
 HOP_PICK_CHOICES = (opt.HOP_PICK_CQ, opt.HOP_PICK_OPTION)          # ① 홉 수 조건 차이 항목. 기본값 '가'(결정 275)
 HOP_PICK_ANSWERS = HOP_PICK_CHOICES + (DIRECT.chosen,)              # 그 요청·12절 행의 고른 값 닫힌 값
@@ -1337,6 +1342,7 @@ FIXED_CHOICES = {"원천 확인": ((SOURCE_CHOICES,), "뺌"), "홉 수 상한": 
                  "명세에 없는 물음": ((UNLISTED_CHOICES,), "CQ 아님"), "경로 없는 필수 CQ": ((PATHLESS_CHOICES,), "경로 없음으로 둠"),
                  "합친 키 관계": ((COMPOSITE_CHOICES,), "합친 키로 잇는다"),
                  "관계유형 확인": ((TYPE_CHECK_CHOICES,), "이 유형으로 둔다"),
+                 "사람 관계 확인": ((HUMAN_CHOICES,), HUMAN_CHOICES[1]),
                  "원천 참고 범위 옵션": ((SOURCE_USE_CHOICES,), "원천 참고 범위를 2로 낮춤"),
                  "홉 수 조건 차이": ((HOP_PICK_CHOICES,), opt.HOP_PICK_CQ)}
 
@@ -1359,14 +1365,16 @@ def labels_fault(item, kind, check_default=True):
     return why
 
 
-# 고정 선택지 가운데 값을 받는(takes 'value') 것. 나머지는 'none'(결정 287). 「관계유형을 바꾼다」가 받는 값은 관계 설정 가이드
-# 3.2 표의 관계유형 이름 하나다
-VALUE_CHOICES = {("원천 확인", SOURCE_CHOICES[2]), ("관계유형 확인", TYPE_CHECK_CHOICES[1])}
+# 고정 선택지 가운데 값이나 파일을 받는 것과 그 받는 값(takes). 나머지는 'none'(결정 287). 「관계유형을 바꾼다」가 받는 값은
+# 관계 설정 가이드 3.2 표의 관계유형 이름 하나이고, 「CQ 문서를 고친다」가 받는 파일은 고친 CQ 문서다(큰 답 '나'와 같은 증분 반영)
+TAKES = {("원천 확인", SOURCE_CHOICES[2]): "value", ("관계유형 확인", TYPE_CHECK_CHOICES[1]): "value",
+         ("사람 관계 확인", HUMAN_CHOICES[2]): "file"}
 
 
 def takes_fault(item, kind):
     """선택지를 고정한 항목(FIXED_CHOICES 의 kind)의 선택지마다 받는 값 takes(결정 287). 원천 확인 항목의 「원천 위치 알려 줌」과
-    관계유형 확인 항목의 「관계유형을 바꾼다」는 'value'이고 나머지 고정 선택지는 'none'이다. 끝의 「직접 입력」은 choice_faults 가, value 선택지의 takes_hint 는 칸 검사가
+    관계유형 확인 항목의 「관계유형을 바꾼다」는 'value', 사람 관계 확인 항목의 「CQ 문서를 고친다」는 'file'이고 나머지 고정
+    선택지는 'none'이다(TAKES). 끝의 「직접 입력」은 choice_faults 가, value 선택지의 takes_hint 는 칸 검사가
     센다. takes 칸이 없는 선택지(큰 답 파일 remaining[] 행은 칸을 요구하지 않는다)와 이름 차례가 정한 것과 다른 항목은 세지
     않는다. 맞지 않으면 까닭, 맞으면 None. 수정 계획서 「결정할 것」 행에는 takes 칸이 없어 부르지 않는다."""
     forms, _ = FIXED_CHOICES[kind]
@@ -1375,12 +1383,12 @@ def takes_fault(item, kind):
     form = next((f for f in forms if len(labels) == len(f) and all(lab.startswith(name) for lab, name in zip(labels, f))), None)
     if form is None:
         return None
-    want = {name: "value" if (kind, name) in VALUE_CHOICES else "none" for name in form}
+    want = {name: TAKES.get((kind, name), "none") for name in form}
     wrong = ["「%s」 '%s'" % (name, c.get("takes")) for c, name in zip(choices, form) if "takes" in c and c.get("takes") != want[name]]
     if not wrong:
         return None
-    rule = ("「%s」만 'value'이고 나머지는 'none'" % "」·「".join(n for n in form if want[n] == "value")
-            if "value" in want.values() else "모두 'none'")
+    taking = ["「%s」 '%s'" % (n, want[n]) for n in form if want[n] != "none"]
+    rule = "%s이고 나머지는 'none'" % "·".join(taking) if taking else "모두 'none'"
     return "%s 항목의 선택지 받는 값(takes)은 %s이다. 적힌 값은 %s이다" % (kind, rule, ", ".join(wrong))
 
 

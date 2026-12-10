@@ -26,7 +26,8 @@
              제약」 표, 7절 방향·방향 근거와 5.1절 응답 경로(거친 쪽으로 정한 방향, 화살표와 출발·도착 자리, 거치지 않는
              관계).
              위 검사와 5.4절 항목 분해표 검사는 출구 관문(stage_gate.py)의 검사 목록에서 `relations` 까지의 검사와 W-건수로
-             부르고, 2절 '확인 대기'와 회차 사본, CQ 확인 값 쓰기만 이 관문이 따로 한다.
+             부르고, 2절 '확인 대기'와 회차 사본, CQ 확인 값 쓰기만 이 관문이 따로 한다. --apply 가 낸 차수면 확인할 문제가
+             있는데 「결정할 것」 승인 답을 반영한 계획 행이 없는 사람 관계(principle_gate.check_apply_approvals)도 막는다.
              4절 필수 CQ 기준 줄(사람이 정한 기준이면 필수 질문 차례 결과 줄도)이 하나이고 정한 표기인지. 1차는 늘,
              N차는 앞 차수 설계 리포트의 그 줄을 읽을 수 있을 때만 센다.
              4절 CQ 명세를 읽어 표 아래 CQ 확인 값 묶음(번호별 질문 원문 해시 앞 12자/값 뜻·단위 해시 앞
@@ -90,7 +91,12 @@
 행이면 바꿀 입력(inputs[])을 3절·실행 폴더·입력 목록 파일과 대조하고(입력 목록 파일은 최상위 inputs 목록만 읽음), 지나면
 input_delta.py 대응표 형식의 <이름>-입력대응-<stop>-<seq>.json 을 작업 폴더에 쓴다.
 단계 멈춤(s1·s3·s4·s5·s6)이면 그 멈춤의 걸음(STOP_STEPS)이 같은 작업 폴더의 진행 상태 파일 <이름>-진행.json 에 열려 있는지도
-세고, 열려 있지 않으면 어긋남 행에 부를 progress.py start 명령을 적는다. 되묻기 둘은 걸음을 세지 않는다. --answers 없이
+세고, 열려 있지 않으면 어긋남 행에 부를 progress.py start 명령을 적는다. 진행 상태 파일이 걸음 도중에 끊긴 상태이고 이
+멈춤(답 데이터를 받았으면 그 답)과 맞는 되돌림 지점이 있으면, 그 어긋남 행과 멈춤 질문 파일 설계 리포트 해시 어긋남 행(「할 일」
+칸)에 start 대신 progress.py restore 명령을 적는다(18a 설계 문서 3.8절). 코드와 종료 코드는 같다. 되묻기 둘은 걸음을 세지 않는다.
+걸음 열기 지점으로 되돌린 뒤 다시 보인 멈춤(경계 멈춤 밖)에 key 를 비운 「중단」만 온 답 데이터는(restore_point.reshown) 멈춤
+질문 파일을 설계 리포트와 견주는 검사(설계 리포트 해시, 물을 항목, ① 기준 줄 등)를 하지 않고 칸 형, 열린 걸음, 답 데이터만
+대조하며 멈춤 질문 파일을 다시 쓰지 않는다. 설계 리포트가 그 멈춤의 앞 답을 반영한 뒤라 견줄 수 없다(작업목록 33-5). --answers 없이
 통과하면 그린 글을 쓴 뒤 진행 상태 파일에 이 멈춤을 progress.py wait 와 같은 함수로 적고(다시 돌리거나 wait 를 한 번 더
 불러도 같은 파일이다) detail 「진행 상태 파일」에 그 경로를 담는다. 사람용 출력이면 적었다는 한 줄을 표준 오류에 낸다
 (표준 출력은 그린 글 그대로다). 진행 상태 파일을 읽지 못하면 어긋남 행으로 막고, 쓰지 못하면 종료 코드 4다. 막히면
@@ -101,6 +107,11 @@ input_delta.py 대응표 형식의 <이름>-입력대응-<stop>-<seq>.json 을 �
 출력이면 표준 오류에 한 줄). 사본을 남긴 뒤 진행 상태 파일 round_copy_file 칸에 이 멈춤 질문 파일 이름을 적는다. 회차
 사본은 멈춤 질문 파일 회차 하나에 하나다. 검사 앞 round_copy_file 이 이 파일이고 마지막 회차 사본 뒤에 12절 ⑥ 답 행이
 없으면, 같은 회차를 다시 검사한 것이라 사본을 더하지 않고 그 회차의 사본을 덮어쓴다. 사본을 쓰지 못하면 종료 코드 4다.
+--answers 없이 지난 멈춤이 사람에게 묻는 멈춤(s1·s3~s6·unreadable)이고 진행 상태 파일에 끝나지 않은 걸음이 열려 있으면, 위
+쓰기를 모두 마친 뒤 멈춤 되돌림 지점을 남긴다(restore_point.py 머리 설명, 18a 설계 문서 3.1절). 남기지 못하면 종료 코드 4다.
+--answers 없이 지나 기다리는 멈춤을 적은 검사는 그 멈춤으로 호출이 끝나므로, 진행 상태 파일 옆에 다음 경계 멈춤 요청 파일
+<이름>-경계멈춤-요청.json 이 있으면 위 쓰기를 모두 마친 뒤 지운다(progress.py 머리 설명, 18a 설계 문서 13.5절). 지우지 못해도
+실패로 보지 않는다. 답 대조(--answers)는 호출을 끝내지 않으므로 지우지 않는다.
 ①·⑥ 요약은 목록을 건수로 접지 않고 줄 끝을 자르지 않는다. 항목을 모두 그리고 120칸(한글 2칸)이 넘는 줄만 빈칸
 자리에서 나눈다. 실행 환경(입력 목록 파일 inputs.json 의 env)과 상관없이 같은 글이다. 줄이는 일은 스킬을 부르는 쪽이 한다.
 --render-stage6 은 칸 형 표로 형만 세고(어긋나면 종료 코드 1) 멈춤 질문 파일로 출력을 다시 그린다. ①·⑥에서 큰 답을
@@ -131,6 +142,7 @@ import design_report_index as dri  # 읽기·비교·대조는 모두 이 모듈
 import rule_catalog as rc  # --findings 지적의 규칙이 목록에 있고 '사용'인지 본다
 import input_delta as idl  # 3절 입력은 바꿀 입력 대응표를 읽는 compare 와 같은 읽기로 센다
 import progress as pg  # 진행 상태 파일은 progress.py 와 같은 함수로 읽고 적는다
+import restore_point as rp  # 사람에게 묻는 멈춤을 적은 뒤 멈춤 되돌림 지점을 남긴다(18a 설계 문서 3.1절)
 import stage_contract as sc  # 멈춤 표지는 단계 계약 표에서 읽는다
 if __name__ == "__main__":  # stage_gate 가 이 스크립트를 다시 불러 예외 클래스가 둘이 되지 않게 한다
     sys.modules.setdefault("check_design_report", sys.modules[__name__])
@@ -150,6 +162,8 @@ EXIT_PASS, EXIT_BLOCKED, EXIT_INPUT, EXIT_SKILL, EXIT_ENV = 0, 1, 2, 3, 4  # 4�
 GATE_FAILED, GATE_CQ_HASH, DESIGN_FIRST_ORDER = "GATE_FAILED", "GATE_CQ_HASH", "DESIGN_FIRST_ORDER"
 EXTERNAL_DESIGN_CHANGE = "EXTERNAL_DESIGN_CHANGE"   # 외부 설계 변경 2
 OLD_OUTPUT_REGENERATE = "OLD_OUTPUT_REGENERATE"
+REGENERATE_HINT = ("이 폴더의 산출물을 고쳐 맞추지 않는다. 새 작업 폴더에서 --create 로 생성부터 다시 한다(멈춤 목록 "
+                   "OLD_OUTPUT_REGENERATE 행)")
 STOP_CODE = {EXIT_INPUT: "GATE_INPUT", EXIT_SKILL: "SKILL_UNEXPECTED", EXIT_ENV: "OUTPUT_WRITE_FAILED"}
 HINT = {EXIT_INPUT: "입력 문서나 경로를 확인한다. 생성 중에 입력이 바뀌었으면 ⑥ 답 '나'로 바뀐 문서를 받아 문서 종류마다 영향받는 "
                     "단계부터 다시 한다. 검증 분석 뒤에 바뀌었으면 '--note'로 입력 변경 요청을 적는다. 설계 리포트를 고쳐 입력에 "
@@ -161,6 +175,7 @@ PENDING = dri.PENDING
 PENDING_SECTIONS = ("10", "13")  # 이 표기를 절 전체에 허용. 6.1절은 대표 표시 칸만
 CQ_BLOCK_MISSING = "4절 CQ 명세 표 아래 CQ 확인 값 묶음(관문 1이 쓰는 HTML 주석)"
 UNLISTED = "명세에 없는 물음"      # --json detail 칸. CQ 문서 후보 물음 가운데 4절 CQ 명세 질문 원문에 없는 것
+HUMAN_DETAIL = "사람 관계 확인"    # --json detail 칸. ⑥ '사람 관계:' 항목의 질문 의도와 선택지 영향에 옮겨 적을 값(설계 문서 19 15.3절)
 WAITING = "확인 대기"
 STOP_HASH = "멈춤 질문 파일 설계 리포트 해시"
 # 해시를 대조한 자리의 사람용 문장. 사람용 출력에는 해시 값을 싣지 않는다
@@ -373,7 +388,7 @@ class Result:
             if "까닭" in m:
                 print("- 어긋남: %s: %s" % (m.get("자리") or m.get("대상 키"), m["까닭"]))
             elif "해시" in where:     # 해시 값은 사람용 줄에 싣지 않는다
-                print("- 어긋남: %s" % HASH_TEXT.get(where, "%s가 다르다" % where))
+                print("- 어긋남: %s%s" % (HASH_TEXT.get(where, "%s가 다르다" % where), ". %s" % m["할 일"] if m.get("할 일") else ""))
             else:
                 print("- 어긋남: %s: %s → %s" % (m["자리"], m["적힌 값"], m["맞아야 할 값"]))
         for d in self.design_diff:
@@ -398,7 +413,7 @@ def read_report(path, what):
         raise InputStop("%s 읽지 못했다(%s)" % (what, e.problem), detail=str(e))
     if dri.old_report(rep):  # 옛 칸 이름을 읽는 분기는 두지 않는다
         raise InputStop("%s 읽지 않는다(%s이다). 새 폴더에서 생성부터 다시 한다" % (what, af.OLD_OUTPUT), detail=path,
-                        code=OLD_OUTPUT_REGENERATE)
+                        code=OLD_OUTPUT_REGENERATE, hint=REGENERATE_HINT)
     return rep
 
 
@@ -1151,6 +1166,7 @@ ACCEPT_WORDS = ("가", "나", "다", "질문", "처음부터", "중단", "남은
 REST = "남은 항목 기본값대로"
 REST_KEEP = "기본값을 쓰지 않고 다시 물을 항목"   # 빼면 필수 CQ가 답 요소를 잃는 원천 확인 항목(결정 193)
 REST_DEFAULT = "기본값으로 정할 항목"   # 「남은 항목 기본값대로」로 기본값을 쓰는 항목(결정 311). 정한 쪽은 '기본값(사람 확인 없음)'
+REST_ALL_RECHECK = "남은 항목이 모두 한 건씩 다시 묻는 항목이라"   # 단계 끝에서 REST 를 받지 않는 까닭(all_recheck, 작업목록 33-12)
 # 멈춤마다 받을 수 있는 답(references/design-report-review.md 3.3 「받을 수 있는 답 표」). 열쇠는 stop 갈래, 값은 큰 답 파일의
 # 낱말 차례다. 개별 확인 항목 파일은 같은 열쇠의 낱말에서 '가'를 빼고, remaining[] 이 있으면 끝에 REST 를 둔다. 설계 리포트
 # 차수와 상관없이 같다(--apply 는 ⑥을 열지 않으므로 ⑥은 늘 생성 중 ⑥이다)
@@ -1369,6 +1385,9 @@ def check_stop_file(rep, res, path, report_sha):
         fixed_item(res, data, composite_keys(rep), "합친 키 관계")
         composite_recommend(res, data, composite_keys(rep))
         fixed_item(res, data, type_check_keys(rep), "관계유형 확인")
+        fixed_item(res, data, human_keys(rep), "사람 관계 확인")
+    if data.get("stop") == "s6":
+        res.detail[HUMAN_DETAIL] = human_detail(rep)
     return data
 
 
@@ -1471,11 +1490,50 @@ def type_check_keys(rep):
             if unicodedata.normalize("NFKC", dri.clean(dri.pick(r, "뜻 근거"))).rstrip(" .").endswith(gate.TYPE_UNSURE)]
 
 
+HUMAN_HEAD = gate.HUMAN_HEAD     # 확인할 문제가 있는 사람 관계의 ⑥ 개별 확인 항목 머리말(관계 설정 가이드 4.5절)
+
+
+def human_keys(rep):
+    """⑥ 개별 확인 항목 다섯째 목록. 확인할 문제가 있는데 12절 승인 행이 없는 사람 관계(gate.human_checks)의
+    '사람 관계:<관계 이름>'이다. 사람이 뺀 관계는 빼기 전 이름이다. 선택지는 「승인한다」·「요청을 취소한다」·「CQ 문서를
+    고친다」(takes 'file')로 고정하고, 기본값 '나'로 적되 「남은 항목 기본값대로」와 사전 지시로 정하지 않는다."""
+    return [gate.human_key(c.name) for c in gate.human_checks(rep) if not c.approved]
+
+
+def human_detail(rep):
+    """⑥ '사람 관계:' 항목마다 모델이 질문 의도(why)와 선택지 영향(effect)에 옮겨 적을 값(설계 문서 19 15.3절). 관계, 출발 →
+    도착, 연결 속성, 방향, 관계유형, 남긴 12절 No.와 원문, 문제, 쓰이는 CQ, 답할 수 없게 되는 CQ(번호, 질문, 필수 여부, 앞
+    경로)다. 사람이 뺀 관계의 칸 값은 기준 리포트(gate.base_report) 7절 행이다."""
+    checks = [c for c in gate.human_checks(rep) if not c.approved]
+    if not checks:
+        return []
+    base = gate.base_report(rep)
+    rows = {str(no): r for no, r in rep.rows("7")}
+    gone = {dri.squeeze_name_key(dri.clean(r.get("관계", "")).replace("`", "")): r for _, r in base.rows("7")} if base else {}
+    log = {str(no): r for no, r in rep.rows(og.LOG_SECTION)}
+    asked = {dri.cq_number(dri.pick(r, "CQ 번호")): dri.clean(dri.pick(r, "질문 원문")) for _, r in rep.rows("4")}
+    before = {dri.cq_number(dri.pick(r, "CQ")): dri.clean(dri.pick(r, "응답 경로")) for _, r in base.rows("5.1")} if base else {}
+    required = dri.required_cqs(rep)
+    out = []
+    for c in checks:
+        r = rows.get(str(c.no)) if c.no is not None else gone.get(dri.squeeze_name_key(c.name), {})
+        said = log.get(c.log_no, {})
+        out.append({"열쇠": gate.human_key(c.name), "관계": c.name,
+                    "출발 → 도착": "%s → %s" % (dri.clean(r.get("출발", "")), dri.clean(r.get("도착", ""))),
+                    "연결 속성": dri.clean(dri.pick(r, "연결 속성")), "방향": dri.clean(r.get("방향", "")),
+                    "관계유형": dri.clean(dri.pick(r, "관계유형")), "사람이 뺀 관계": c.no is None,
+                    "12절 No.": c.log_no, "원문": dri.clean(dri.pick(said, "원문")) if said else "",
+                    "문제": list(c.problems), "쓰이는 CQ": list(c.used) or ["없음"],
+                    "답할 수 없게 되는 CQ": [{"CQ": cq, "질문": asked.get(cq, ""), "필수": cq in required, "앞 경로": before.get(cq, "")}
+                                         for cq in c.lost]})
+    return out
+
+
 def individual_keys(rep):
     """⑥ 개별 확인 항목 가운데 스크립트가 설계 리포트에서 고르는 열쇠 목록(결정 182·267). 필수 CQ 가운데 5.1절 응답 경로가
     '경로 없음'인 CQ('CQ:<CQ 번호>')와, 필수 CQ의 5.2절 행 가운데 대안 패턴이 있는 행('5.2절 No.<n>'), 두 값을 합친 키로 잇는
     관계('합친 키:<관계 이름>', composite_keys), 맞는 관계유형이 없거나 틀이 어색한 관계('관계유형:<관계 이름>',
-    type_check_keys)다. 필수 CQ는 4절 필수 CQ 기준 줄의 등급 말로 가리고, 그 줄을 읽지 못하거나
+    type_check_keys), 확인할 문제가 있는 사람 관계('사람 관계:<관계 이름>', human_keys)다. 필수 CQ는 4절 필수 CQ 기준 줄의 등급 말로 가리고, 그 줄을 읽지 못하거나
     기준이 전체 CQ이면 모든 CQ, 등급이 「확인 필요」인 CQ도 필수로 본다."""
     required = dri.required_cqs(rep)
     out = ["CQ:%s" % cq for cq in (dri.cq_number(dri.pick(r, "CQ")) for _, r in rep.rows("5.1")
@@ -1484,7 +1542,7 @@ def individual_keys(rep):
         alt = dri.clean(dri.pick(r, "대안 패턴"))
         if dri.cq_number(dri.pick(r, "CQ")) in required and alt and alt != "-" and not dri.is_none(alt):
             out.append("5.2절 No.%s" % no)
-    return out + composite_keys(rep) + type_check_keys(rep)
+    return out + composite_keys(rep) + type_check_keys(rep) + human_keys(rep)
 
 
 GUIDE_NAME = re.compile(r"「([^」]+)」")
@@ -1588,8 +1646,8 @@ def check_individual(rep, res, data):
         res.mismatches.append({"자리": "%s 'remaining[]' key" % STOP_FILE,
                                "까닭": "⑥ 개별 확인 항목에 %s가 없다. 필수 CQ 가운데 경로가 없는 CQ('CQ:<CQ 번호>'), 필수 CQ의 "
                                        "대안 패턴 결정('5.2절 No.<n>'), 두 값을 합친 키로 잇는 관계('합친 키:<관계 이름>'), "
-                                       "7절 뜻 근거가 '%s'로 끝나는 관계('관계유형:<관계 이름>')는 개별 확인 항목에 둔다"
-                                       % (", ".join(lost), gate.TYPE_UNSURE)})
+                                       "7절 뜻 근거가 '%s'로 끝나는 관계('관계유형:<관계 이름>'), 확인할 문제가 있는 사람 "
+                                       "관계('사람 관계:<관계 이름>')는 개별 확인 항목에 둔다" % (", ".join(lost), gate.TYPE_UNSURE)})
     lost = [k for k in guide_keys(rep) if dri.stop_key(k) not in have]
     if lost:
         res.mismatches.append({"자리": "%s 'remaining[]' key" % STOP_FILE,
@@ -1598,6 +1656,7 @@ def check_individual(rep, res, data):
     fixed_rows(res, data, pathless_keys(rep), "경로 없는 필수 CQ")
     fixed_rows(res, data, composite_keys(rep), "합친 키 관계")
     fixed_rows(res, data, type_check_keys(rep), "관계유형 확인")
+    fixed_rows(res, data, human_keys(rep), "사람 관계 확인")
     lower = data.get("lower") if isinstance(data.get("lower"), dict) else {}
     count, want = lower.get("count"), len(batch_keys(rep))
     if count is None:
@@ -1619,6 +1678,15 @@ def fixed_rows(res, data, keys, kind):
             if why:
                 res.mismatches.append({"자리": "%s 'remaining[]' %s 선택지" % (STOP_FILE, row.get("key")), "까닭": why})
             takes_check(res, row, kind, "'remaining[]' %s" % row.get("key"))
+            no_default_note(res, row, kind, "'remaining[]' %s" % row.get("key"))
+
+
+def no_default_note(res, item, kind, place):
+    """사람 관계 확인 항목의 질문 글에 「이 항목은 기본값으로 정하지 않습니다」가 없으면 어긋남(설계 문서 19 15.4.1절)."""
+    if kind == "사람 관계 확인" and og.HUMAN_NO_DEFAULT not in str(item.get("question", "")):
+        res.mismatches.append({"자리": "%s %s 질문" % (STOP_FILE, place),
+                               "까닭": "사람 관계 확인 항목은 「남은 항목 기본값대로」와 사전 지시로 정하지 않으므로 질문 글에 「%s」를 "
+                                       "적는다" % og.HUMAN_NO_DEFAULT})
 
 
 def takes_check(res, item, kind, place):
@@ -1647,13 +1715,15 @@ def fixed_item(res, data, keys, kind):
             if why:
                 res.mismatches.append({"자리": "%s 개별 확인 항목 선택지" % STOP_FILE, "까닭": why})
             takes_check(res, item, kind, "개별 확인 항목")
+            no_default_note(res, item, kind, "개별 확인 항목")
 
 
 OPTION_NAMES = (og.opt.SOURCE_ROW,)     # ①·⑥ '옵션:' 열쇠가 받는 옵션 이름 닫힌 목록(결정 266)
 NAME_SEPARATORS = re.compile(r"[,、;]")      # 12절 대상 구분 글자(og.TARGET_SPLIT). NFKC 뒤라 전각 쉼표는 ','다
 KEY_FORMS = {"s1": "'물음:<CQ 문서 파일 이름> <줄 번호>줄'(명세에 없는 물음 목록), '옵션:원천 참고 범위', "
                    "'홉 수:<CQ 번호>'(2절 경로 홉 수 상한과 CQ 조건이 다른 질문)",
-             "s6": "'CQ:<CQ 번호>'·'5.2절 No.<n>'·'합친 키:<관계 이름>'·'관계유형:<관계 이름>'(⑥ 개별 확인 항목 목록), "
+             "s6": "'CQ:<CQ 번호>'·'5.2절 No.<n>'·'합친 키:<관계 이름>'·'관계유형:<관계 이름>'·'사람 관계:<관계 이름>'"
+                   "(⑥ 개별 확인 항목 목록), "
                    "'요소:<요소 이름>', '가이드:<요소 이름>', "
                    "'역할:<입력 문서 파일 이름>', '옵션:원천 참고 범위'"}
 
@@ -1673,6 +1743,7 @@ def key_kind_fault(rep, stop, key, lists):
                 dri.SECTION_HEAD: "⑥ 개별 확인 항목 목록(경로 없는 필수 CQ, 필수 CQ의 대안 패턴 결정)에 없는 열쇠가 있다",
                 COMPOSITE_HEAD: "⑥ 개별 확인 항목 목록(7절 연결 근거가 '합친 키'로 시작하는 관계)에 없는 열쇠가 있다",
                 TYPE_CHECK_HEAD: "⑥ 개별 확인 항목 목록(7절 뜻 근거가 '%s'로 끝나는 관계)에 없는 열쇠가 있다" % gate.TYPE_UNSURE,
+                HUMAN_HEAD: "⑥ 개별 확인 항목 목록(확인할 문제가 있고 승인 행이 없는 사람 관계)에 없는 열쇠가 있다",
                 og.HOP_HEAD: "① 홉 수 항목 목록(2절 홉 수의 처음 출처가 사람이 정한 값이고 CQ 조건이 그 값과 다른 질문)에 "
                              "없는 열쇠가 있다"}[head]
     if head == "옵션" and rest not in OPTION_NAMES:
@@ -1690,7 +1761,8 @@ def check_key_kinds(rep, res, data, stop):
     individual = {dri.stop_key(k) for k in individual_keys(rep)} if stop == "s6" else set()
     lists = ({"물음": {dri.stop_key(k) for k in unlisted_keys(rep)}, og.HOP_HEAD: {dri.stop_key(k) for k in og.hop_pick_keys(rep)}}
              if stop == "s1"
-             else {"CQ": individual, dri.SECTION_HEAD: individual, COMPOSITE_HEAD: individual, TYPE_CHECK_HEAD: individual})
+             else {"CQ": individual, dri.SECTION_HEAD: individual, COMPOSITE_HEAD: individual, TYPE_CHECK_HEAD: individual,
+                   HUMAN_HEAD: individual})
     requested = og.requested_options(rep) if stop == "s6" else {}
     for key in stop_keys(data):
         why = key_kind_fault(rep, stop, key, lists)
@@ -1795,9 +1867,64 @@ def open_step_fault(path, steps):
     return None if key in steps else "진행 상태 파일에 열린 걸음이 '%s'다" % key
 
 
-def check_open_step(res, stop, stop_path):
+def restore_command(stop, stop_path, answers):
+    """진행 상태 파일이 걸음 도중에 끊긴 상태이고 이 멈춤(답 데이터를 받았으면 그 답)과 맞는 되돌림 지점이 있으면 부를 restore
+    명령, 아니면 None(18a 설계 문서 3.8절). 파일을 쓰지 않는다."""
+    m = STOP_NAME.match(dri.nfc(os.path.basename(stop_path)))
+    if not m:
+        return None
+    path = os.path.join(os.path.dirname(os.path.abspath(stop_path)), PROGRESS_FILE % m.group(1))
+    try:
+        verdict = rp.judge(path, *(rp.answer_parts(answers) if answers else (rp.stop_key(stop), None)))
+    except pg.Stop:
+        return None
+    if verdict.action == rp.STAY:
+        return None
+    return progress_command(path, "restore", "--answers", answers) if answers else \
+        progress_command(path, "restore", "--answers") + " <답 데이터>"
+
+
+RESTORE_TODO = "진행 상태 파일이 걸음 도중에 끊긴 상태이고 이 멈춤과 맞는 되돌림 지점이 있다. %s 를 부르고 그 출력의 처리대로 이어 간다"
+CANCEL = "중단"
+
+
+def reshown_cancel(stop_path, answers):
+    """답 데이터의 행이 모두 key 를 비운 「중단」이고, 걸음 열기 지점으로 되돌린 뒤 다시 보인 멈춤에 온 다른 답인가
+    (restore_point.reshown, 작업목록 33-5, 사용자 답 2026-12-11 「가. 이 상태의 「중단」은 해시와 상관없이 받음」). 경계 멈춤은
+    설계 리포트 해시를 견주지 않아 지금 길로 받으므로 들지 않는다."""
+    m = STOP_NAME.match(dri.nfc(os.path.basename(stop_path)))
+    if not m:
+        return False
+    path = os.path.join(os.path.dirname(os.path.abspath(stop_path)), PROGRESS_FILE % m.group(1))
+    try:
+        key, rows = rp.answer_parts(answers)
+        return (key[0] != BOUNDARY and isinstance(rows, list) and bool(rows)
+                and all(isinstance(r, dict) and blank(r.get("key")) and r.get("choice_id") == CANCEL for r in rows)
+                and rp.reshown(path, key, rows))
+    except pg.Stop:
+        return False
+
+
+def check_reshown_cancel(rep, res, args, writes):
+    """걸음 열기 지점으로 되돌린 뒤 다시 보인 멈춤의 「중단」 답 대조(reshown_cancel). 그 상태의 설계 리포트는 이 멈춤의 앞 답을
+    반영한 뒤라 멈춤 질문 파일과 견주는 검사(설계 리포트 해시, 물을 항목, ① 기준 줄 등)를 하지 않는다. 칸 형, 열린 걸음, 답
+    데이터(멈춤 표지·회차·해시와 멈춤 질문 파일, 입력 해시, 받을 수 있는 답)만 대조하고, 사람이 본 멈춤 질문 파일은 다시 쓰지
+    않는다. 지나면 진행 상태 파일 answered_file 에 이 멈춤을 적는다."""
+    stop = load_stop(args.stop_file)
+    check_cells(res, stop)
+    progress = check_open_step(res, stop, args.stop_file, args.answers)
+    if res.blocked():
+        return
+    res.detail["답 데이터"] = check_answers(rep, stop, args.stop_file, args.answers)
+    state = answered_state(res, progress, args.stop_file)
+    if state is not None:
+        writes.append(Write("progress", progress, state))
+
+
+def check_open_step(res, stop, stop_path, answers=None):
     """단계 멈춤(s1·s3·s4·s5·s6)은 그 멈춤의 걸음이, 경계 멈춤(bd)은 boundary.after 걸음이 진행 상태 파일에 열려 있어야 지난다. 열려 있지 않으면 어긋남 행에 부를 start 명령을
-    적는다. 지날 수 있으면 진행 상태 파일 경로를 돌려준다."""
+    적는다. 다만 걸음 도중에 끊긴 상태이고 맞는 되돌림 지점이 있으면 start 대신 restore 명령을 적는다(restore_command). 지날 수
+    있으면 진행 상태 파일 경로를 돌려준다."""
     m = STOP_NAME.match(dri.nfc(os.path.basename(stop_path)))
     if not m:
         res.mismatches.append({"자리": PROGRESS_PLACE, "까닭": "멈춤 질문 파일 이름이 '<이름>-멈춤-<stop>-<seq>.json' 형식이 아니어서 "
@@ -1810,8 +1937,9 @@ def check_open_step(res, stop, stop_path):
         steps = (stop["boundary"]["after"],)   # 경계 멈춤은 다음 걸음을 열기 전에 생기므로 앞 걸음이 열려 있다
     fault = open_step_fault(path, steps) if steps else None
     if fault:
-        res.mismatches.append({"자리": PROGRESS_PLACE, "까닭": "%s. 이 멈춤은 '%s' 걸음 안에서 묻는다. %s 를 부른 뒤 이 검사를 다시 한다"
-                                                         % (fault, "' 또는 '".join(steps), progress_command(path, "start", steps[0]))})
+        command = restore_command(stop, stop_path, answers)
+        todo = RESTORE_TODO % command if command else "%s 를 부른 뒤 이 검사를 다시 한다" % progress_command(path, "start", steps[0])
+        res.mismatches.append({"자리": PROGRESS_PLACE, "까닭": "%s. 이 멈춤은 '%s' 걸음 안에서 묻는다. %s" % (fault, "' 또는 '".join(steps), todo)})
         return None
     return path
 
@@ -1879,13 +2007,34 @@ def round_copy_target(rep, stop, stop_path, before):
     return rep.round_copy_path(copy_round(copies[-1]) + 1 if copies else 1)
 
 
-def fill_accept(data):
+def recheck_keys(rep, stop):
+    """단계 끝 멈춤(s3·s4·s5)의 지금 항목과 남은 항목 가운데 「남은 항목 기본값대로」로도 기본값으로 정하지 않고 한 건씩 다시 물을
+    항목의 열쇠. 빼면 필수 CQ가 답 요소나 경로를 잃는 원천 확인 항목이고 'CQ:' 항목은 들지 않는다(결정 193·245). 지금 항목 다음에
+    남은 항목을 열쇠 차례로 둔다. 단계 끝 밖의 멈춤이면 빈 목록이다."""
+    if stop.get("stop") not in STAGE_END:
+        return []
+    losses = og.required_losses(rep, stop.get("stop"))      # ③ 끝은 6.1절 근거 CQ 칸으로도 가린다(결정 245)
+    item = next((u for u in as_list(stop.get("upper")) if isinstance(u, dict)), {})
+    keys = [key_text(item.get("key"))] + sorted((key_text(r.get("key")) for r in as_list(stop.get("remaining"))
+                                                 if isinstance(r, dict) and key_text(r.get("key")) is not None), key=str)
+    return [k for k in keys if k and not k.startswith("CQ:") and og.loses_required(rep, k, losses)]
+
+
+def all_recheck(rep, stop):
+    """단계 끝 멈춤의 지금 항목과 남은 항목이 모두 다시 물을 항목(recheck_keys)이라 「남은 항목 기본값대로」가 기본값으로 정할
+    항목이 없는가(작업목록 33-12, 사용자 답 2026-12-11 「가. 그 경우 답 목록에서 빼고 멈춤 글에 까닭을 적음」)."""
+    rows = [r for r in as_list(stop.get("upper"))[:1] + as_list(stop.get("remaining")) if isinstance(r, dict)]
+    return bool(as_list(stop.get("remaining"))) and set(recheck_keys(rep, stop)) == {key_text(r.get("key")) for r in rows}
+
+
+def fill_accept(rep, data):
     """멈춤 질문 파일 accept[] 를 ACCEPT_TABLE 로 정해 data 에 넣는다(모델이 써 둔 값은 덮어씀). s1 은 ① 갈래, s6 은 ⑥ 갈래(재생성한
     <N+1>차 설계 리포트도 같다), s3·s4·s5 는 질문·처음부터·중단, bd 는 가·중단, 그 밖(되묻기 둘)은 질문·중단이다. s1·s6 에서 upper[] 가 1건(개별 확인 항목 파일)이면 '가'를 빼고,
-    remaining[] 이 비지 않았으면 끝에 REST 를 둔다."""
+    remaining[] 이 비지 않았으면 끝에 REST 를 둔다. 다만 s3·s4·s5 에서 지금 항목과 남은 항목이 모두 다시 물을 항목이면(all_recheck)
+    REST 를 두지 않는다."""
     mark = data.get("stop")
     if mark in STAGE_END:
-        words = ACCEPT_TABLE["단계 끝"] + ((REST,) if as_list(data.get("remaining")) else ())
+        words = ACCEPT_TABLE["단계 끝"] + ((REST,) if as_list(data.get("remaining")) and not all_recheck(rep, data) else ())
     elif mark in ("s1", "s6"):
         words = ACCEPT_TABLE[mark]
         if as_list(data.get("upper")):
@@ -1972,11 +2121,14 @@ def check_stop_item(res, item):
 STALE = "이전 화면의 답"
 SHOW_AGAIN = "같은 멈춤 질문 파일의 글('text_md')을 다시 보이고 답을 기다린다"  # 답만 거절하는 안내 끝. ①부터 다시 하면 앞 답이 모두 버려짐
 STALE_HINT = "이전 화면의 답이라 쓰지 않는다. " + SHOW_AGAIN
+# 입력이 바뀐 채로는 같은 멈춤에 다시 답해도 같은 까닭으로 거절되므로 빠져나갈 길을 함께 적는다(SKILL.md 「끊긴 생성은 …로 잇는다」 문단)
+STALE_INPUT_HINT = ("멈춘 뒤 입력 문서가 바뀌어 이 답을 쓰지 않는다. 입력을 멈출 때로 되돌리면 같은 멈춤 질문 파일의 글('text_md')을 다시 "
+                    "보이고 답을 받는다. 바뀐 입력으로 하려면 산출물을 <작업 폴더>/보관/<날짜>/ 로 옮긴 뒤 --create 로 다시 한다")
 
 
-def stale(why, detail):
+def stale(why, detail, hint=STALE_HINT):
     """답 데이터의 stop·seq·설계 리포트 해시가 지금 멈춤과 달라 「이전 화면의 답」으로 거절하는 입력 쪽 멈춤."""
-    return InputStop("%s: %s" % (STALE, why), detail=detail, hint=STALE_HINT)
+    return InputStop("%s: %s" % (STALE, why), detail=detail, hint=hint)
 
 
 def answer_state(row, choices):
@@ -2013,7 +2165,7 @@ def check_answers(rep, stop, stop_path, answers_path):
     고른 값도 글도 없는 행(지금 항목·남은 항목·key 를 비운 행)은 답으로 쓰지 않고 입력 쪽 멈춤이며, 남은 항목 행의 기호도
     그 행의 선택지와 대조한다(answer_state, 결정 265). 「남은 항목 기본값대로」에서 빼는 항목은 답으로 받은 행의 열쇠뿐이다.
     「남은 항목 기본값대로」를 받으면 멈춤과 상관없이 기본값으로 정할 항목을 멈춤 질문 파일 차례로 낸다(결정 311·321). 단계 끝
-    멈춤에서는 다시 물을 항목을 그 목록에서 뺀다."""
+    멈춤에서는 다시 물을 항목을, ⑥에서는 '사람 관계:' 항목을 그 목록에서 뺀다(설계 문서 19 15.4.1절)."""
     env = load_stop(answers_path, "답 데이터를")
     if env.get("stop") != stop.get("stop"):
         raise stale("멈춤 표지가 지금 멈춤 질문 파일과 다르다",
@@ -2033,7 +2185,7 @@ def check_answers(rep, stop, stop_path, answers_path):
         nos = skill_default_nos(rep)
         changed = input_changes(rep, {k: v for k, v in kept.items() if str(k) not in nos})
         if changed:
-            raise stale("멈춘 뒤 입력 문서가 바뀌었다", "; ".join(changed))
+            raise stale("멈춘 뒤 입력 문서가 바뀌었다", "; ".join(changed), hint=STALE_INPUT_HINT)
     item = next((u for u in as_list(stop.get("upper")) if isinstance(u, dict)), {})
     now, now_key = key_text(item.get("key")), answer_key(item.get("key"))
     then = next((u for u in as_list(base.get("upper"))
@@ -2070,8 +2222,8 @@ def check_answers(rep, stop, stop_path, answers_path):
             if pick is None and not shown(row.get("free_text")):
                 empty.append("큰 답: 고른 값도 글도 없음")
             elif pick is not None and pick not in as_list(base.get("accept")):
-                outside.append("'key' 없는 행: %s%s" % (pick, "(남은 항목이 없어 받지 않는다. 이 항목의 선택지로 답한다)"
-                                                         if pick == REST else ""))   # 결정 178
+                why = REST_ALL_RECHECK if as_list(base.get("remaining")) else "남은 항목이 없어"     # 결정 178, 작업목록 33-12
+                outside.append("'key' 없는 행: %s%s" % (pick, "(%s 받지 않는다. 이 항목의 선택지로 답한다)" % why if pick == REST else ""))
             elif pick == "나":
                 if base is not stop:  # 사람이 지금 설계를 보지 않고 미리 준 '나'는 받지 않음
                     raise stale("앞 회차를 가리키는 답 '나'는 받지 않는다", "%s: seq %s → %s" % (answers_path, seq, stop["seq"]))
@@ -2148,11 +2300,13 @@ def check_answers(rep, stop, stop_path, answers_path):
     got = {"미리 준 답을 쓰는 항목": used, "다시 물을 항목": asked, "남은 항목의 미리 준 답": ahead}
     if any(blank(r.get("key")) and r.get("choice_id") == REST for r in rows):
         keep = []
-        if stop.get("stop") in STAGE_END:
-            losses = og.required_losses(rep, stop.get("stop"))      # ③ 끝은 6.1절 근거 CQ 칸으로도 가린다(결정 245)
-            keys = [now] + sorted((key_text(k) for k, _ in later.values()), key=str)
-            keep = got[REST_KEEP] = [k for k in keys    # 같은 답에서 사람이 답한 항목은 뺀다(결정 214 사·265)
-                                     if k and k not in answered and not k.startswith("CQ:") and og.loses_required(rep, k, losses)]
+        if stop.get("stop") in STAGE_END:     # 같은 답에서 사람이 답한 항목은 뺀다(결정 214 사·265)
+            keep = got[REST_KEEP] = [k for k in recheck_keys(rep, stop) if k not in answered]
+        elif stop.get("stop") == "s6":
+            keep = [k for k in [now] + [key_text(i) for i, _ in later.values()]
+                    if k and k not in answered and (dri.read_key(k) or ("",))[0] == HUMAN_HEAD]
+            if keep:
+                got[REST_KEEP] = keep
         got[REST_DEFAULT] = [k for k in [now] + [key_text(i) for i, _ in later.values()]    # 결정 311·321. 멈춤 질문 파일 차례
                              if k and k not in answered and k not in keep]
     if changes:
@@ -2491,6 +2645,7 @@ def check_confirm_stage(rep, res, args):
     check_confirm_log(rep, res)
     check_unlisted_rows(rep, res)
     check_guide_answers(rep, res)
+    gate.check_human_approvals(rep, res)
 
 
 def check_confirm_result(rep, res, args):
@@ -2976,7 +3131,7 @@ def read_findings(findings_path):
         return af.read_previous(findings_path, infos=False)["지적"]
     except af.RegenerateError:  # 재생성 경계보다 앞 판. 옛 형식을 읽는 분기는 두지 않는다
         raise InputStop("%s이라 읽지 않는다. 새 폴더에서 생성부터 다시 한다" % af.OLD_OUTPUT, detail=findings_path,
-                        code=OLD_OUTPUT_REGENERATE)
+                        code=OLD_OUTPUT_REGENERATE, hint=REGENERATE_HINT)
     except af.PreviousError as e:
         raise InputStop("검증 분석 결과를 읽지 못했다", detail="%s: %s" % (findings_path, e))
 
@@ -3076,6 +3231,10 @@ BIG_REASON_LEFT = ("한 건씩 정할 항목이 %d건 남았습니다. '가'를 
                    "항목을 사람 확인 없이 기본값으로 정하므로 추천하지 않습니다.")
 BIG_REASON_LOST = ("대상이 사라져 적용하지 못한 지난 답이 %d건 있습니다. '가'로 넘어가면 그 답은 적용하지 않은 채 남고, 바뀐 설계에 "
                    "다시 주려면 '다'로 고칠 곳을 알려 주셔야 합니다.")
+BIG_REASON_HELD = "사람 관계 확인 항목 %d건은 「남은 항목 기본값대로」로도 기본값으로 정하지 않고 한 건씩 여쭙니다."
+HELD_TEXT = "다만 사람 관계 확인 항목 %d건은 기본값으로 정하지 않고 한 건씩 다시 여쭙니다"
+REST_NONE_TEXT = ("「남은 항목 기본값대로」로는 답할 수 없습니다. 이 항목과 남은 항목 %d건이 모두 빼면 필수 CQ가 답 요소나 경로를 잃는 "
+                  "원천 확인 항목이라 기본값으로 정하지 않고 한 건씩 다시 여쭙습니다")
 BIG_WHEN = ("적용하지 못한 지난 답을 다시 주지 않아도 되면", "그 답을 바뀐 설계에 다시 주려면")
 SUMMARY_ROWS = ("개념", "관계", "확인 필요 사항", "제외 항목", "입력 문서 간 불일치")  # ⑥ 요약에 옮기는 2절 행
 INCREMENT_HEAD = "CQ 문서 변경을 설계 리포트만 고쳐 반영했습니다(①~⑤는 다시 하지 않았습니다)."  # 증분 반영 뒤 다시 보인 ⑥ 머리 첫 줄
@@ -3093,7 +3252,19 @@ def big_ask(rep, stop):
     else:
         recommend = [{"when": "", "choice_id": "가"}]
         reason = BIG_REASON_LEFT % n if n else BIG_REASON_NONE
+    held = held_keys(stop)
+    if held:
+        reason += " " + BIG_REASON_HELD % len(held)
     return {"question": BIG_QUESTION[mark], "why": BIG_WHY[mark], "recommend": recommend, "recommend_reason": reason}
+
+
+def held_keys(stop):
+    """⑥ 멈춤 질문 파일의 지금 항목과 남은 항목 가운데 '사람 관계:' 열쇠. 답 대조는 「남은 항목 기본값대로」를 받아도 이 항목을
+    기본값으로 정하지 않으므로(설계 문서 19 15.4.1절) 그 답의 풀이 글이 이 수를 적는다. ⑥ 밖의 멈춤에서는 빈 목록이다."""
+    if stop.get("stop") != "s6":
+        return []
+    rows = [r for r in as_list(stop.get("upper")) + as_list(stop.get("remaining")) if isinstance(r, dict)]
+    return [k for k in (key_text(r.get("key")) for r in rows) if k and (dri.read_key(k) or ("",))[0] == HUMAN_HEAD]
 
 
 def fill_big(rep, data):
@@ -3170,8 +3341,13 @@ def stop_lines(stop):
     rest_text = "%s 모두 기본값으로 정합니다" % rest
     if stop.get("stop") in STAGE_END:     # 결정 193 의 다시 묻기를 풀이에 적는다(결정 212)
         rest_text += ". 다만 빼면 필수 CQ가 답 요소나 경로를 잃는 원천 확인 항목은 기본값으로 빼지 않고 한 건씩 다시 여쭙니다"
+    held = held_keys(stop)
+    if held:     # 답 대조가 이 항목을 기본값으로 정하지 않는다(설계 문서 19 15.4.1절). 앞 조각은 앱이 읽어 그대로 둔다
+        rest_text += ". %s" % HELD_TEXT % len(held)
     words = {**WORD_ANSWERS, "남은 항목 기본값대로": rest_text}
     lines += ["  「%s」: %s" % (a, words[a]) for a in accept if a in words]
+    if stop.get("stop") in STAGE_END and left and REST not in accept:     # fill_accept 가 all_recheck 로 뺐다(작업목록 33-12)
+        lines.append("  " + REST_NONE_TEXT % left)
     return [part for ln in "\n".join(lines).split("\n") for part in wrap(ln)]
 
 
@@ -3367,7 +3543,7 @@ def boundary_lines(stop):
     lines = ["[경계 %s→%s] %s 걸음을 마쳤습니다. %s의 출구 관문(검사 %d건)을 지났습니다."
              % (marks.get(after, after), marks.get(nxt, nxt), names.get(after, after), marks.get(after, after),
                 len(as_list(gate.get("checks")))),
-             "경계 멈춤 정책에 이 경계가 있어 %s 걸음을 열기 전에 멈췄습니다." % names.get(nxt, nxt)]
+             "경계 멈춤 정책이나 다음 경계 멈춤 요청으로 %s 걸음을 열기 전에 멈췄습니다." % names.get(nxt, nxt)]
     prefilled = [p for p in as_list(gate.get("prefilled")) if isinstance(p, dict)]
     if prefilled:
         lines.append("아직 열지 않은 걸음이 맡는 칸에 글이 있습니다(미리 채움 %d건). 판정은 바꾸지 않고 기록만 합니다." % len(prefilled))
@@ -3443,6 +3619,8 @@ WRITERS = {  # 쓰기 종류 → (쓰는 함수(경로, 내용), 쓰지 못했�
     "progress": (pg.write_state, "진행 상태 파일에 이 멈춤을 적지 못했다"),
     "round_copy": (copy_into, "회차 사본을 남기지 못했다"),
     "remove_copies": (remove_tree, "입력 사본 폴더를 지우지 못했다"),
+    "restore_point": (rp.stop_point, "멈춤 되돌림 지점을 남기지 못했다"),
+    "drop_request": (lambda path, _content: pg.drop_request(path), "다음 경계 멈춤 요청 파일을 지우지 못했다"),
 }
 
 
@@ -3520,6 +3698,7 @@ def judge(args, writes):
         check_pattern_basis(rep, res, args.stage)
         sg.judge(args.report, sg.LAST_DESIGN_STEP, rep=rep, res=res, args=args)  # ①~⑤ 출구 관문 검사
         sg.run_checks(sg.DESIGN_GATE_EXTRA, rep, res, args)  # ⑥ 안에서 쓴 2절 건수
+        gate.check_apply_approvals(rep, res)  # --apply 차수만. 생성 차수는 ⑥에서 묻는다(설계 문서 19 15.4절)
         rep, filled = plan_cq_values(rep, args.report, writes) if has_cq_spec(rep) else (rep, False)
         check_cq_filled(rep, res, filled)
         if args.stop_file:
@@ -3527,16 +3706,22 @@ def judge(args, writes):
     elif args.stage == "확인":
         check_confirm_stage(rep, res, args)
         check_personal_data(rep, res)
+    elif args.stage == "멈춤" and args.stop_file and args.answers and reshown_cancel(args.stop_file, args.answers):
+        check_reshown_cancel(rep, res, args, writes)
     elif args.stage == "멈춤":
         if not args.stop_file:
             raise InputStop("검사할 멈춤 질문 파일이 없다", detail="--stop-file")
         stop = check_stop_file(rep, res, args.stop_file, report_sha12(args.report, writes))
         if stop.get("stop") == "s1" and check_cq_spec(rep, res):  # ①에서 사람이 명세에 없는 물음을 본다
             check_cq_quotes(rep, res)
-        progress = check_open_step(res, stop, args.stop_file)
+        progress = check_open_step(res, stop, args.stop_file, args.answers)
+        stale = next((m for m in res.mismatches if m.get("자리") == STOP_HASH), None)
+        command = stale and restore_command(stop, args.stop_file, args.answers)
+        if command:   # 답을 반영하다 끊겨 리포트 해시가 달라졌다(18a 설계 문서 3.8절)
+            stale["할 일"] = RESTORE_TODO % command
         waiting = None if res.blocked() or args.answers else waiting_state(res, progress, args.stop_file)
         if not res.blocked():
-            fill_accept(stop)
+            fill_accept(rep, stop)
             fill_big(rep, stop)
             stop["text_md"] = res.detail["text_md"] = render_stage6(rep, stop)
             text = json_text(stop)
@@ -3561,6 +3746,10 @@ def judge(args, writes):
                     res.detail[ROUND_COPY] = target
                     # 사본을 남긴 뒤에 적어야, 사본을 쓰다 멈춘 검사를 다시 돌릴 때 앞 회차 사본을 덮어쓰지 않는다
                     writes.append(Write("progress", progress, {**state, ROUND_COPY_OF: os.path.basename(args.stop_file)}))
+                if rp.wants_stop_point(stop.get("stop"), state):  # 앞 쓰기를 마친 디스크 상태를 담도록 맨 끝에 둔다
+                    writes.append(Write("restore_point", progress, os.path.basename(args.stop_file)))
+                if pg.request_file(progress):   # 이 멈춤으로 호출이 끝나므로 진행 상태 파일을 쓴 뒤 요청을 지운다(18a 13.5절)
+                    writes.append(Write("drop_request", progress, None))
     else:
         if not args.definition:
             raise InputStop("검증 뒤 관문에 대조할 정의 문서가 없다", detail="--definition")

@@ -594,6 +594,18 @@ def skill_made_reason(lines, findings):
     return "스킬이 만든 정의 문서에 범위 밖 절 %d건, 범위 밖 줄 %d건" % (sections, rows)
 
 
+def skill_made_findings(path):
+    """정의 문서의 지적 가운데 --skill-made 검사를 막는 것(Error 와 범위 밖 줄 DOC-18). 범위 밖 절은 지적 행이 없어 들지 않는다.
+    ⑦ 출구 관문(D-정의문서)이 이 검사를 돌리므로 fix_plan.py 가 --apply 앞에 고르지 않은 지적을 이 목록으로 찾는다(작업목록 33-13).
+    읽지 못하면 di.ReadError, 개념이 없으면 빈 목록이다."""
+    lines = di.read_text(path).splitlines()
+    blocks = read_blocks(lines)
+    if not blocks:
+        return []
+    findings = check(lines, blocks, di.DefinitionIndex(lines), "⚠")
+    return [f for f in findings if f["등급"] == "오류" or f["규칙"] == "DOC-18"]
+
+
 def write_json(body):
     """--json 결과를 표준 출력에 하나 쓴다. 읽는 쪽이 먼저 닫힌 파이프 같은 쓰기 실패면 표준 오류 한 줄을 내고 False.
     표준 출력을 os.devnull 로 돌려 해석기가 끝날 때 버퍼를 다시 비우다 실패하지 않게 한다."""

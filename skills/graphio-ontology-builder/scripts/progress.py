@@ -6,6 +6,7 @@
     python3 scripts/progress.py <진행 상태 파일> pause <all | none | 걸음 식별자[,걸음 식별자…]> [--json]
     python3 scripts/progress.py <진행 상태 파일> wait <멈춤 질문 파일> [--json]
     python3 scripts/progress.py <진행 상태 파일> finish [--count <건수 이름>=<수> …] [--json]
+    python3 scripts/progress.py <진행 상태 파일> restore --answers <답 파일> [--json]
 
 진행 상태 파일은 <작업 폴더>/<이름>-진행.json 이다(작업 폴더와 출력 폴더는 17 설계 문서 21장).
 
@@ -51,7 +52,8 @@ start 의 경계 처리(18 설계 문서 5.2절). 「done[] 비움」이 「늘�
    <이름>-온톨로지-설계-리포트[-N차].md 에 stage_gate.judge(지금 걸음)를 판정 전용으로 돌린다. 리포트가 없거나 걸리면 파일을
    쓰지 않고 종료 1 STAGE_CONTRACT 로 걸린 검사와 내용을 모두 알린다. 판정이 입력 쪽 멈춤으로 끝나면(입력 파일이 바뀌었거나
    재생성 경계보다 앞 판 등) 파일을 쓰지 않고 그 멈춤 코드로 종료 2 다. 지나면 앞 걸음 done 행에 gate 를 붙인다. 새 걸음이
-   pause 에 있고 furthest 보다 표 차례가 뒤이면 stage_gate.pause_file 로 경계 멈춤 파일 <이름>-멈춤-bd-<seq>.json 을 쓰고
+   pause 에 있고 furthest 보다 표 차례가 뒤이거나, 다음 경계 멈춤 요청을 받으면(아래 「다음 경계 멈춤 요청」)
+   stage_gate.pause_file 로 경계 멈춤 파일 <이름>-멈춤-bd-<seq>.json 을 쓰고
    waiting_stop 을 bd, waiting_file 을 그 파일 이름으로 적는다. 이때 지금 걸음은 그대로 두고 새 걸음을 열지 않으며 done 행도
    옮기지 않는다(이어 가는 start 가 옮김). 받은 --count 는 waiting_counts 에 남긴다. 표준 출력에 그 파일의 멈춤 글과
    「멈춤 질문 파일: <경로>」를 내고 종료 0이다(--json 이면 detail 「경계 멈춤 파일」에 경로를 담음).
@@ -60,6 +62,15 @@ start 의 경계 처리(18 설계 문서 5.2절). 「done[] 비움」이 「늘�
 4. 새 걸음이 지금 걸음보다 앞이면 경계로 보지 않고 연다. 새 걸음을 열면 furthest 를 표 차례가 더 뒤인 쪽으로 둔다.
 미리 채움(stage_gate.judge 의 prefilled)은 gate.prefilled 에 기록만 하고 판정을 바꾸지 않는다(결정 361). 관문에 주는
 furthest 는 진행 상태 파일의 furthest 가 생성 걸음이고 지금 걸음보다 뒤이면 그것, 아니면 지금 걸음이다.
+
+다음 경계 멈춤 요청(18a 설계 문서 13장, 작업목록 42-1): 요청 파일은 진행 상태 파일과 같은 폴더의 <이름>-경계멈춤-요청.json
+이다. 부르는 쪽이 --create 호출이 도는 동안 만들고, 이 스크립트는 있는지만 본다(이름은 NFC 로 견주고 내용은 읽지 않음). 받는
+자리는 위 경계 처리 2번 하나다. done 에 생성 걸음이 아닌 행(--apply 의 fix_design)이 있으면 받지 않는다. 요청으로 멈추면
+furthest 를 보지 않으므로 앞 걸음으로 돌아갔다 다시 지나는 경계에서도 멈추고, 경계 멈춤 파일은 정책으로 멈출 때와 같다. 요청은
+그 호출에만 걸린다. 경계 멈춤 파일을 쓴 start, wait, 종료 0으로 끝난 finish 는 진행 상태 파일을 쓴 뒤 요청 파일을 지운다(멈춤
+질문 파일 검사도 기다리는 멈춤을 적은 뒤 지운다). 그 사이에 끊겨 남은 요청은, 기다리던 경계 멈춤을 비우고 걸음을 연 start 가
+요청 파일이 그 경계 멈춤 파일보다 먼저 쓰였을 때 지운다. 지우지 못해도 실패로 보지 않는다. 남은 요청은 다음 경계에서 한 번 더
+멈추게 할 뿐이기 때문이다. pause 와 restore 는 요청 파일을 건드리지 않는다.
 
 pause: 값 all 은 단계 계약 표 1.1절 「경계 멈춤」이 「받음」인 걸음 모두를 표 차례로, none 은 빈 목록으로, 쉼표로 이은 걸음
 식별자는 표 차례로 겹침 없이 적는다. 표에 없거나 「받지 않음」인 걸음(roles, fix_design)이 있으면 파일을 쓰지 않고 종료 2
@@ -81,6 +92,23 @@ publish_outputs.check_record 로 작업 폴더(진행 상태 파일의 폴더)�
 건수와 함께 done 끝에 옮기고 waiting_stop·waiting_file 을 null 로 둔다(stage·stage_key·step 은 그대로). 표준 출력에는
 내지 않는다.
 
+되돌림 지점(18a 설계 문서 3장, restore_point.py 머리 설명): start 가 걸음을 열 때는 진행 상태 파일을 쓰기 앞에 걸음 열기 지점을
+남긴다. 디스크의 진행 상태 파일 JSON(없으면 null)을 되돌릴 상태로, 쓸 상태를 지점 직후 상태로 담는다. 경계 멈춤 파일을 쓰고
+멈추는 start 와 거절·관문 실패로 끝난 start 는 남기지 않는다. 지점을 남기지 못하면 진행 상태 파일을 쓰지 않고 종료 4
+OUTPUT_WRITE_FAILED 다.
+
+restore: 걸음 도중에 끊긴 생성을 마지막 되돌림 지점으로 되돌린다(18a 설계 문서 3.4~3.7절). 모델이 --create --answers 호출마다
+답 대조보다 먼저 부른다. 진행 상태 파일만 보고 끊김을 가르고, 지점의 파일 sha256, 진행 상태 파일 여섯 칸(stage_key·started_at·
+done·furthest·waiting_stop·waiting_file)과 지점 직후 상태, 답 파일의 stop·seq·design_report_sha12 와 지점이 가리키는 멈춤 질문
+파일이 모두 맞을 때만 되돌린다. 처리는 셋이다. 「그대로」는 아무것도 쓰지 않는다. 「멈춤으로 되돌림」과 「걸음 앞으로 되돌림」은
+실행 산출물 묶음에서 지점에 없거나 내용이 다른 파일을 <작업 폴더>/보관/<날짜>/ 로 옮기고(같은 이름이 있으면 -2, -3), 지점에 있는데
+없는 파일을 복사해 넣은 뒤, 진행 상태 파일을 지점의 state_target 으로 쓴다. 다른 파일만 옮기고 복사하므로 같은 명령을 다시
+불러도, 도중에 끊긴 뒤 다시 불러도 같은 상태로 끝난다. 진행 상태 파일이 이미 걸음 열기 지점의 상태이면 같은 처리를 내고 묶음만
+다시 맞춘다. 다만 그때 답 파일의 rows 가 그 지점으로 처음 되돌린 restore 가 받은 답(지점 폴더의 answer.json)과 다르면 「그대로」다
+(restore_point.py 머리 설명, 작업목록 33-5). 표준 출력에 「[처리] 까닭」, 옮긴 파일 건수와 보관 폴더, 걸음 앞으로 되돌렸으면
+「다음 명령: <같은 start>」를 낸다(--json 이면 detail 「처리」·「까닭」·「되돌림 지점」·「옮긴 파일」·「보관 폴더」·「다음 명령」). 진행 상태 파일이나 답 파일을 읽지
+못하면 종료 2 PROGRESS_INPUT, 옮기거나 쓰지 못하면 종료 4 OUTPUT_WRITE_FAILED 다.
+
 쓰기: 같은 폴더의 임시 파일에 쓴 뒤 os.replace 로 바꿔 넣는다. 거절·멈춤에서는 파일을 바꾸지 않는다.
 
 종료 코드: 0 통과(경계 멈춤 파일을 쓰고 멈춘 경우 포함), 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED)과 출구
@@ -100,6 +128,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import tempfile
 import unicodedata
 
@@ -108,6 +137,7 @@ import stage_contract as sc
 
 COUNT_SLOT = "<n>건"   # 진행 표지 문구의 건수 자리(references/stage-contract.md 1.1절 표의 `<n>건`. 칸을 읽을 때 백틱은 뗀다)
 PROGRESS_SUFFIX = "-진행.json"
+REQUEST_SUFFIX = "-경계멈춤-요청.json"   # 다음 경계 멈춤 요청 파일(18a 설계 문서 13.3절)
 NUMBER = re.compile(r"[0-9]+")
 BOUNDARY = "bd"   # 경계 멈춤 표지(references/stage-contract.md 1.3절)
 ALL, NONE = "all", "none"   # pause 값
@@ -277,7 +307,8 @@ def start(state, contract, args, path):
             if skip == 1:
                 gate = exit_gate(state, contract, path, here, gen)
                 furthest = state.get("furthest")
-                if step.key in state["pause"] and (furthest not in order or order[step.key] > order[furthest]):
+                if step.key in state["pause"] and (furthest not in order or order[step.key] > order[furthest]) \
+                        or all(r.get("stage_key") in gen for r in state["done"]) and request_file(path):
                     return pause_here(state, contract, path, here, step.key, gate, counts)
         if here is not None and not finished(state):
             row = {"stage": state["stage"], "stage_key": here, "counts": counts}
@@ -316,6 +347,29 @@ def name_of(path):
     if not base.endswith(PROGRESS_SUFFIX) or base == PROGRESS_SUFFIX:
         raise Stop("진행 상태 파일 이름이 '<이름>%s' 형식이 아니다: %s" % (PROGRESS_SUFFIX, path))
     return os.path.dirname(os.path.abspath(path)), base[:-len(PROGRESS_SUFFIX)]
+
+
+def request_file(path):
+    """진행 상태 파일 옆에 있는 다음 경계 멈춤 요청 파일의 경로. 없거나 진행 상태 파일 이름이 '<이름>-진행.json'이 아니면 None."""
+    base = unicodedata.normalize("NFC", os.path.basename(path))
+    if not base.endswith(PROGRESS_SUFFIX) or base == PROGRESS_SUFFIX:
+        return None
+    work, want = os.path.dirname(os.path.abspath(path)), base[:-len(PROGRESS_SUFFIX)] + REQUEST_SUFFIX
+    try:
+        names = os.listdir(work)
+    except OSError:
+        return None
+    return next((os.path.join(work, f) for f in names if unicodedata.normalize("NFC", f) == want), None)
+
+
+def drop_request(path, older_than=None):
+    """요청 파일을 지운다. older_than 을 받으면 요청 파일이 그 파일보다 먼저 쓰였을 때만 지운다. 지우지 못해도 실패로 보지 않는다."""
+    found = request_file(path)
+    try:
+        if found and (older_than is None or os.stat(found).st_mtime_ns < os.stat(older_than).st_mtime_ns):
+            os.unlink(found)
+    except OSError:
+        pass
 
 
 def design_report(path):
@@ -449,18 +503,55 @@ def check_copied(path):
         raise err
 
 
+def start_args(args):
+    """되돌린 뒤 같은 start 를 다시 부를 인자 목록."""
+    out = ["start", args.key] + (["--n", args.n] if args.n is not None else [])
+    for item in args.count or ():
+        out += ["--count", item]
+    return out + (["--new-round"] if args.new_round else [])
+
+
+def state_text(state):
+    return json.dumps(state, ensure_ascii=False, indent=2) + "\n"
+
+
 def write_state(path, state):
     """같은 폴더의 임시 파일에 쓴 뒤 바꿔 넣는다. 쓰다 실패하면 임시 파일을 남기지 않는다."""
     tmp = None
     try:
         fd, tmp = tempfile.mkstemp(prefix=".progress-", suffix=".json", dir=os.path.dirname(os.path.abspath(path)))
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+            f.write(state_text(state))
         os.replace(tmp, path)
     except OSError as e:
         if tmp and os.path.exists(tmp):
             os.unlink(tmp)
         raise WriteFail("진행 상태 파일을 쓰지 못했다: %s (%s)" % (path, e.strerror or e))
+
+
+def restore(path, answers):
+    """restore 하위 명령. (사람용 글, message_ko, detail 칸)."""
+    import restore_point as rp
+    verdict, box, moved = rp.restore(path, *rp.answer_parts(answers))
+    point = verdict.point or {}
+    command = None
+    if verdict.action == rp.TO_START:
+        command = " ".join(["python3 scripts/progress.py"] + [shlex.quote(a) for a in [path] + point["start_args"]])
+    head = "[%s] %s" % (verdict.action, verdict.reason)
+    if verdict.action != rp.STAY:
+        mark = next((s.mark for s in contract().steps if s.key == point["step"]), "")
+        head = {rp.TO_START: "[되돌림] %s %s 걸음이 끝나지 않고 끊겼다. 이 걸음을 연 start 바로 앞으로 되돌렸다.",
+                rp.TO_STOP: "[되돌림] %s %s 걸음이 멈춤 '%s'의 답을 반영하다 끊겼다. 이 멈춤을 적은 바로 뒤로 되돌렸다."}[verdict.action] \
+            % ((mark, point["step"]) + ((point["stop_file"],) if verdict.action == rp.TO_STOP else ()))
+    lines = [head]
+    if verdict.action != rp.STAY:
+        lines.append("옮긴 파일 %d건%s" % (len(moved), ": %s" % box if box else ""))
+    if command:
+        lines.append("다음 명령: %s" % command)
+    where = verdict.point_dir and os.path.join(os.path.dirname(path), os.path.relpath(verdict.point_dir, name_of(path)[0]))
+    more = {"처리": verdict.action, "까닭": verdict.reason, "되돌림 지점": where, "옮긴 파일": moved, "보관 폴더": box,
+            "다음 명령": command}
+    return "\n".join(lines), "%s: %s" % (verdict.action, verdict.reason), more
 
 
 def build_parser():
@@ -478,7 +569,9 @@ def build_parser():
     w.add_argument("stop_file", metavar="<멈춤 질문 파일>")
     f = sub.add_parser("finish", help="지금 걸음을 'done[]' 끝에 옮긴다")
     f.add_argument("--count", action="append", metavar="<건수 이름>=<수>", help="지금 걸음에서 센 건수")
-    for p in (s, pz, w, f):
+    r = sub.add_parser("restore", help="끊긴 걸음을 마지막 되돌림 지점으로 되돌린다")
+    r.add_argument("--answers", required=True, metavar="<답 파일>", help="끊긴 호출이 받은 답 파일")
+    for p in (s, pz, w, f, r):
         p.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다")
     return ap
 
@@ -502,9 +595,16 @@ def main(argv):
         as_json, path, line, more = args.json, args.progress, None, {}
         if args.cmd == "start":
             table = contract()
+            before = read_json(path, "진행 상태 파일을") if os.path.exists(path) else None
             state = read_state(path)
+            waited = state.get("waiting_file") if state.get("waiting_stop") == BOUNDARY else None
             line, stopped = start(state, table, args, path)
+            if not stopped:
+                import restore_point as rp
+                rp.start_point(path, start_args(args), before, state)
             write_state(path, state)
+            if stopped or waited:   # 경계 멈춤으로 끝나는 호출의 요청, 그 멈춤 뒤 지우기 전에 끊겨 남은 요청(18a 13.5절)
+                drop_request(path, None if stopped else os.path.join(os.path.dirname(os.path.abspath(path)), waited))
             if stopped:
                 message, more = "경계 멈춤 파일을 쓰고 멈췄다", {"경계 멈춤 파일": stopped}
                 if as_json:
@@ -522,7 +622,12 @@ def main(argv):
             state = read_state(path)
             wait(state, args.stop_file, marks)
             write_state(path, state)
+            drop_request(path)
             message = "기다리는 멈춤을 진행 상태 파일에 적었다"
+        elif args.cmd == "restore":
+            line, message, more = restore(path, args.answers)
+            if as_json:   # 사람용 글은 detail 칸으로 대신한다
+                line = None
         else:
             state = read_state(path, must=True)
             if finish(state, args, path):
@@ -530,6 +635,7 @@ def main(argv):
                 message = "지금 걸음을 'done' 끝에 옮겼다"
             else:
                 message = "지금 걸음이 이미 'done'에 있어 진행 상태 파일을 바꾸지 않았다"
+            drop_request(path)
     except Stop as e:
         print("진행 상태 파일을 쓰지 않았다: %s" % e, file=sys.stderr)
         emit(as_json, path, e.exit, e.code, str(e), e.hint, more=e.detail)

@@ -6,6 +6,8 @@
                                              [--from <받은 파일>] [--name <이름>]
     python3 scripts/publish_outputs.py copy <작업 폴더> <출력 폴더> --name <이름>
     python3 scripts/publish_outputs.py check <작업 폴더> --name <이름>
+    python3 scripts/publish_outputs.py result <작업 폴더> --name <이름> --mode <create|note|apply|verify> --status <상태>
+    python3 scripts/publish_outputs.py result-check <실행 결과 파일>
 
 작업 폴더는 모든 차수의 문서와 작업 파일(회차 사본, 멈춤 질문 파일, 진행 상태 파일, 수정 요청서·계획서, 실행 결과
 파일, 입력 사본, 이름 대응표, 출력 기록 파일)을 담는 원본이다. 출력 폴더는 작업 폴더와 같은 위 폴더 아래에 있고,
@@ -83,11 +85,23 @@ check: 출력 기록 파일이 없거나 읽지 못하거나 형식이 맞지 �
 폴더에서 출력 기록 파일이 있는 다른 이름도 check_other_records 로 본다(결정 259). 작업 폴더에 차수 문서가 하나도 남지
 않은 다른 이름은 보지 않는다(결정 283).
 
+result: 실행 결과 파일 <이름>-실행결과-<N>차.json 의 경로를 정한다(references/run-result-format.md 3장, 작업목록 33-11).
+실행 결과 파일을 쓰기 바로 앞의 작업 폴더를 보고, 남은 실행 결과 파일의 번호는 보지 않는다. --note 는 검증 분석 결과가 있는
+가장 높은 차수다. status 가 완료이면 그 실행이 낸 차수(검증 분석 결과가 있는 가장 높은 차수)다. 완료가 아닌 --create 는 진행
+상태 파일 waiting_stop 이 overwrite(덮어쓰기 확인)이면 1, 아니면 설계 리포트·정의 문서·수정 요청서 차수 가운데 가장 높은 값
+(없으면 1)이다. 완료가 아닌 --apply·--verify 는 설계 리포트나 정의 문서의 가장 높은 차수가 검증 분석 결과보다 높으면 그 차수,
+출력 기록의 round 가 검증 분석 결과보다 낮으면(검증 분석 결과를 쓰고 출력하지 못함) 검증 분석 결과 차수, 둘 다 아니면 검증 분석
+결과 차수에 1을 더한 값이다. 결과 JSON 은 file·round·mode·status·까닭이다.
+result-check: 끝 검사. 쓴 실행 결과 파일의 mode·status 와 그 파일의 폴더로 result 와 같이 번호를 다시 정해 견준다. 파일 이름이
+'<이름>-실행결과-<N>차.json' 이 아니거나, JSON 객체로 읽지 못하거나, mode·status 가 네 명령과 여섯 상태의 값이 아니거나(안내
+호출의 빈 mode 포함), 번호가 다르면 종료 코드 1, GATE_FAILED 로 막고 detail 에 맞는 이름을 낸다.
+
 출력: 표준 출력에 JSON 하나. 통과하면 code null, message_ko 와 결과 칸이고, 거절·멈춤이면 code·message_ko·
 model_hint·detail 이다. where 가 폴더를 정한 뒤 EXTERNAL_DESIGN_CHANGE 로 멈추면 통과 결과와 같은 work_dir·output_dir·
 started_at·outputs 도 담는다(결정 283). 거절·멈춤은 표준 오류에도 사람용 한 줄을 낸다. 글을 자르거나 목록을 접지 않는다.
 
-종료 코드: 0 통과, 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED), 2 두 폴더를 정하지 못함(FOLDER_INPUT)이나
+종료 코드: 0 통과, 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED)이나 실행 결과 파일 번호·형식이 규칙과 다름
+(GATE_FAILED, result-check), 2 두 폴더를 정하지 못함(FOLDER_INPUT, 인자 잘못 포함)이나
 옛 차수를 바탕으로 고친 정의 문서를 받음(EXTERNAL_DESIGN_CHANGE), 3 처리하지 못한 예외(SKILL_UNEXPECTED), 4 출력 쓰기 실패(OUTPUT_WRITE_FAILED).
 """
 import argparse
@@ -152,6 +166,15 @@ BROKEN_HINT = ("출력 기록 파일을 작업 폴더 안 보관/<YYYY-MM-DD>/ �
 SCALE_HEAD = "## 규모"
 DATE_DIR = re.compile(r"\d{4}-\d{2}-\d{2}")
 REPORT_HOW = "스킬은 이 문서를 다시 읽지 않으므로 고친 뜻을 '--note'로 요청한다"
+# 실행 결과 파일의 mode·status 값(run-result-format.md 3장)과 이름, 번호를 정할 때 보는 파일
+RESULT_MODES = ("--create", "--note", "--apply", "--verify")
+RESULT_STATUSES = ("완료", "멈춤 대기", "입력 필요", "실패(스킬 쪽)", "실패(환경)", "중단")
+DONE = "완료"
+RESULT_NAME = re.compile(r"(.+)-실행결과-([1-9]\d*)차\.json")
+REQUEST_NAME = r"%s-온톨로지-수정-요청-([1-9]\d*)차\.json"
+OVERWRITE = "overwrite"     # 덮어쓰기 확인 멈춤 표지(design-report-review.md 4.1)
+RESULT_HINT = ("그 파일을 detail 「맞는 이름」으로 옮겨 쓰고(같은 이름이 있으면 덮어쓴다) 'result-check'를 다시 부른다. 실행 결과 파일 "
+               "이름은 'publish_outputs.py result'가 낸 file 을 쓰고, 작업 폴더에 남은 실행 결과 파일의 번호로 정하지 않는다")
 
 
 class Stop(Exception):
@@ -184,6 +207,12 @@ class OldBase(Stop):
     exit, code = 2, "EXTERNAL_DESIGN_CHANGE"
     hint = ("검사하지 않는다. detail의 두 차이와 바탕 뒤 스킬 수정 기록을 결과 보고에 보이고, 출력 폴더의 지금 정의 문서에 같은 "
             "정비를 다시 해 '--verify'로 넘기거나 바꾼 뜻을 '--note'로 요청하라고 안내한다. 실행 결과 status는 '입력 필요'다")
+
+
+class ResultMisnamed(Stop):
+    """끝 검사(result-check)에서 실행 결과 파일의 이름·번호·mode·status 가 규칙과 다르다."""
+    exit, code = 1, "GATE_FAILED"
+    hint = RESULT_HINT
 
 
 class Parser(argparse.ArgumentParser):
@@ -1126,6 +1155,63 @@ def check_other_records(work, name):
                              "그 이름을 더 쓰지 않으면 남은 차수 문서를 모두 보관 폴더로 옮긴다. 같은 이름이 이미 있으면 덮어쓰지 않고 확장자 앞에 -2, -3을 붙인다(결정 312)")
 
 
+# ── 실행 결과 파일 이름 ─────────────────────────────────────────────────────────────
+
+def result_file(work, name, n):
+    return os.path.join(work, "%s-실행결과-%d차.json" % (name, n))
+
+
+def result_round(work, name, mode, status):
+    """(실행 결과 파일의 <N>, 까닭). 실행 결과 파일을 쓰기 바로 앞의 작업 폴더로 정한다(run-result-format.md 3장).
+    남은 실행 결과 파일의 번호는 보지 않는다."""
+    files = round_files(work, name)
+    last = max(files["검증 분석 결과"], default=0)
+    if mode == "--note":
+        return max(last, 1), "--note 가 읽은 검증 분석 결과의 차수(작업 폴더에서 가장 높은 차수)"
+    if status == DONE:
+        return max(last, 1), "완료한 실행이 낸 차수(검증 분석 결과가 있는 가장 높은 차수)"
+    made = max(set(files["설계 리포트"]) | set(files["정의 문서"]), default=0)
+    if mode == "--create":
+        progress = _load(os.path.join(work, name + PROGRESS_SUFFIX)) or {}
+        if progress.get("waiting_stop") == OVERWRITE:
+            return 1, "덮어쓰기 확인을 기다리거나 그 답을 받은 생성은 앞 산출물을 보관한 뒤 1차부터 낸다"
+        asked = REQUEST_NAME % re.escape(nfc(name))
+        requests = [int(m.group(1)) for m in (re.fullmatch(asked, n) for n in names(work)) if m]
+        return max([made, 1] + requests), "이 생성이 내는 차수(설계 리포트·정의 문서·수정 요청서의 가장 높은 차수)"
+    if made > last:
+        return made, "이 명령이 쓰기 시작한 차수(검증 분석 결과보다 높은 설계 리포트·정의 문서의 차수)"
+    record = _load(record_path(work, name))
+    copied = record.get("round") if record and _positive(record.get("round")) else None
+    if copied is not None and copied < last:
+        return last, "출력 폴더에 아직 내지 않은 검증 분석 결과의 차수"
+    return last + 1, "산출물을 내기 전에 끝나 작업 폴더의 마지막 차수에 1을 더한 차수"
+
+
+def check_result(path):
+    """끝 검사. 쓴 실행 결과 파일의 mode·status 와 그 폴더로 번호를 다시 정해 파일 이름의 번호와 견준다."""
+    path = os.path.abspath(path)
+    m = RESULT_NAME.fullmatch(nfc(os.path.basename(path)))
+    if m is None:
+        raise ResultMisnamed("실행 결과 파일 이름이 '<이름>-실행결과-<N>차.json' 형식이 아니다", {"실행 결과 파일": path})
+    try:
+        with open(path, encoding="utf-8") as f:
+            body = json.load(f)
+    except (OSError, ValueError) as e:
+        raise ResultMisnamed("실행 결과 파일을 JSON 으로 읽지 못했다", {"실행 결과 파일": path, "까닭": str(e)})
+    mode, status = (body.get("mode"), body.get("status")) if isinstance(body, dict) else (None, None)
+    if mode not in RESULT_MODES or status not in RESULT_STATUSES:
+        raise ResultMisnamed("실행 결과 파일의 mode·status 가 네 명령과 여섯 상태의 값이 아니다. 안내 호출과 FOLDER_INPUT 으로 "
+                             "거절한 실행의 실행 결과 파일은 이 검사가 받지 않는다",
+                             {"실행 결과 파일": path, "mode": mode, "status": status})
+    work, name, written = os.path.dirname(path), m.group(1), int(m.group(2))
+    n, why = result_round(work, name, mode, status)
+    if n != written:
+        raise ResultMisnamed("실행 결과 파일 번호 %d차가 규칙의 %d차와 다르다" % (written, n),
+                             {"실행 결과 파일": path, "mode": mode, "status": status, "적힌 차수": written, "맞는 차수": n,
+                              "맞는 이름": result_file(work, name, n), "까닭": why})
+    return {"code": None, "passed": True, "message_ko": "실행 결과 파일 번호가 규칙과 맞다", "file": path, "round": n, "까닭": why}
+
+
 # ── 명령줄 ─────────────────────────────────────────────────────────────────────
 
 def build_parser():
@@ -1144,6 +1230,13 @@ def build_parser():
     k = sub.add_parser("check", help="출력 기록 파일이 마지막 차수와 맞는지 본다")
     k.add_argument("work", metavar="<작업 폴더>")
     k.add_argument("--name", required=True, metavar="<이름>")
+    r = sub.add_parser("result", help="실행 결과 파일 이름을 정한다")
+    r.add_argument("work", metavar="<작업 폴더>")
+    r.add_argument("--name", required=True, metavar="<이름>")
+    r.add_argument("--mode", required=True, choices=[m[2:] for m in RESULT_MODES], help="명령 이름에서 '--'를 뗀 값")
+    r.add_argument("--status", required=True, choices=RESULT_STATUSES)
+    e = sub.add_parser("result-check", help="쓴 실행 결과 파일의 번호가 규칙과 맞는지 본다")
+    e.add_argument("file", metavar="<실행 결과 파일>")
     return ap
 
 
@@ -1178,6 +1271,13 @@ def run(argv):
         res = copy(args.work, args.out, args.name)
         res["message_ko"] = "%d차 문서를 출력 폴더에 복사하고 출력 기록 파일을 썼다" % res["round"]
         return res
+    if args.cmd == "result":
+        work, name, mode = os.path.abspath(args.work), nfc(args.name), "--" + args.mode
+        n, why = result_round(work, name, mode, args.status)
+        return {"code": None, "message_ko": "실행 결과 파일 이름을 정했다", "file": result_file(work, name, n), "round": n,
+                "mode": mode, "status": args.status, "까닭": why}
+    if args.cmd == "result-check":
+        return check_result(args.file)
     work = os.path.abspath(args.work)
     rec = check_record(work, args.name)
     out = os.path.join(os.path.dirname(work), os.path.basename(os.path.normpath(os.path.join(work, rec["output_dir"]))))

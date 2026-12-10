@@ -304,6 +304,7 @@ def w_exit(rep, res, args):
     cdr.check_confirm_result(rep, res, args)
     cdr.check_confirm_log(rep, res)
     cdr.check_guide_answers(rep, res)
+    pg.check_human_approvals(rep, res)
 
 
 def _definition(rep, args):
@@ -481,8 +482,9 @@ CHECKS = (
           "`_check_relations` 와 같고, 7절 근거 CQ가 4절 번호를 가리킨다", l_relations),
     Check("relations", "verify", "L-방향", "7절 방향과 5.1절 응답 경로", "`_check_directions` 와 같다",
           _plain(pg.check_directions)),
-    Check("relations", "verify", "L-짝", "7절 출발·도착·연결 속성이 같은 관계(짝 관계)",
-          "정방향 관계와 역방향 관계가 하나씩까지이고 둘의 관계유형이 같다. `_check_pairs` 와 같다", _plain(pg.check_pairs)),
+    Check("relations", "verify", "L-짝", "7절에서 같은 연결(두 개념과 두 연결 속성)을 잇는 관계(짝 관계)",
+          "정방향 관계와 역방향 관계가 하나씩까지이고 둘의 출발·도착 자리와 관계유형이 같다. 출발과 도착을 맞바꿔 같은 연결을 "
+          "잇는 관계도 같은 연결로 센다. `_check_pairs` 와 같다", _plain(pg.check_pairs)),
     Check("relations", "verify", "L-이름", "7절 관계 이름",
           "글자까지 겹치는 이름이 없다. 방향이 `UNIDIRECTIONAL` 이면 공백을 뺀 이름이 `<출발 개념>_`, `REVERSE_DIRECTIONAL` 이면 "
           "`<도착 개념>_` 으로 시작하고 뒤에 글자가 있다. 방향 근거가 12절과 맞는 사람 표기인 관계와 방향이 두 값 밖인 관계는 "
@@ -498,7 +500,8 @@ CHECKS = (
     Check("review", "verify", "W-건수", "2절 건수 행", "센 수와 같다", _cdr("check_summary_counts")),
     Check("review", "verify", "W-CQ확인값", "4절 CQ 확인 값 묶음",
           "쓰지 않고 다시 계산해 묶음과 견준다. 묶음이 없으면 견주지 않는다", w_cq_values),
-    Check("review", "verify", "W-출구", "2절 설계안 확인, 12절 설계안 확인 행과 일괄 승인 행, 9.3절 행마다 `가이드:` 요청",
+    Check("review", "verify", "W-출구", "2절 설계안 확인, 12절 설계안 확인 행과 일괄 승인 행, 9.3절 행마다 `가이드:` 요청, "
+          "확인할 문제가 있는 사람 관계마다 `사람 관계:` 승인 행",
           "관문 2와 같은 판정이다. `입력-사본/` 은 지우지 않는다", w_exit),
     Check("describe", "verify", "D-정의문서", "정의 문서",
           "파일이 있고 `check_design_doc.py --skill-made` 를 `--stats` 없이 돌린 종료 코드가 0이다", d_document),
@@ -588,7 +591,7 @@ def pause_file(report, gate, after, nxt, work, name):
     if res.blocked():
         raise RuntimeError("경계 멈춤 파일 칸이 멈춤 질문 파일 검사를 지나지 못했다: %s" % json.dumps(
             {"빠짐": res.missing, "어긋남": res.mismatches}, ensure_ascii=False))
-    cdr.fill_accept(data)
+    cdr.fill_accept(rep, data)
     data["text_md"] = cdr.render_stage6(rep, data)
     fd, tmp = tempfile.mkstemp(prefix=".bd-", suffix=".json", dir=work)
     try:

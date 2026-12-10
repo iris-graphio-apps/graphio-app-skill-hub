@@ -201,6 +201,7 @@ python3 scripts/analyze_findings.py \
 | `--prev-design` | 앞 차수 설계 리포트 | 자동으로 찾음 |
 | `--prev-report` | 앞 차수 검증 리포트 | 자동으로 찾음 |
 | `--prev-analysis` | 앞 차수 검증 분석 결과 | 자동으로 찾음 |
+| `--inputs` | 입력 목록 파일(`inputs.json`). 두 폴더를 정함 | [`../SKILL.md`](../SKILL.md) 2.8 표의 다른 행대로 두 폴더를 정함 |
 
 - 일반 설계의 표기 `--cq`·`--ref`·`--style`·`--format`도 함께 받는다. 주면 앞 차수에 적힌 경로 대신 그것을 쓴다.
 - `--out`·`--work`는 받은 정의 문서의 폴더로 작업 폴더와 출력 폴더를 정하지 못할 때 준다([`../SKILL.md`](../SKILL.md) 2.8). `<N>차` 산출물은 늘 앞 차수 산출물이 있는 작업 폴더에 쓴다(5.8). 다른 폴더에 쓰면 다음 차수 자동 찾기가 짝을 찾지 못한다.
@@ -346,7 +347,7 @@ python3 scripts/analyze_findings.py \
 
 ### 5.9 결과 보고
 
-결과 보고와 실행 결과 파일(`<이름>-실행결과-<N>차.json`, mode는 `--verify`)은 [`run-result-format.md`](run-result-format.md)의 결과 보고 차례(산출물 표 → 검증 분석 결과 요약 → 사람이 정할 일 → 다음 할 일 → 경고)와 칸을 따른다. 종료 코드와 status는 [`stop-catalog.md`](stop-catalog.md) 표를 따른다. 검증만 모드에만 있는 항목과 그 자리는 아래와 같다.
+결과 보고와 실행 결과 파일(`<이름>-실행결과-<N>차.json`, mode는 `--verify`)은 [`run-result-format.md`](run-result-format.md)의 결과 보고 차례(산출물 표 → 검증 분석 결과 요약 → 사람이 정할 일 → 다음 할 일 → 경고)와 칸을 따른다. 실행 결과 파일 이름은 `scripts/publish_outputs.py result`가 정하고 쓴 뒤 `result-check`를 부른다(같은 문서 3장). 종료 코드와 status는 [`stop-catalog.md`](stop-catalog.md) 표를 따른다. 검증만 모드에만 있는 항목과 그 자리는 아래와 같다.
 
 1. 산출물 표(차례 1): 이번 차수 산출물(정의 문서·설계 리포트·검증 리포트·검증 분석 결과 `<N>차`)의 경로를 이번 실행에서 실제로 파일을 쓴 차례대로 적음. 찾은 경로와 되살린 옵션(앞 차수 산출물 셋, 입력 문서, `--warn-mark`·converter 여부·`--required-grade`, 검증 분석에 준 `--design-report`)을 표 아래에 적음
 2. 검증 분석 결과 요약(차례 2): 등급별 건수(Error·Warning·Info), 대조 건수('해소'·'유지'·'신규'·'기준 변경'·'확인 불가'), 바뀐 자리(설계 리포트 2절 `※ 외부 수정`·`※ 스킬 수정` 주석을 요지로 줄이지 않고 원문 그대로 모두 적음. 사람이 고친 요소에서 신호표의 신호가 보였으면 함께 적음)

@@ -39,12 +39,15 @@
              요청의 보류 이유, '보류(문서 보강 필요)'의 입력 묶음, '삭제' 요청의 삭제 기록) 계획 기준 확인 값을 쓰고 두 보기를
              그린다. 요청서의 plan 이 비었으면 이 계획서로, '보류(문서 보강 필요)'의 hold_inputs·hold_input_sha12 가
              비었으면 보류 때 입력 묶음의 입력 No.와 해시로 채운다(옛 요청서 행의 hold_input_paths 는 경로로 채운다). 이때 바꿀 입력
-             hold_change_inputs 의 No.만 센 해시를 hold_change_sha12 에 함께 채우고, 바꿀 입력이 없으면 PLAN_FORM 이다(결정 283 (가)). 막는 행('결정 필요'·'수정 불가' 행과 승인된 재생성 요청)이
-             있어도 기록하고 detail 「막는 행」에 낸다. hop_pick 고른 값을 마지막 답 글의 「P-<n> <기호>」와 견줄 때 행의 관계가
+             hold_change_inputs 의 No.만 센 해시를 hold_change_sha12 에 함께 채우고, 바꿀 입력이 없으면 PLAN_FORM 이다(결정 283 (가)). 막는 행('결정 필요'·'수정 불가' 행, 승인된 재생성 요청,
+             ⑦ 출구 관문을 막는 고르지 않은 지적)이 있어도 기록하고 detail 「막는 행」에 낸다. 고르지 않은 지적은 기준 정의 문서를
+             check_design_doc.py --skill-made 처럼 검사해 막는 지적(Error 와 범위 밖 줄 DOC-18) 가운데 검증 분석 결과에 있으면서
+             출처가 이 차수 그 지적 번호이고 규칙이 같은 요청(삭제 아님)이 없는 것이다. 받는 쪽이 고르지 않은 지적은 --apply 가 고치지
+             않아 ⑦ 출구 관문(D-정의문서)에서 반드시 멈추기 때문이다(작업목록 33-13). hop_pick 고른 값을 마지막 답 글의 「P-<n> <기호>」와 견줄 때 행의 관계가
              '대체 P-<n>'이 아니면 6절의 끝낸 계획 No. 고리를 거슬러 「결정할 것」 행을 찾는다(결정 314·330). 계획서 no_change 는
              기준 설계 리포트 2절 원천 참고 범위가 1이고 출처가 '입력 변경'이고 3절 역할이 원천 역할인 요청만 받는다(결정
              329·343, 3절에 없는 새 문서는 역할을 보지 않음). 다시 돌려도 파일 바이트가 같다
-    check    --apply 시작 검사. 파일을 쓰지 않는다
+    check    --apply 시작 검사. 파일을 쓰지 않는다. 막는 행(record 와 같은 목록)이 있으면 PLAN_REGENERATE 나 PLAN_UNRESOLVED 다
     carry    --apply 차례 6. 계획서 N차를 받아 보류 요청과 '다음 차수로 미룸' 행의 요청을 상태째 ID 그대로 요청서 N+1차로
              옮기고, '가능' 행이 맡은 요청을 요청서 N+1차 applied[] 에, '가능' 행을 계획서 N+1차 past_plans[] 에 '반영'으로
              적는다. --no-apply 면(검증만 모드나 재생성이 올린 차수) 계획서가 아니라 요청서 N차를 받아 옮기기만 하고 반영 기록과
@@ -109,7 +112,7 @@ add·record·check·resolve·drop 은 가장 높은 검증 분석 결과 차수�
 멈춤 코드(--json 의 code, 통과하면 null)
     PLAN_FORM              1  요청서·계획서 JSON 이나 더할 행의 칸·조건이 맞지 않는다(add·record·check·carry·log·regen·view)
     PLAN_CARRY             1  앞 차수 요청서의 보류 요청이 다음 차수 요청서로 옮겨지지 않았다(add·record·check·resolve·drop)
-    PLAN_UNRESOLVED        1  답이 없는 '결정 필요' 행이나 '수정 불가' 행이 남았다(check)
+    PLAN_UNRESOLVED        1  답이 없는 '결정 필요' 행이나 '수정 불가' 행, ⑦ 출구 관문을 막는 고르지 않은 지적이 남았다(check)
     PLAN_EMPTY             1  '가능' 행이 없다(check)
     PLAN_REGENERATE        1  생성부터 다시 하기로 승인한 요청이 있다(check)
     PLAN_STALE             2  기록 뒤 계획서·요청서·두 보기·앞 차수 산출물·CQ 문서·입력 문서가 바뀌었거나 더 높은 차수 검증 분석
@@ -148,8 +151,10 @@ import design_report_index as dri  # 설계 리포트 문서 정보 표·입력 
 import input_delta as idl          # 입력 사본 폴더 이름(COPIES). 그 모듈은 이 모듈을 불러오지 않는다
 import option_gate as og           # 12절 적용 상태·① 명세에 없는 물음의 닫힌 값(결정 264). 그 모듈은 함수 안에서만 이 모듈을 부른다
 import publish_outputs as po       # 같은 파일 판단(same·path_key, 결정 282). 그 모듈은 이 모듈을 불러오지 않는다
-import analyze_findings as af      # 검증 분석 결과 문서 정보 표
+import analyze_findings as af      # 검증 분석 결과 문서 정보 표와 3절 지적(read_previous)
+import check_design_doc as cdd     # ⑦ 출구 관문을 막을 지적(skill_made_findings, 작업목록 33-13)
 import rule_catalog as rc          # 스킬 판본과 재생성 경계
+import progress as pg              # 다음 경계 멈춤 요청 파일 지우기(record). check_design_report 가 먼저 불러 둔다
 
 EXIT_PASS, EXIT_BLOCKED, EXIT_INPUT, EXIT_SKILL, EXIT_ENV = 0, 1, 2, 3, 4
 PLAN_FORM, PLAN_UNRESOLVED, PLAN_EMPTY, PLAN_STALE = "PLAN_FORM", "PLAN_UNRESOLVED", "PLAN_EMPTY", "PLAN_STALE"
@@ -174,6 +179,20 @@ CQ_NUMBER_SOURCE = "CQ 변경(CQ 번호)"     # CQ 번호마다 낸 명세 비�
 INPUT_SOURCE = "입력 변경"                # 계획서 no_change 가 받는 요청의 출처(결정 329)
 SOURCES = ("사람 요청", "CQ 변경(CQ 번호)", "CQ 변경(CQ 문서)", "입력 변경", "옵션 변경", "멈춤 답", "멈춤 질문", "사전 지시")
 FINDING_SOURCE = re.compile(r"검증 분석 결과 [1-9]\d*차 (Error|Warning)-[1-9]\d*\([A-Z]{3}-\d{2}\)")
+FINDING_PARTS = re.compile(r"검증 분석 결과 ([1-9]\d*)차 ((?:Error|Warning)-[1-9]\d*)\(([A-Z]{3}-\d{2})\)")    # 차수, 지적 번호, 규칙
+# ⑦ 출구 관문(D-정의문서)을 막는 고르지 않은 지적의 막는 행 까닭(작업목록 33-13, 사용자 답 2026-12-11 「가」)
+UNPICKED = "⑦ 출구 관문을 막는 고르지 않은 지적"
+UNPICKED_WHY = ("받는 쪽이 고르지 않은 지적이라 고치지 않고 다음 차수 정의 문서에 남는다. 그래서 '--apply'가 ⑦ 출구 관문(D-정의문서, "
+                "check_design_doc.py --skill-made 종료 0)에서 반드시 멈춘다. 이 지적을 골라 '--note --answers <고르기 데이터>'로 준다")
+UNPICKED_HINT = (". '지적' 칸이 있는 막는 행은 고르지 않은 지적이다. 결과 보고의 '--apply' 시작 가능 여부와 실행 결과 next[]에 "
+                 "「고르지 않은 지적 <지적>(<규칙>)이 있어 '--apply'가 ⑦ 출구 관문에서 멈춘다. 그 지적을 골라 '--note --answers'로 준다」를 "
+                 "적고 next[]에 'apply'를 두지 않는다")
+
+
+def unpicked_hint(blocking):
+    return UNPICKED_HINT if any("지적" in b for b in blocking) else ""
+
+
 HUMAN, QUESTION = "사람 요청", "멈춤 질문"
 GEN_SOURCES = ("멈춤 답", "멈춤 질문", "사전 지시")
 NORMAL, DROPPED = "일반", "삭제"
@@ -705,9 +724,11 @@ ASK_ROWS = {"glossary": {"term": TEXT, "meaning": TEXT},
             "recommend": {"when": STRING, "choice_id": TEXT}}
 ASK_ROW_OPTIONAL = {"recommend": ("when",)}
 DECISION = dict(ASK, plan_no=PLAN_NUMBER, target=TEXT)
-# target 은 ①을 거치지 않는 차수의 홉 수 물음만 '홉 수:<CQ 번호>'로 적는다(결정 기록 154번 (2)). 다른 결정 행은 두지 않는다
+# target 은 ①을 거치지 않는 차수의 홉 수 물음 '홉 수:<CQ 번호>'(결정 기록 154번 (2))와 확인할 문제가 있는 사람 관계 요청의 승인 물음
+# '사람 관계:<관계 이름>'(설계 문서 19 15.4.2절)만 적는다. 다른 결정 행은 두지 않는다
 DECISION_OPTIONAL = ("target",)
 HOP_DECISION = "홉 수 조건 차이"     # 그 행의 선택지는 ① 홉 수 항목과 같은 og.FIXED_CHOICES 행이다
+TARGET_KINDS = {og.HOP_HEAD: HOP_DECISION, "사람 관계": "사람 관계 확인"}   # target 머리말 → og.FIXED_CHOICES 종류
 PAST = {"plan_no": PLAN_NUMBER, "request_ids": IDS, "feasibility": one_of(FEASIBILITY), "after": TEXT,
         "ended": one_of(ENDED), "ended_by": TEXT}
 
@@ -1011,16 +1032,18 @@ def ask_faults(item, where, faults, fixed=None):
                                 % "·".join("「%s」" % x for x in fixed), 적힌_값=" · ".join(map(str, labels))))
 
 
-def hop_target_faults(item, where, faults):
-    """「결정할 것」 행의 target 칸(결정 기록 154번 (2)). 적었으면 '홉 수:<CQ 번호>'이고, 선택지 이름은 ① 홉 수 항목과 같은
-    「CQ 조건 따름」·「옵션 따름」 차례에 「직접 입력」이다. 기본값은 두지 않으므로 이름 차례만 본다."""
+def target_faults(item, where, faults):
+    """「결정할 것」 행의 target 칸(결정 기록 154번 (2), 설계 문서 19 15.4.2절). 적었으면 '홉 수:<CQ 번호>'나 '사람 관계:<관계
+    이름>'이다. 선택지 이름은 홉 수면 ① 홉 수 항목과 같은 「CQ 조건 따름」·「옵션 따름」, 사람 관계면 ⑥ 사람 관계 항목과 같은
+    「승인한다」·「요청을 취소한다」·「CQ 문서를 고친다」 차례에 「직접 입력」이다. 기본값은 두지 않으므로 이름 차례만 본다."""
     if not isinstance(item.get("target"), str):
         return
-    if (dri.read_key(dri.clean(item["target"])) or ())[:1] != (og.HOP_HEAD,):
-        faults.append(fault(join(where, "target"), "대상은 ①을 거치지 않는 차수의 홉 수 물음 '%s:<CQ 번호>'만 적는다" % og.HOP_HEAD,
-                            적힌_값=item["target"]))
+    kind = TARGET_KINDS.get((dri.read_key(dri.clean(item["target"])) or ("",))[0])
+    if kind is None:
+        faults.append(fault(join(where, "target"), "대상은 ①을 거치지 않는 차수의 홉 수 물음 '%s:<CQ 번호>'나 사람 관계 승인 물음 "
+                            "'사람 관계:<관계 이름>'만 적는다" % og.HOP_HEAD, 적힌_값=item["target"]))
         return
-    why = og.labels_fault(item, HOP_DECISION, check_default=False)
+    why = og.labels_fault(item, kind, check_default=False)
     if why:
         faults.append(fault(join(where, "choices"), why))
 
@@ -1242,7 +1265,7 @@ def plan_shape_faults(plan, edition):
                 check_object(item["hop_pick"], HOP_PICK, join(where, "hop_pick"), faults)
             if name == "decisions" and isinstance(item, dict):
                 ask_faults(item, where, faults)
-                hop_target_faults(item, where, faults)
+                target_faults(item, where, faults)
             if name == "past_plans" and isinstance(item, dict) and isinstance(item.get("ended_by"), str):
                 by = item["ended_by"]
                 if item.get("ended") == REFLECTED:
@@ -2421,7 +2444,33 @@ class PlanCase:
                 for r in sorted(self.plan["plans"], key=lambda r: plan_key(r["plan_no"])) if r["feasibility"] in BLOCKING]
         regen = [{"요청 ID": r["id"], "까닭": "생성부터 다시 하기로 승인한 재생성 요청이다", "코드": PLAN_REGENERATE}
                  for r in self.req["requests"] if approved_regen(r)]
-        return regen + rows
+        return regen + rows + self.unpicked()
+
+    def unpicked(self):
+        """기준 정의 문서에서 ⑦ 출구 관문(D-정의문서, check_design_doc.py --skill-made)을 막는 지적 가운데 받는 쪽이 고르지 않은 것.
+        --apply 는 고르지 않은 지적을 고치지 않으므로 그 지적이 다음 차수 정의 문서에 남아 ⑦에서 반드시 멈춘다(작업목록 33-13).
+        고른 지적은 출처가 이 차수 검증 분석 결과의 그 지적 번호이고 상태가 '삭제'가 아닌 요청이다. 지적은 규칙과 위치로 짝짓는다.
+        검증 분석 결과에 없어 고를 수 없는 것(범위 밖 절)은 세지 않는다."""
+        try:
+            gate = {(f["규칙"], f["위치"]) for f in cdd.skill_made_findings(self.base["정의 문서"])}
+        except cdd.di.ReadError as e:
+            raise Stop(PLAN_INPUT, "기준 정의 문서를 읽지 못했다", detail={"파일": self.base["정의 문서"], "까닭": e.problem})
+        if not gate:
+            return []
+        try:
+            found = af.read_previous(self.base["검증 분석 결과"], infos=False)["지적"]
+        except af.PreviousError as e:
+            raise Stop(PLAN_INPUT, "검증 분석 결과의 지적을 읽지 못해 고르지 않은 지적을 가리지 못했다",
+                       detail={"파일": self.base["검증 분석 결과"], "까닭": str(e)})
+        by_no = {f["번호"]: f for f in found}
+        picked = set()
+        for r in self.req["requests"]:
+            m = FINDING_PARTS.fullmatch(r["source"])
+            f = by_no.get(m.group(2)) if m and int(m.group(1)) == self.n and r["status"] != DROPPED else None
+            if f is not None and f["규칙"] == m.group(3):
+                picked.add((f["규칙"], f["위치"]))
+        return [{"지적": f["번호"], "규칙": f["규칙"], "위치": f["위치"], "까닭": UNPICKED_WHY} for f in found
+                if (f["규칙"], f["위치"]) in gate - picked]
 
 
 def cmd_record(args):
@@ -2468,8 +2517,10 @@ def cmd_record(args):
               "보류 요청": [{"요청 ID": r["id"], "상태": r["status"]} for r in req["requests"] if r["status"] in HOLDS],
               "계획 없는 요청": [], "요청서": case.req_path, "계획서": case.plan_path, "쓴 파일": written}
     message = "수정 계획을 기록했다(막는 행 %d건)" % len(blocking) if blocking else "수정 계획을 기록했다"
-    hint = ("'막는 행'을 사람에게 보이고 '--note'로 답하거나 승인·거절하게 안내한다" if blocking else
+    hint = ("'막는 행'을 사람에게 보이고 '--note'로 답하거나 승인·거절하게 안내한다" + unpicked_hint(blocking) if blocking else
             "'가능' 행이 있으면 '--apply'로 고칠 수 있다고 알린다")
+    # --note 는 다음 경계 멈춤 요청을 받지 않으므로 그 호출 도중의 요청을 끝에서 지운다(run-result-format.md 4.2절)
+    pg.drop_request(os.path.join(case.folder_path, case.name + pg.PROGRESS_SUFFIX))
     return None, message, hint, detail, EXIT_PASS
 
 
@@ -2513,8 +2564,10 @@ def cmd_check(args):
         raise Stop(PLAN_REGENERATE, "생성부터 다시 하기로 승인한 요청이 있어 계획대로 고치기를 시작하지 않았다",
                    hint="'--create'로 같은 작업 폴더에서 생성부터 다시 하게 안내한다", detail=detail)
     if blocking:
-        raise Stop(PLAN_UNRESOLVED, "답이 없는 결정 필요 행이나 수정 불가 행이 남아 고치기를 시작하지 않았다",
-                   hint="'막는 행'을 사람에게 보이고 '--note'로 답하거나 거두게 안내한다", detail=detail)
+        kinds = [k for k, hit in (("답이 없는 결정 필요 행이나 수정 불가 행", any("계획 No." in b for b in blocking)),
+                                  (UNPICKED, any("지적" in b for b in blocking))) if hit]
+        raise Stop(PLAN_UNRESOLVED, "%s이 남아 고치기를 시작하지 않았다" % "과 ".join(kinds),
+                   hint="'막는 행'을 사람에게 보이고 '--note'로 답하거나 거두게 안내한다" + unpicked_hint(blocking), detail=detail)
     feasible = [r["plan_no"] for r in sorted(plan["plans"], key=lambda r: plan_key(r["plan_no"])) if r["feasibility"] == FEASIBLE]
     if not feasible:
         raise Stop(PLAN_EMPTY, "반영할 계획 행이 없어 고치기를 시작하지 않았다",
