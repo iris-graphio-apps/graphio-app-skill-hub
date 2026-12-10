@@ -12,6 +12,9 @@
     og.check_names(rep, res)            # check_names, check_concept_cqs, check_added_props, check_link_props,
     og.check_record(rep, res) ...       # check_record, check_hops(hop_limits 를 돌려줌). og.check 는 이것들을 이 차례로 부른다
     og.check_record(rep, res, kinds, shape=False)  # 6.5절 가운데 kinds 요소 종류의 행만. 출구 관문이 걸음마다 나눠 부른다
+    og.check_relation_names(rep, res)   # 출구 관문 L-이름(관계 이름 틀과 겹침). og.check 에는 없다
+    og.relation_name_faults(rep)        # L-이름에 걸리는 7절 행 [NameFault]. 관계 검사 도구도 이것을 읽는다
+    og.human_mark(rep, cell, name)      # 7절 칸의 사람 수정·직접 입력 표기와 12절 대조(결정 130·163·164)
     og.requested_options(rep)           # 승인된 재생성 차수에서 승인 요청으로 정한 옵션 {key: (값, 요청 ID)}. ①에서 바꾸지 않는다
     og.regenerated(rep, n)              # n차가 같은 작업 폴더의 승인된 재생성으로 만든 차수인가(결정 204·262·263)
     og.check_requested_options(rep, res, opts)  # 그 옵션의 2절 값·출처 대조. 관문 1·4와 ① 멈춤 질문 파일 검사가 부른다
@@ -131,6 +134,24 @@ def mark_fault(rep, mark, no, key, what="이 요소의 열쇠가", free_name=Non
     if not names_target(row, key, free_name):
         return "12절 No.%s 행의 대상과 연쇄 대상에 %s 없다('%s')" % (no, what, key)
     return None
+
+
+HUMAN = MARK_BY_NAME["사람 수정"]     # ⑥ 답 '다'와 --note 요청으로 사람이 남긴 관계의 표기(결정 130·161)
+HUMAN_MARKS = (HUMAN, DIRECT)        # 단계 끝 멈춤의 「직접 입력」 답으로 남긴 관계도 같은 방식으로 받는다(결정 163·164)
+
+
+def human_mark(rep, cell, name):
+    """칸의 `사람 수정(12절 No.<번호>)`이나 `직접 입력(12절 No.<번호>)`. 표기가 없으면 None, 있으면 (12절에 맞는 행이
+    있는지, 없으면 그 까닭, 표기). 맞는 행은 No.가 그 번호이고 대상이나 연쇄 대상에 관계 이름이 들며 적용 상태가 '적용'이고,
+    '사람 수정'이면 정한 쪽이 '사람 수정'으로, '직접 입력'이면 멈춤이 단계 끝 멈춤이고 고른 값이 '직접 입력'이며 정한 쪽이
+    '사람'으로 시작하고 원문이 있는 행이다(mark_fault). ⑥ 답 '다'와 `--note` 요청, 단계 끝 멈춤의 「직접 입력」 답으로 사람이
+    남긴 관계는 5.1절 경로와 대조하지 않고(결정 130·164) 관계 이름 틀도 보지 않는다(관계 설정 가이드 8.1절)."""
+    found = [(mark, no) for mark, no in find_marks(cell) if mark in HUMAN_MARKS]
+    if not found:
+        return None
+    mark, no = found[0]
+    why = mark_fault(rep, mark, no, element_key("관계", name), "이 관계의 이름이", name if mark is HUMAN else None)
+    return (why is None, why, mark)
 
 
 def no_words(cell):
@@ -1148,6 +1169,53 @@ def check_names(rep, res):
     _check_name_separators(rep, res)
 
 
+# 관계 이름 틀(관계 설정 가이드 5.1절). 방향 값마다 이름이 시작할 개념 자리와 틀이다
+NAME_FORMS = {"UNIDIRECTIONAL": ("출발", "<출발 개념>_<상대 역할>"),
+              "REVERSE_DIRECTIONAL": ("도착", "<도착 개념>_<출발 역할>")}
+NAME_JOIN = "_"
+NameFault = namedtuple("NameFault", "no name kind first head shape")   # kind 는 '겹침'(first 가 앞 행 No.)이나 '틀'(head·shape)
+
+
+def relation_name_faults(rep):
+    """L-이름(관계 설정 가이드 5장)에 걸리는 7절 행 [NameFault]. 관계 이름이 글자까지 겹치면 뒤 행마다 '겹침'이다. 방향이
+    UNIDIRECTIONAL 이면 공백을 뺀 이름이 공백을 뺀 출발 개념 이름과 밑줄로, REVERSE_DIRECTIONAL 이면 도착 개념 이름과 밑줄로
+    시작하고 그 뒤에 글자가 있어야 하고, 아니면 '틀'이다. 방향 근거가 12절과 맞는 사람 표기(human_mark)인 관계와 방향이 두 값
+    밖인 관계(L-방향이 센다)는 틀을 보지 않는다."""
+    out, first = [], {}
+    for no, r in rep.rows("7"):
+        name = dri.clean(r.get("관계", ""))
+        if dri.is_none(name):
+            continue
+        if name in first:
+            out.append(NameFault(no, name, "겹침", first[name], None, None))
+        first.setdefault(name, no)
+        direct = dri.clean(r.get("방향", ""))
+        human = human_mark(rep, dri.clean(dri.pick(r, "방향 근거")), name)
+        if direct not in NAME_FORMS or (human is not None and human[0]):
+            continue
+        side, shape = NAME_FORMS[direct]
+        head = dri.squeeze_name(dri.clean(r.get(side, ""))) + NAME_JOIN
+        squeezed = dri.squeeze_name(name)
+        if not (squeezed.startswith(head) and len(squeezed) > len(head)):
+            out.append(NameFault(no, name, "틀", None, head, "%s 관계 이름 틀 '%s'" % (direct, shape)))
+    return out
+
+
+def check_relation_names(rep, res):
+    """출구 관문 L-이름. relation_name_faults 한 건마다 어긋남이다. 관문 4의 check 에는 넣지 않고 출구 관문(관문 1이 부르는
+    relations 걸음 포함)만 부른다."""
+    for f in relation_name_faults(rep):
+        where = "7절 No.%s '%s'" % (f.no, f.name)
+        if f.kind == "겹침":
+            why = ("7절 No.%s와 관계 이름이 같다. 관계 이름은 정의 문서 전체에서 유일하다. 같은 연결이면 관계 하나로 합치고, "
+                   "다른 연결이면 역할 말로 이름을 가른다(관계 설정 가이드 5.2·5.3절)" % f.first)
+        else:
+            why = ("%s에 맞지 않는다. 공백을 뺀 이름이 '%s'로 시작하고 그 뒤에 역할 말이 와야 한다. 이름을 '%s<역할 말>'로 "
+                   "고치고, 5.1절 응답 경로·5.4절 실현·6.5절·12절 대상처럼 이 이름을 적은 곳을 함께 고친다(관계 설정 가이드 "
+                   "5.1·5.2절)" % (f.shape, f.head, f.head))
+        res.mismatches.append({"자리": where, "까닭": why})
+
+
 def check_concept_cqs(rep, res):
     """6.1절 근거 CQ가 4절 CQ 명세의 번호를 하나 이상 가리키는지."""
     _check_concept_cqs(rep, res, spec_numbers(rep))
@@ -1261,12 +1329,14 @@ UNLISTED_CHOICES = ("CQ 아님", "명세에 더함", dri.EXCLUDED_CQ)   # ① �
 UNLISTED_ANSWERS = UNLISTED_CHOICES + (DIRECT.chosen,)          # 그 행의 고른 값 닫힌 값. 선택지 이름 그대로다(결정 264)
 PATHLESS_CHOICES = ("경로 없음으로 둠", "고쳐서 경로를 만듦")      # ⑥ 경로 없는 필수 CQ(결정 194)
 COMPOSITE_CHOICES = ("합친 키로 잇는다", "관계를 뺀다")            # ⑥ 두 값을 합친 키로 잇는 관계(결정 267)
+TYPE_CHECK_CHOICES = ("이 유형으로 둔다", "관계유형을 바꾼다")       # ⑥ 관계유형 확인이 필요한 관계(관계 설정 가이드 3.4절)
 SOURCE_USE_CHOICES = ("원천 참고 범위를 2로 낮춤", "그대로 진행")    # ① 원천 참고 범위 옵션 항목. 기본값 '가'(결정 274)
 HOP_PICK_CHOICES = (opt.HOP_PICK_CQ, opt.HOP_PICK_OPTION)          # ① 홉 수 조건 차이 항목. 기본값 '가'(결정 275)
 HOP_PICK_ANSWERS = HOP_PICK_CHOICES + (DIRECT.chosen,)              # 그 요청·12절 행의 고른 값 닫힌 값
 FIXED_CHOICES = {"원천 확인": ((SOURCE_CHOICES,), "뺌"), "홉 수 상한": (HOP_CHOICES, HOP_DEFAULT),
                  "명세에 없는 물음": ((UNLISTED_CHOICES,), "CQ 아님"), "경로 없는 필수 CQ": ((PATHLESS_CHOICES,), "경로 없음으로 둠"),
                  "합친 키 관계": ((COMPOSITE_CHOICES,), "합친 키로 잇는다"),
+                 "관계유형 확인": ((TYPE_CHECK_CHOICES,), "이 유형으로 둔다"),
                  "원천 참고 범위 옵션": ((SOURCE_USE_CHOICES,), "원천 참고 범위를 2로 낮춤"),
                  "홉 수 조건 차이": ((HOP_PICK_CHOICES,), opt.HOP_PICK_CQ)}
 
@@ -1289,12 +1359,14 @@ def labels_fault(item, kind, check_default=True):
     return why
 
 
-VALUE_CHOICES = {("원천 확인", SOURCE_CHOICES[2])}   # 고정 선택지 가운데 값을 받는(takes 'value') 것. 나머지는 'none'(결정 287)
+# 고정 선택지 가운데 값을 받는(takes 'value') 것. 나머지는 'none'(결정 287). 「관계유형을 바꾼다」가 받는 값은 관계 설정 가이드
+# 3.2 표의 관계유형 이름 하나다
+VALUE_CHOICES = {("원천 확인", SOURCE_CHOICES[2]), ("관계유형 확인", TYPE_CHECK_CHOICES[1])}
 
 
 def takes_fault(item, kind):
-    """선택지를 고정한 항목(FIXED_CHOICES 의 kind)의 선택지마다 받는 값 takes(결정 287). 원천 확인 항목의 「원천 위치 알려 줌」은
-    'value'이고 나머지 고정 선택지는 'none'이다. 끝의 「직접 입력」은 choice_faults 가, value 선택지의 takes_hint 는 칸 검사가
+    """선택지를 고정한 항목(FIXED_CHOICES 의 kind)의 선택지마다 받는 값 takes(결정 287). 원천 확인 항목의 「원천 위치 알려 줌」과
+    관계유형 확인 항목의 「관계유형을 바꾼다」는 'value'이고 나머지 고정 선택지는 'none'이다. 끝의 「직접 입력」은 choice_faults 가, value 선택지의 takes_hint 는 칸 검사가
     센다. takes 칸이 없는 선택지(큰 답 파일 remaining[] 행은 칸을 요구하지 않는다)와 이름 차례가 정한 것과 다른 항목은 세지
     않는다. 맞지 않으면 까닭, 맞으면 None. 수정 계획서 「결정할 것」 행에는 takes 칸이 없어 부르지 않는다."""
     forms, _ = FIXED_CHOICES[kind]

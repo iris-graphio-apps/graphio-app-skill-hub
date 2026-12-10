@@ -346,7 +346,7 @@ def exit_gate(state, contract, path, here, gen):
                        % (mark, here, os.path.join(name_of(path)[0], REPORT_FILE % (name_of(path)[1], ""))))
     try:
         v = sg.judge(report, here, gate_furthest(state, gen, here))
-    except sg.pg.PairTableError as e:
+    except sg.pg.GuideTableError as e:
         raise TableMismatch(str(e))
     except sc.TableMismatch as e:
         raise TableMismatch(str(e))

@@ -143,9 +143,11 @@ HASH12 = re.compile(r"(?<![\w./-])[0-9a-f]{12}(?![\w./-])")
 # 쪽으로 거친다는 뜻이고, 경로는 조건에서 답 차례로 적는다
 ARROW = re.compile(r"\s*(→|←)\(([^)]*)\)\s*")
 NO_PATH = "경로 없음"
-# 관계 방향(SKILL.md ⑤). 5.1절 응답 경로가 그 관계를 거친 화살표를 모아 7절 '방향'을 정한다
-DIRECT_BY_WAYS = {frozenset("→"): "UNIDIRECTIONAL", frozenset("←"): "REVERSE_DIRECTIONAL",
-                  frozenset("→←"): "BIDIRECTIONAL"}
+# 관계 방향(관계 설정 가이드 4장). 5.1절 응답 경로가 그 관계를 거친 화살표를 모아 7절 '방향'을 정한다. 한 관계는
+# 한쪽 화살표만 받고, 두 쪽으로 거치는 연결은 짝 관계 둘(정방향 관계와 역방향 관계)로 둔다(작업목록 29, 대리 결정 16·17).
+# 7절 방향 칸의 닫힌 값은 이 표의 값이다. 정의 문서 읽기(definition_index.DIRECTS)는 BIDIRECTIONAL 을 그대로 읽는다
+DIRECT_BY_WAYS = {frozenset("→"): "UNIDIRECTIONAL", frozenset("←"): "REVERSE_DIRECTIONAL"}
+REPORT_DIRECTS = tuple(DIRECT_BY_WAYS.values())
 # CQ 번호 패턴. 영문자 뒤에 숫자가 붙은 낱말(Q1·CQ-01·N3)과, 번호 사이에 올 수 있는 글자
 CQ_ID = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z]+-?\d+)(?![A-Za-z0-9_])")
 # 결정 133·244: 가운뎃점(· ㆍ ・ ･)과 물결(~ ～ ∼ 〜)의 변형도 구분 글자다. 「ㆍ」는 한글 낱자라 \w 에 들므로 숫자 앞 글자에서 뺀다
@@ -252,13 +254,14 @@ def cq_number(cell):
 
 
 # ── 멈춤 질문 파일 열쇠(결정 214 다·241·266) ──────────────────────────────────
-KEY_HEADS = ("물음", "CQ", "개념", "속성", "관계", "연결 키", "옵션", "요소", "가이드", "역할", "합친 키", "홉 수")   # 쌍점으로 끝나는 머리말
+KEY_HEADS = ("물음", "CQ", "개념", "속성", "관계", "연결 키", "옵션", "요소", "가이드", "역할", "합친 키", "관계유형",
+             "홉 수")   # 쌍점으로 끝나는 머리말
 NUMBER_HEADS = ("CQ", "홉 수")      # 나머지를 CQ 번호로 읽는 머리말(결정 241·275)
 SECTION_KEY = re.compile(r"^(5\.2절)\s*No\.\s*(\S.*)$")          # 번호 머리말 '5.2절 No.<n>'
 SECTION_HEAD = "5.2절 No."
 # 멈춤마다 받는 열쇠 머리말(결정 266). s3~s5 열쇠는 단계 끝 항목 목록과 글자 그대로 견주므로 이 표에 두지 않는다
 STOP_KEY_HEADS = {"s1": ("물음", "옵션", "홉 수"),
-                  "s6": ("CQ", SECTION_HEAD, "합친 키", "요소", "가이드", "역할", "옵션")}
+                  "s6": ("CQ", SECTION_HEAD, "합친 키", "관계유형", "요소", "가이드", "역할", "옵션")}
 
 
 def _key_str(key):

@@ -503,10 +503,11 @@ class DefinitionIndex:
                     p.json, n = n, n + 1
             self.concepts.append(c)
 
-        self.link_header_line = None    # Link Type 절에서 변환 스크립트가 읽는 표의 머리글 줄
+        self.link_header, self.link_header_line = None, None    # Link Type 절에서 변환 스크립트가 읽는 표의 머리글 칸과 줄
         start = next((i + 1 for i, key, _ in marks if key == "linkTypes"), None)
         if start is not None:
             header, self.link_header_line, rows = _read_table(self.lines, start)
+            self.link_header = header
             ci = {k: _column(header, k) for k in
                   ("lt_name", "lt_src", "lt_srcp", "lt_tgt", "lt_tgtp", "lt_direct")}
             n = 0
@@ -687,6 +688,11 @@ class DefinitionIndex:
             if prop is None:
                 return None
         return _cell(prop.cells, ci)
+
+    def relation_desc(self, rel):
+        """Link Type 표에서 관계 행의 설명 칸 글자. 설명 칸이 없으면 None 이고, 칸이 모자란 행은 빈 글자다."""
+        ci = _column(self.link_header, "prop_desc")
+        return None if ci is None else _cell(rel.cells, ci)
 
     def section_at(self, line):
         """line 이 든 서식 절의 JSON 키. 네 절 밖이면 None."""

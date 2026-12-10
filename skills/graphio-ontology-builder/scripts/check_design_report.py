@@ -9,7 +9,7 @@
 읽는 설계 리포트(앞 차수 리포트·회차 사본 포함)의 문서 정보 표 스킬 판본이 재생성 경계(rule_catalog.REGENERATE_BEFORE)보다
 앞이면 검사하지 않고 재생성 멈춤(종료 코드 2, OLD_OUTPUT_REGENERATE)으로 끝난다. 옛 형식을 읽는 분기는 두지 않는다.
 종료 코드: 0 통과, 1 빠짐·어긋남(다음 단계로 가지 않음), 2 입력 쪽 멈춤(설계를 바꾸는 외부 수정 포함),
-3 처리하지 못한 예외(구조 패턴 문서 짝 표가 어긋난 것 포함), 4 출력 쓰기 실패(파일·표준 출력).
+3 처리하지 못한 예외(구조 패턴 문서·관계 설정 가이드의 표가 어긋난 것 포함), 4 출력 쓰기 실패(파일·표준 출력).
 
 관문은 --stage 로 고른다.
 
@@ -22,7 +22,7 @@
              ⑥ 큰 답 멈춤 질문 파일에서 기다리고 그 파일의 답 데이터를 아직 대조하지 않았으면, 그 사본 뒤에 사람이 답하기
              전 고친 판으로 본다).
              관계 설계 절 근거 칸에 원천 역할 문서가 오르지 않았는지.
-             설계 원칙 관문(principle_gate)의 하위 검사: 6.1절 정의 근거, 7절 관계 종류·뜻 근거, 6.4절 「속성과
+             설계 원칙 관문(principle_gate)의 하위 검사: 6.1절 정의 근거, 7절 관계유형·뜻 근거, 6.4절 「속성과
              제약」 표, 7절 방향·방향 근거와 5.1절 응답 경로(거친 쪽으로 정한 방향, 화살표와 출발·도착 자리, 거치지 않는
              관계).
              위 검사와 5.4절 항목 분해표 검사는 출구 관문(stage_gate.py)의 검사 목록에서 `relations` 까지의 검사와 W-건수로
@@ -1368,6 +1368,7 @@ def check_stop_file(rep, res, path, report_sha):
         fixed_item(res, data, pathless_keys(rep), "경로 없는 필수 CQ")
         fixed_item(res, data, composite_keys(rep), "합친 키 관계")
         composite_recommend(res, data, composite_keys(rep))
+        fixed_item(res, data, type_check_keys(rep), "관계유형 확인")
     return data
 
 
@@ -1459,10 +1460,22 @@ def composite_keys(rep):
             if unicodedata.normalize("NFKC", dri.clean(dri.pick(r, "연결 근거"))).lstrip().startswith(COMPOSITE_HEAD)]
 
 
+TYPE_CHECK_HEAD = gate.TYPE_CHECK_HEAD     # 7절 뜻 근거가 gate.TYPE_UNSURE 로 끝나는 관계의 ⑥ 개별 확인 항목 머리말(관계 설정 가이드 3.4절)
+
+
+def type_check_keys(rep):
+    """⑥ 개별 확인 항목 넷째 목록. 7절에서 뜻 근거 칸(NFKC 로 맞추고 끝 빈칸을 뗀 글)이 '관계유형 확인 필요'로 끝나는 관계의
+    '관계유형:<관계 이름>'이다. 선택지는 「이 유형으로 둔다」·「관계유형을 바꾼다」로 고정하고 「관계유형을 바꾼다」는 관계유형
+    이름 하나를 값으로 받는다(og.VALUE_CHOICES)."""
+    return ["%s:%s" % (TYPE_CHECK_HEAD, dri.clean(dri.pick(r, "관계")).replace("`", "")) for _, r in rep.rows("7")
+            if unicodedata.normalize("NFKC", dri.clean(dri.pick(r, "뜻 근거"))).rstrip(" .").endswith(gate.TYPE_UNSURE)]
+
+
 def individual_keys(rep):
     """⑥ 개별 확인 항목 가운데 스크립트가 설계 리포트에서 고르는 열쇠 목록(결정 182·267). 필수 CQ 가운데 5.1절 응답 경로가
     '경로 없음'인 CQ('CQ:<CQ 번호>')와, 필수 CQ의 5.2절 행 가운데 대안 패턴이 있는 행('5.2절 No.<n>'), 두 값을 합친 키로 잇는
-    관계('합친 키:<관계 이름>', composite_keys)다. 필수 CQ는 4절 필수 CQ 기준 줄의 등급 말로 가리고, 그 줄을 읽지 못하거나
+    관계('합친 키:<관계 이름>', composite_keys), 맞는 관계유형이 없거나 틀이 어색한 관계('관계유형:<관계 이름>',
+    type_check_keys)다. 필수 CQ는 4절 필수 CQ 기준 줄의 등급 말로 가리고, 그 줄을 읽지 못하거나
     기준이 전체 CQ이면 모든 CQ, 등급이 「확인 필요」인 CQ도 필수로 본다."""
     required = dri.required_cqs(rep)
     out = ["CQ:%s" % cq for cq in (dri.cq_number(dri.pick(r, "CQ")) for _, r in rep.rows("5.1")
@@ -1471,7 +1484,7 @@ def individual_keys(rep):
         alt = dri.clean(dri.pick(r, "대안 패턴"))
         if dri.cq_number(dri.pick(r, "CQ")) in required and alt and alt != "-" and not dri.is_none(alt):
             out.append("5.2절 No.%s" % no)
-    return out + composite_keys(rep)
+    return out + composite_keys(rep) + type_check_keys(rep)
 
 
 GUIDE_NAME = re.compile(r"「([^」]+)」")
@@ -1574,8 +1587,9 @@ def check_individual(rep, res, data):
     if lost:
         res.mismatches.append({"자리": "%s 'remaining[]' key" % STOP_FILE,
                                "까닭": "⑥ 개별 확인 항목에 %s가 없다. 필수 CQ 가운데 경로가 없는 CQ('CQ:<CQ 번호>'), 필수 CQ의 "
-                                       "대안 패턴 결정('5.2절 No.<n>'), 두 값을 합친 키로 잇는 관계('합친 키:<관계 이름>')는 "
-                                       "개별 확인 항목에 둔다" % ", ".join(lost)})
+                                       "대안 패턴 결정('5.2절 No.<n>'), 두 값을 합친 키로 잇는 관계('합친 키:<관계 이름>'), "
+                                       "7절 뜻 근거가 '%s'로 끝나는 관계('관계유형:<관계 이름>')는 개별 확인 항목에 둔다"
+                                       % (", ".join(lost), gate.TYPE_UNSURE)})
     lost = [k for k in guide_keys(rep) if dri.stop_key(k) not in have]
     if lost:
         res.mismatches.append({"자리": "%s 'remaining[]' key" % STOP_FILE,
@@ -1583,6 +1597,7 @@ def check_individual(rep, res, data):
                                        "'가이드:<요소 이름>' 개별 확인 항목으로 묻는다" % ", ".join(lost)})
     fixed_rows(res, data, pathless_keys(rep), "경로 없는 필수 CQ")
     fixed_rows(res, data, composite_keys(rep), "합친 키 관계")
+    fixed_rows(res, data, type_check_keys(rep), "관계유형 확인")
     lower = data.get("lower") if isinstance(data.get("lower"), dict) else {}
     count, want = lower.get("count"), len(batch_keys(rep))
     if count is None:
@@ -1638,7 +1653,8 @@ OPTION_NAMES = (og.opt.SOURCE_ROW,)     # ①·⑥ '옵션:' 열쇠가 받는 �
 NAME_SEPARATORS = re.compile(r"[,、;]")      # 12절 대상 구분 글자(og.TARGET_SPLIT). NFKC 뒤라 전각 쉼표는 ','다
 KEY_FORMS = {"s1": "'물음:<CQ 문서 파일 이름> <줄 번호>줄'(명세에 없는 물음 목록), '옵션:원천 참고 범위', "
                    "'홉 수:<CQ 번호>'(2절 경로 홉 수 상한과 CQ 조건이 다른 질문)",
-             "s6": "'CQ:<CQ 번호>'·'5.2절 No.<n>'·'합친 키:<관계 이름>'(⑥ 개별 확인 항목 목록), '요소:<요소 이름>', '가이드:<요소 이름>', "
+             "s6": "'CQ:<CQ 번호>'·'5.2절 No.<n>'·'합친 키:<관계 이름>'·'관계유형:<관계 이름>'(⑥ 개별 확인 항목 목록), "
+                   "'요소:<요소 이름>', '가이드:<요소 이름>', "
                    "'역할:<입력 문서 파일 이름>', '옵션:원천 참고 범위'"}
 
 
@@ -1656,6 +1672,7 @@ def key_kind_fault(rep, stop, key, lists):
                 "CQ": "⑥ 개별 확인 항목 목록(경로 없는 필수 CQ, 필수 CQ의 대안 패턴 결정)에 없는 열쇠가 있다",
                 dri.SECTION_HEAD: "⑥ 개별 확인 항목 목록(경로 없는 필수 CQ, 필수 CQ의 대안 패턴 결정)에 없는 열쇠가 있다",
                 COMPOSITE_HEAD: "⑥ 개별 확인 항목 목록(7절 연결 근거가 '합친 키'로 시작하는 관계)에 없는 열쇠가 있다",
+                TYPE_CHECK_HEAD: "⑥ 개별 확인 항목 목록(7절 뜻 근거가 '%s'로 끝나는 관계)에 없는 열쇠가 있다" % gate.TYPE_UNSURE,
                 og.HOP_HEAD: "① 홉 수 항목 목록(2절 홉 수의 처음 출처가 사람이 정한 값이고 CQ 조건이 그 값과 다른 질문)에 "
                              "없는 열쇠가 있다"}[head]
     if head == "옵션" and rest not in OPTION_NAMES:
@@ -1673,7 +1690,7 @@ def check_key_kinds(rep, res, data, stop):
     individual = {dri.stop_key(k) for k in individual_keys(rep)} if stop == "s6" else set()
     lists = ({"물음": {dri.stop_key(k) for k in unlisted_keys(rep)}, og.HOP_HEAD: {dri.stop_key(k) for k in og.hop_pick_keys(rep)}}
              if stop == "s1"
-             else {"CQ": individual, dri.SECTION_HEAD: individual, COMPOSITE_HEAD: individual})
+             else {"CQ": individual, dri.SECTION_HEAD: individual, COMPOSITE_HEAD: individual, TYPE_CHECK_HEAD: individual})
     requested = og.requested_options(rep) if stop == "s6" else {}
     for key in stop_keys(data):
         why = key_kind_fault(rep, stop, key, lists)
@@ -3230,10 +3247,12 @@ def concept_lines(rep):
 
 
 def relation_lines(rep):
-    """⑥ 요약 '정한 관계'. 7절 행마다 「관계: 출발 → 도착, 연결 속성 …, 방향 …(방향 근거), 근거 CQ …」 한 줄."""
-    return ["    %s: %s → %s, 연결 속성 %s, 방향 %s(%s), 근거 CQ %s"
+    """⑥ 요약 '정한 관계'. 7절 행마다 「관계: 출발 → 도착, 연결 속성 …, 방향 …(방향 근거), 관계유형 …, 근거 CQ …」 한 줄.
+    짝 관계는 이름이 달라 두 줄이고 짝 관계 이름은 적지 않는다."""
+    return ["    %s: %s → %s, 연결 속성 %s, 방향 %s(%s), 관계유형 %s, 근거 CQ %s"
             % (cell_of(r, "관계"), cell_of(r, "출발"), cell_of(r, "도착"), cell_of(r, "연결 속성"),
-               said(dri.clean(r.get("방향", ""))), said(dri.clean(r.get("방향근거", ""))), cell_of(r, "근거 CQ"))
+               said(dri.clean(r.get("방향", ""))), said(dri.clean(r.get("방향근거", ""))), cell_of(r, "관계유형"),
+               cell_of(r, "근거 CQ"))
             for _, r in rep.rows("7") if not dri.is_none(dri.pick(r, "관계"))]
 
 
@@ -3636,7 +3655,7 @@ if __name__ == "__main__":
                           getattr(e, "code", None)))
     except OutputFail as e:  # 출력 파일 쓰기 실패
         sys.exit(fail_out(args, EXIT_ENV, e.message, e.detail))
-    except gate.PairTableError as e:  # 스킬 문서(구조 패턴 문서 짝 표)가 어긋난 스킬 쪽 실패
+    except gate.GuideTableError as e:  # 스킬 문서(구조 패턴 문서·관계 설정 가이드의 표)가 어긋난 스킬 쪽 실패
         sys.exit(fail_out(args, EXIT_SKILL, "관문 검사가 끝나지 못했다. %s" % e, str(e)))
     except Exception as e:  # 처리하지 못한 예외
         sys.exit(fail_out(args, EXIT_SKILL, "관문 검사가 끝나지 못했다", repr(e)))

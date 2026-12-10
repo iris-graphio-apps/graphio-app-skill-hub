@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """설계 원칙 관문 검사 공용 모듈. 도구가 아니다. check_design_report.py 가 불러 쓴다.
 
-설계 리포트의 설계 원칙 칸(6.1절 정의 근거, 7절 뜻 근거·관계 종류, 6.4절 「속성과 제약」 표)과 7절 방향 칸(방향·방향
+설계 리포트의 설계 원칙 칸(6.1절 정의 근거, 7절 뜻 근거·관계유형, 6.4절 「속성과 제약」 표)과 7절 방향 칸(방향·방향
 근거를 5.1절 응답 경로와 대조)을 보고, 관문 4에서는 정의 문서 속성 설명의 [제약] 구간을 그 표와 대조한다. 규칙 번호를
 내지 않고 관문 결과의 빠짐·어긋남만 더한다.
 DSN-01·DSN-08 후보는 관문을 멈추지 않고 목록으로만 돌려준다. check_design_report.py 를 가져다 쓰지 않는다(그 파일이
@@ -11,11 +11,13 @@ DSN-01·DSN-08 후보는 관문을 멈추지 않고 목록으로만 돌려준다
     gate.check_design_stage(rep, res)                 # 관문 1(--stage 설계)
     gate.check_after_verify(rep, res, "정의.md")      # 관문 4(--stage 검증뒤). 관문 1 검사를 함께 한다
     gate.principle_candidates(rep, "정의.md")         # [{"규칙", "위치", "까닭"}]. 정의 문서 없이 부르면 DSN-08 후보만
-    gate.relation_kind_pairs()                        # 구조 패턴 문서 짝 표 (Pair(관계 종류, 구조 패턴 No., 구조 패턴), ...)
+    gate.relation_types()                             # 관계 설정 가이드 3.2 관계유형 표 (RelationType, ...)
     gate.pattern_names()                              # 구조 패턴 문서 3.1 패턴 목록의 패턴 이름 목록
     gate.check_concept_basis(rep, res)                # 관문 1·4 검사를 나눈 하위 검사. 출구 관문(stage_gate.py)이 하나씩 부른다.
-    gate.check_relation_kinds(rep, res)               # check_concept_basis, check_relation_kinds, check_directions,
-    gate.check_property_rows(rep, res) ...            # check_property_rows, check_link_property_rows, check_definition_rows
+    gate.check_relation_types(rep, res)               # check_concept_basis, check_relation_types, check_directions,
+    gate.check_property_rows(rep, res) ...            # check_pairs, check_property_rows, check_link_property_rows,
+                                                      # check_definition_rows
+    gate.sentence_faults(rep, idx)                    # 출구 관문 D-관계문장에 걸리는 정의 문서 관계 [SentenceFault]
 
 부르는 쪽이 할 일
 - 관문 1은 check_design_stage(rep, res)를, 관문 4는 check_after_verify(rep, res, <정의 문서 경로>)를 부른다. 관문 4에서
@@ -24,8 +26,8 @@ DSN-01·DSN-08 후보는 관문을 멈추지 않고 목록으로만 돌려준다
   가진 관문 결과이고 두 함수는 거기에 더하기만 한다. 어긋남 사전은 {"자리", "까닭"} 두 칸이다.
 - 관문 4는 principle_candidates(rep, <정의 문서 경로>)도 불러 --json 의 principle_candidates[] 칸에 그대로 낸다. 이 목록은
   관문 판정과 종료 코드에 넣지 않는다. 스킬이 이 목록과 입력 문서를 견주어 검증 리포트 4.2절에 DSN 행을 적는다.
-- 구조 패턴 문서의 짝 표를 읽지 못하면 PairTableError(스킬 쪽 실패)를, 정의 문서를 읽지 못하면
-  definition_index.ReadError(입력 쪽 멈춤)를 올린다. 설계 리포트의 절·칸이 없는 것은 예외가 아니라 빠짐으로 센다.
+- 구조 패턴 문서의 패턴 목록 표나 관계 설정 가이드의 관계유형 표를 읽지 못하면 GuideTableError(스킬 쪽 실패)를, 정의
+  문서를 읽지 못하면 definition_index.ReadError(입력 쪽 멈춤)를 올린다. 설계 리포트의 절·칸이 없는 것은 예외가 아니라 빠짐으로 센다.
 """
 import os
 import re
@@ -38,11 +40,18 @@ import option_gate as og
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATTERNS_PATH = os.path.normpath(os.path.join(HERE, "..", "references", "structure-patterns.md"))
+GUIDE_PATH = os.path.normpath(os.path.join(HERE, "..", "references", "relation-setting-guide.md"))
 
-PAIR_HEAD = ("관계 종류", "구조 패턴 No.", "구조 패턴")
 PATTERN_HEAD = ("No.", "패턴 이름(원래 이름)")   # 3.1 패턴 목록 표 머리글의 앞 두 칸
-# 7절 구조 패턴 칸에서 여러 패턴을 잇는 글자. 패턴 이름 안의 가운뎃점(소속·위치)은 앞뒤에 빈칸이 없다
-PATTERN_JOIN = " · "
+# 관계 설정 가이드 3.2 관계유형 표 머리글(가이드 10장 R-01). 표지 칸은 MARK_JOIN 으로 나눈 말이고, 「역방향」 칸은 REVERSE_CELL
+# 의 두 값 가운데 하나이며 그 뒤에 NOT_IN_USE 를 붙이면 지금 쓰지 않는 유형이다(R-03)
+TYPE_HEAD = ("관계유형", "뜻", "정방향 틀", "역방향 틀", "정방향 틀 표지", "역방향 틀 표지", "역방향")
+MARK_JOIN = " / "
+NO_MARK = "없음"
+REVERSE_CELL = {"둠": True, "두지 않음": False}
+NOT_IN_USE = "사용하지 않음"
+TYPE_UNSURE = "관계유형 확인 필요"      # 7절 뜻 근거 끝 표기. ⑥ 개별 확인 항목 '관계유형:<관계 이름>'으로 묻는다(가이드 3.4절)
+TYPE_CHECK_HEAD = "관계유형"           # 그 ⑥ 개별 확인 항목 열쇠의 머리말
 
 # 정의 근거·뜻 근거가 시작해도 되는 입력 문서. check_design_report.INPUT_ROWS 와 같은 문서 정보 표 행이다
 INPUT_ROWS = ("CQ 문서", "참고 문서", "스타일 가이드", "서식 가이드")
@@ -68,17 +77,17 @@ REQUIRED_BY_KIND = {"수치형": "단위", "코드·상태형": "허용값"}
 DIRECT_BY_WAYS = dri.DIRECT_BY_WAYS    # 거친 화살표('→' 출발에서 도착, '←' 도착에서 출발) 묶음 → 7절 방향
 WAYS = ("→", "←")               # 방향 근거 칸에 적는 차례
 WAYS_JOIN = " / "
-HUMAN = og.MARK_BY_NAME["사람 수정"]     # 방향 근거·뜻 근거 칸의 사람 수정 표기(결정 130·161)
-HUMAN_MARKS = (HUMAN, og.DIRECT)        # 단계 끝 멈춤의 「직접 입력」 답으로 남긴 관계도 같은 방식으로 받는다(결정 163·164)
+HUMAN, HUMAN_MARKS = og.HUMAN, og.HUMAN_MARKS     # 방향 근거·뜻 근거 칸의 사람 표기(결정 130·161·163·164)
 
-Pair = namedtuple("Pair", "kind no pattern")
-
-
-class PairTableError(Exception):
-    """구조 패턴 문서의 짝 표를 읽지 못했거나 확인에 걸렸다. 스킬 문서가 어긋난 것이라 스킬 쪽 실패다."""
+RelationType = namedtuple("RelationType", "name forward_marks reverse_marks has_reverse in_use")
+SentenceFault = namedtuple("SentenceFault", "relation kind direct marks sentence")   # D-관계문장 한 건
 
 
-# ── 구조 패턴 짝 표 ───────────────────────────────────────────────────────────
+class GuideTableError(Exception):
+    """구조 패턴 문서와 관계 설정 가이드의 표를 읽지 못했거나 확인에 걸렸다. 스킬 문서가 어긋난 것이라 스킬 쪽 실패다."""
+
+
+# ── 스킬 문서 표 ──────────────────────────────────────────────────────────────
 
 def _doc_tables(lines):
     """문서의 표 [[(줄 자리, 칸 목록)]]. 이어진 표 줄 묶음 하나가 표 하나다."""
@@ -94,20 +103,28 @@ def _doc_tables(lines):
     return out
 
 
-def _one_table(path, tables, matches, what):
+def _read_lines(doc, path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().splitlines()
+    except (OSError, UnicodeDecodeError) as e:
+        raise GuideTableError("%s %s를 읽지 못했다(%s)" % (doc, path, e))
+
+
+def _one_table(doc, path, tables, matches, what):
     found = [t for t in tables if matches(tuple(t[0][1]))]
     if len(found) != 1:
-        raise PairTableError("구조 패턴 문서 %s에 %s 표가 %d개다. 하나여야 한다" % (path, what, len(found)))
+        raise GuideTableError("%s %s에 %s 표가 %d개다. 하나여야 한다" % (doc, path, what, len(found)))
     rows = found[0]
     if len(rows) < 2 or not all(dri.SEPARATOR.fullmatch(c or "-") for c in rows[1][1]):
-        raise PairTableError("구조 패턴 문서 %s의 %s 표 머리글 아래 구분 줄이 없다(%d줄)" % (path, what, rows[0][0] + 1))
+        raise GuideTableError("%s %s의 %s 표 머리글 아래 구분 줄이 없다(%d줄)" % (doc, path, what, rows[0][0] + 1))
     return rows[2:]
 
 
 def _pattern_names(path, tables):
     """3.1 패턴 목록의 {No.: 패턴 이름}. 이름은 괄호 안 원래 이름을 뗀 한국어 이름이다."""
     out = {}
-    for _, cells in _one_table(path, tables, lambda head: head[:2] == PATTERN_HEAD, "패턴 목록(3.1)"):
+    for _, cells in _one_table("구조 패턴 문서", path, tables, lambda head: head[:2] == PATTERN_HEAD, "패턴 목록(3.1)"):
         no = dri.clean(cells[0])
         if no.isdigit() and len(cells) > 1:
             out[int(no)] = re.split(r"[(（]", dri.clean(cells[1]), 1)[0].strip()
@@ -115,45 +132,42 @@ def _pattern_names(path, tables):
 
 
 def pattern_names(path=None):
-    """구조 패턴 문서 3.1 패턴 목록의 패턴 이름 목록(표 차례). 표가 어긋나면 PairTableError."""
+    """구조 패턴 문서 3.1 패턴 목록의 패턴 이름 목록(표 차례). 표가 어긋나면 GuideTableError."""
     path = path or PATTERNS_PATH
-    try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
-    except OSError as e:
-        raise PairTableError("구조 패턴 문서 %s를 읽지 못했다(%s)" % (path, e))
-    return list(_pattern_names(path, _doc_tables(lines)).values())
+    return list(_pattern_names(path, _doc_tables(_read_lines("구조 패턴 문서", path))).values())
 
 
-def relation_kind_pairs(path=None):
-    """구조 패턴 문서(기본은 스킬의 references/structure-patterns.md)의 짝 표를 표 차례의 (Pair, ...)로 읽는다.
-    표는 머리글 PAIR_HEAD 로 찾는다. 표가 없거나 둘 이상이거나, 칸이 비었거나, 구조 패턴 No.·이름이 3.1 패턴 목록과
-    다르거나, 관계 종류가 겹치거나, 3.1 패턴 가운데 짝 표에 없는 것이 있으면 PairTableError."""
-    path = path or PATTERNS_PATH
-    try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
-    except (OSError, UnicodeDecodeError) as e:
-        raise PairTableError("구조 패턴 문서를 읽지 못했다: %s (%s)" % (path, e))
-    tables = _doc_tables(lines)
-    names = _pattern_names(path, tables)
-    pairs = []
-    for i, cells in _one_table(path, tables, lambda head: head == PAIR_HEAD, "머리글이 '%s'인 짝" % " | ".join(PAIR_HEAD)):
+def relation_types(path=None):
+    """관계 설정 가이드(기본은 스킬의 references/relation-setting-guide.md) 3.2 관계유형 표를 표 차례의 (RelationType, ...)로
+    읽는다. 표는 머리글 TYPE_HEAD 로 찾는다. 표지 칸은 MARK_JOIN 으로 나눈 튜플이고 '없음'이면 빈 튜플이다. has_reverse 는
+    「역방향」 칸이 '둠'이면 참, '두지 않음'이면 거짓이고, in_use 는 그 칸에 NOT_IN_USE 가 없으면 참이다(가이드 10장 R-03).
+    표가 없거나 둘 이상이거나, 칸이 비었거나, 「역방향」 칸이 두 값 밖이거나, 역방향을 두는데 역방향 틀 표지가 없거나 두지
+    않는데 있거나, 관계유형 이름이 겹치면 GuideTableError."""
+    doc, path = "관계 설정 가이드", path or GUIDE_PATH
+    out = []
+    for i, cells in _one_table(doc, path, _doc_tables(_read_lines(doc, path)), lambda head: head == TYPE_HEAD,
+                               "머리글이 '%s'인 관계유형" % " | ".join(TYPE_HEAD)):
         values = [dri.clean(c) for c in cells]
-        if len(values) != len(PAIR_HEAD) or not all(values):
-            raise PairTableError("구조 패턴 문서 %s 짝 표 %d줄의 칸 수가 머리글과 다르거나 빈 칸이 있다" % (path, i + 1))
-        kind, no, pattern = values
-        if not no.isdigit() or names.get(int(no)) != pattern:
-            raise PairTableError("구조 패턴 문서 %s 짝 표 %d줄의 구조 패턴 No.%s(이름 '%s')가 3.1 패턴 목록의 No.와 이름에 맞지 않다"
-                                 % (path, i + 1, no, pattern))
-        if any(p.kind == kind for p in pairs):
-            raise PairTableError("구조 패턴 문서 %s 짝 표 %d줄의 관계 종류(값 '%s')가 앞 행과 겹친다" % (path, i + 1, kind))
-        pairs.append(Pair(kind, int(no), pattern))
-    lost = sorted(set(names) - {p.no for p in pairs})
-    if lost:
-        raise PairTableError("구조 패턴 문서 %s 짝 표에 3.1 패턴 목록의 No.%s 패턴이 없다"
-                             % (path, ", ".join(str(n) for n in lost)))
-    return tuple(pairs)
+        if len(values) != len(TYPE_HEAD) or not all(values):
+            raise GuideTableError("%s %s 관계유형 표 %d줄의 칸 수가 머리글과 다르거나 빈 칸이 있다" % (doc, path, i + 1))
+        name, _, _, _, forward, reverse, back = values
+        in_use = NOT_IN_USE not in back
+        has_reverse = REVERSE_CELL.get(back.replace(NOT_IN_USE, "").strip(" ,()（）"))
+        marks = [() if m == NO_MARK else tuple(p.strip() for p in m.split(MARK_JOIN)) for m in (forward, reverse)]
+        if has_reverse is None:
+            raise GuideTableError("%s %s 관계유형 표 %d줄의 역방향 칸(값 '%s')이 %s 가운데 하나가 아니다. 그 뒤에 '%s'을 붙일 "
+                                  "수만 있다" % (doc, path, i + 1, back, _quoted(REVERSE_CELL), NOT_IN_USE))
+        if not marks[0] or has_reverse != bool(marks[1]):
+            raise GuideTableError("%s %s 관계유형 표 %d줄의 틀 표지가 역방향 칸과 맞지 않다. 정방향 틀 표지는 늘 적고, 역방향 틀 "
+                                  "표지는 역방향을 둘 때만 적고 두지 않으면 '%s'로 적는다" % (doc, path, i + 1, NO_MARK))
+        if any(r.name == name for r in out):
+            raise GuideTableError("%s %s 관계유형 표 %d줄의 관계유형(값 '%s')이 앞 행과 겹친다" % (doc, path, i + 1, name))
+        out.append(RelationType(name, marks[0], marks[1], has_reverse, in_use))
+    return tuple(out)
+
+
+def _type_names(types):
+    return [r.name for r in types if r.in_use]
 
 
 # ── 칸 글자 ───────────────────────────────────────────────────────────────────
@@ -244,9 +258,9 @@ def _mark_mismatch(res, row_where, cell, text, why):
     res.mismatches.append({"자리": "%s %s" % (row_where, cell), "까닭": text})
 
 
-def _check_relations(rep, res, sources, pairs):
-    rows, have = _rows_with(rep, res, "7", "관계 설계", ("관계 종류", "뜻 근거"))
-    kinds = [p.kind for p in pairs]
+def _check_relations(rep, res, sources, types):
+    rows, have = _rows_with(rep, res, "7", "관계 설계", ("관계유형", "뜻 근거"))
+    names = _type_names(types)
     for no, r in rows:
         name = dri.clean(r.get("관계", ""))
         if dri.is_none(name):
@@ -259,42 +273,31 @@ def _check_relations(rep, res, sources, pairs):
                                 name if mark is HUMAN else None)
             if why:
                 _mark_mismatch(res, where, "연결 근거", "'%s' 표기가 12절과 맞지 않는다. %s" % (mark.name, why), why)
-        if "관계 종류" not in have:
+        if "관계유형" not in have:
             continue
-        kind = dri.clean(dri.pick(r, "관계 종류"))
+        kind = dri.clean(dri.pick(r, "관계유형"))
         if _blank(kind):
-            res.missing.append(where + " 관계 종류")
-        elif kind not in kinds:
-            res.mismatches.append({"자리": where + " 관계 종류",
-                                   "까닭": "적힌 값('%s')은 관계 종류 닫힌 값(%s) 가운데 하나가 아니다" % (kind, _quoted(kinds))})
-        else:
-            _check_pair(res, where, kind, dri.clean(dri.pick(r, "구조 패턴")), pairs)
+            res.missing.append(where + " 관계유형")
+        elif kind not in names:
+            res.mismatches.append({"자리": where + " 관계유형",
+                                   "까닭": "적힌 값('%s')은 관계 설정 가이드 3.2 표의 관계유형(%s) 가운데 하나가 아니다. 맞는 "
+                                           "유형이 없으면 가장 가까운 유형을 적고 뜻 근거 칸 끝에 '%s'를 적는다"
+                                           % (kind, _quoted(names), TYPE_UNSURE)})
 
 
 def _check_meaning(rep, res, row_where, cell, sources, name):
     """7절 뜻 근거. 사람이 남긴 관계는 `사람 수정(12절 No.<번호>)`이나 `직접 입력(12절 No.<번호>)`으로 시작할 수 있고, 그
     표기는 12절 행과 대조한다(결정 161·164). 표기로 시작하지 않으면 정의 근거와 같은 규칙(CQ 번호나 입력 문서 이름으로
-    시작)이다."""
+    시작)이다. 끝에 붙인 TYPE_UNSURE 는 시작을 보는 이 규칙에 걸리지 않는다."""
     text = dri.nfc(dri.clean(cell))
     if any(text.startswith(m.name + "(") for m in HUMAN_MARKS):
-        human = _human_mark(rep, text, name)
+        human = og.human_mark(rep, text, name)
         if human is not None and not human[0]:
             _mark_mismatch(res, row_where, "뜻 근거", "적힌 값 '%s'의 %s 기록이 12절과 맞지 않는다. %s"
                            % (text, human[2].name, human[1]), human[1])
         if human is not None:
             return
     _check_basis(res, row_where + " 뜻 근거", cell, sources)
-
-
-def _check_pair(res, where, kind, cell, pairs):
-    """구조 패턴 칸의 패턴 가운데 짝 표에 있는 것이 있으면 관계 종류가 그 패턴들의 짝 가운데 하나여야 한다.
-    짝 표에 있는 패턴이 하나도 없으면('맞는 패턴 없음' 등) 닫힌 값만 본 것으로 끝낸다."""
-    listed = [p.strip() for p in cell.split(PATTERN_JOIN) if p.strip() in {x.pattern for x in pairs}]
-    allowed = [x.kind for x in pairs if x.pattern in listed]
-    if listed and kind not in allowed:
-        res.mismatches.append({"자리": where + " 관계 종류",
-                               "까닭": "관계 종류 값('%s')은 구조 패턴 칸의 패턴(%s)과 짝이 아니다. 짝인 관계 종류는 %s이다"
-                                       % (kind, _quoted(listed), _quoted(allowed))})
 
 
 # ── 관계 방향 ─────────────────────────────────────────────────────────────────
@@ -313,20 +316,6 @@ def _read_ways(cell):
     for arrow, rest in found:
         out.setdefault(arrow, set()).update(dri.cq_list(rest))
     return out
-
-
-def _human_mark(rep, cell, name):
-    """칸의 `사람 수정(12절 No.<번호>)`이나 `직접 입력(12절 No.<번호>)`. 표기가 없으면 None, 있으면 (12절에 맞는 행이
-    있는지, 없으면 그 까닭, 표기). 맞는 행은 No.가 그 번호이고 대상이나 연쇄 대상에 관계 이름이 들며 적용 상태가 '적용'이고,
-    '사람 수정'이면 정한 쪽이 '사람 수정'으로, '직접 입력'이면 멈춤이 단계 끝 멈춤이고 고른 값이 '직접 입력'이며 정한 쪽이
-    '사람'으로 시작하고 원문이 있는 행이다(option_gate.mark_fault). ⑥ 답 '다'와 `--note` 요청, 단계 끝 멈춤의 「직접 입력」
-    답으로 사람이 남긴 관계와 방향은 5.1절 경로와 대조하지 않는다(결정 130·164)."""
-    found = [(mark, no) for mark, no in og.find_marks(cell) if mark in HUMAN_MARKS]
-    if not found:
-        return None
-    mark, no = found[0]
-    why = og.mark_fault(rep, mark, no, og.element_key("관계", name), "이 관계의 이름이", name if mark is HUMAN else None)
-    return (why is None, why, mark)
 
 
 def _walk_paths(rep, res, rels):
@@ -356,12 +345,15 @@ def _walk_paths(rep, res, rels):
     return walked
 
 
-def _check_directions(rep, res):
-    """7절 '방향'·'방향 근거' 칸을 5.1절 응답 경로와 대조한다. 칸이 없거나 비었으면 빠짐이다. 방향이 규격 이름 셋 밖이거나,
-    경로가 거친 쪽으로 정한 방향(DIRECT_BY_WAYS)과 다르거나, 방향 근거가 거친 쪽마다의 CQ 와 다르거나, 경로가 거치지
-    않는 관계이면 어긋남이다. 방향 근거가 12절 행과 맞는 `사람 수정(12절 No.<번호>)`이면 경로와 대조하지 않고 방향 값만
-    본다. 그 표기가 12절 행과 맞지 않으면 어긋남이다(결정 130)."""
+def _check_directions(rep, res, types):
+    """7절 '방향'·'방향 근거' 칸을 5.1절 응답 경로와 대조한다. 칸이 없거나 비었으면 빠짐이다. 방향이 닫힌 값
+    (dri.REPORT_DIRECTS) 밖이거나, 경로가 거친 쪽으로 정한 방향(DIRECT_BY_WAYS)과 다르거나, 방향 근거가 거친 쪽마다의 CQ 와
+    다르거나, 경로가 거치지 않는 관계이면 어긋남이다. 경로가 한 관계를 두 쪽으로 거치면 방향과 방향 근거를 견주지 않고
+    어긋남 한 건이다(역방향 관계를 따로 둔다, 관계 설정 가이드 4.3절). 관계유형이 역방향을 두지 않는 값 성격 유형인데 방향이
+    REVERSE_DIRECTIONAL 이면 어긋남이다(가이드 4.4절). 방향 근거가 12절 행과 맞는 `사람 수정(12절 No.<번호>)`이면 경로와
+    대조하지 않고 방향 값과 값 성격 유형만 본다. 그 표기가 12절 행과 맞지 않으면 어긋남이다(결정 130)."""
     rows, have = _rows_with(rep, res, "7", "관계 설계", ("방향", "방향 근거"))
+    kinds = {r.name: r for r in types}
     rels = {}
     for no, r in rows:
         name = dri.clean(r.get("관계", ""))
@@ -371,9 +363,9 @@ def _check_directions(rep, res):
     for key, (no, r) in rels.items():
         where = "7절 No.%s '%s'" % (no, key[0])
         cell = dri.clean(r.get("방향근거", "")) if "방향 근거" in have else ""
-        human = _human_mark(rep, cell, key[0])
+        human = og.human_mark(rep, cell, key[0])
         if human is not None and human[0]:
-            _check_direct_value(res, where, r, have)
+            _check_reverse_kind(res, where, r, _check_direct_value(res, where, r, have), kinds)
             continue
         ways = walked.get(key, {})
         if not ways:
@@ -382,10 +374,19 @@ def _check_directions(rep, res):
                                                        "칸에 '사람 수정(12절 No.<번호>)'을, 단계 끝 멈춤의 「직접 입력」 답으로 "
                                                        "남긴 관계면 '직접 입력(12절 No.<번호>)'을 적는다"})
         direct = _check_direct_value(res, where, r, have)
-        if direct and ways and direct != DIRECT_BY_WAYS[frozenset(ways)]:
+        _check_reverse_kind(res, where, r, direct, kinds)
+        want = DIRECT_BY_WAYS.get(frozenset(ways))
+        if ways and want is None:
+            res.mismatches.append({"자리": where + " 방향",
+                                   "까닭": "5.1절 응답 경로가 이 관계를 두 쪽(%s)으로 거친다. 한 관계는 한쪽 화살표만 받는다. 도착에서 "
+                                           "출발 쪽으로 거치는 CQ에는 출발·도착·연결 속성이 같은 역방향 관계(REVERSE_DIRECTIONAL)를 "
+                                           "따로 두고 그 CQ 응답 경로의 '←' 뒤 괄호에 역방향 관계 이름을 적는다(관계 설정 가이드 "
+                                           "4.3절)" % _ways_text(ways)})
+            continue
+        if direct and ways and direct != want:
             res.mismatches.append({"자리": where + " 방향",
                                    "까닭": "5.1절 응답 경로가 거친 쪽(%s)으로 정한 방향은 '%s'인데 '%s'이다"
-                                           % (_ways_text(ways), DIRECT_BY_WAYS[frozenset(ways)], direct)})
+                                           % (_ways_text(ways), want, direct)})
         if "방향 근거" not in have:
             continue
         if _blank(cell):
@@ -400,18 +401,69 @@ def _check_directions(rep, res):
 
 
 def _check_direct_value(res, where, r, have):
-    """7절 '방향' 칸이 비었으면 빠짐, 규격 이름 셋 밖이면 어긋남. 쓸 수 있는 값이면 그 값, 아니면 None."""
+    """7절 '방향' 칸이 비었으면 빠짐, 닫힌 값(dri.REPORT_DIRECTS) 밖이면 어긋남. 쓸 수 있는 값이면 그 값, 아니면 None."""
     if "방향" not in have:
         return None
     direct = dri.clean(r.get("방향", ""))
     if _blank(direct):
         res.missing.append(where + " 방향")
-    elif direct not in di.DIRECTS:
-        res.mismatches.append({"자리": where + " 방향", "까닭": "적힌 값('%s')은 방향 닫힌 값(%s) 가운데 하나가 아니다"
-                                                            % (direct, _quoted(di.DIRECTS))})
+    elif direct not in dri.REPORT_DIRECTS:
+        res.mismatches.append({"자리": where + " 방향", "까닭": "적힌 값('%s')은 방향 닫힌 값(%s) 가운데 하나가 아니다. 두 쪽으로 "
+                                                            "거치는 연결은 짝 관계 둘로 둔다(관계 설정 가이드 4.3절)"
+                                                            % (direct, _quoted(dri.REPORT_DIRECTS))})
     else:
         return direct
     return None
+
+
+def _check_reverse_kind(res, where, r, direct, kinds):
+    """관계유형이 역방향을 두지 않는 값 성격 유형(관계 설정 가이드 3.2 표 「역방향」 칸 '두지 않음')인데 방향이
+    REVERSE_DIRECTIONAL 이면 어긋남(가이드 4.4절). 관계유형 칸을 읽지 못하면 L-관계가 세므로 보지 않는다."""
+    kind = kinds.get(dri.clean(dri.pick(r, "관계유형")))
+    if direct == DIRECT_BY_WAYS[frozenset("←")] and kind is not None and not kind.has_reverse:
+        res.mismatches.append({"자리": where + " 방향",
+                               "까닭": "관계유형이 역방향을 두지 않는 값 성격 유형('%s')인데 '%s'이다. 이 연결을 도착 쪽에서 시작해 "
+                                       "거치는 CQ는 응답 경로를 관계 대신 출발 개념의 연결 속성 값 조건으로 적는다(관계 설정 "
+                                       "가이드 4.4절)" % (kind.name, direct)})
+
+
+def _pair_key(r):
+    """짝 관계를 가르는 (출발, 도착, 연결 속성). 이름은 공백을 뺀 글자로 견주고, 연결 속성은 한 짝(dri.link_join)으로 읽되
+    한 짝 형식이 아니면 칸 글자 그대로 둔다(그 칸은 L-연결속성이 막는다)."""
+    try:
+        join = dri.link_join(dri.pick(r, "연결 속성")) or ()
+    except dri.JoinCellError:
+        join = (dri.clean(dri.pick(r, "연결 속성")),)
+    return (dri.squeeze_name(dri.clean(r.get("출발", ""))), dri.squeeze_name(dri.clean(r.get("도착", ""))),
+            tuple(dri.squeeze_name(j) for j in join))
+
+
+def _check_pairs(rep, res):
+    """L-짝(관계 설정 가이드 4.3절). 출발·도착·연결 속성이 같은 7절 행 묶음에 방향이 같은 관계가 둘 이상이면 뒤 행마다
+    어긋남이고, 정방향 관계와 역방향 관계의 관계유형이 다르면 역방향 관계의 관계유형 칸 어긋남이다. 방향이 닫힌 값 밖인 행과
+    빈 관계유형은 L-방향과 L-관계가 센다."""
+    groups = {}
+    for no, r in rep.rows("7"):
+        name, direct = dri.clean(r.get("관계", "")), dri.clean(r.get("방향", ""))
+        if not dri.is_none(name) and direct in dri.REPORT_DIRECTS:
+            groups.setdefault(_pair_key(r), []).append((no, name, direct, dri.clean(dri.pick(r, "관계유형"))))
+    for rows in groups.values():
+        firsts = {}
+        for no, name, direct, kind in rows:
+            if direct not in firsts:
+                firsts[direct] = (no, name, kind)
+                continue
+            first = firsts[direct]
+            res.mismatches.append({"자리": "7절 No.%s '%s'" % (no, name),
+                                   "까닭": "7절 No.%s '%s'와 출발·도착·연결 속성이 같고 방향도 '%s'인 관계다. 한 연결에 정방향 "
+                                           "관계와 역방향 관계는 하나씩까지만 둔다. 같은 연결이면 관계 하나로 합친다(관계 설정 "
+                                           "가이드 4.3절)" % (first[0], first[1], direct)})
+        if len(firsts) == 2:
+            (uno, uname, ukind), (rno, rname, rkind) = (firsts[d] for d in dri.REPORT_DIRECTS)
+            if ukind and rkind and ukind != rkind:
+                res.mismatches.append({"자리": "7절 No.%s '%s' 관계유형" % (rno, rname),
+                                       "까닭": "짝 관계 7절 No.%s '%s'의 관계유형('%s')과 다르다('%s'). 짝 관계는 출발·도착·연결 "
+                                               "속성과 관계유형이 같다(관계 설정 가이드 4.3절)" % (uno, uname, ukind, rkind)})
 
 
 # ── 「속성과 제약」 표 ────────────────────────────────────────────────────────
@@ -551,17 +603,60 @@ def _check_definition(res, rows, idx):
     return defined
 
 
+# ── 관계 설명 첫 문장(D-관계문장) ─────────────────────────────────────────────
+
+SENTENCE_END = re.compile(r"[.?!。](?=\s|$)")
+
+
+def first_sentence(text):
+    """설명의 첫 문장. 첫 마침 부호(뒤가 빈칸이거나 글 끝인 . ? ! 。)까지이고, 마침 부호가 없으면 글 전체다."""
+    m = SENTENCE_END.search(text or "")
+    return (text or "")[:m.end()] if m else (text or "")
+
+
+def sentence_faults(rep, idx, types=None):
+    """D-관계문장(관계 설정 가이드 6장·8.1절)에 걸리는 정의 문서 관계 [SentenceFault]. 정의 문서 관계마다 7절에서 공백을 뺀
+    이름이 같은 행을 찾아, 방향이 UNIDIRECTIONAL 이면 그 관계유형의 정방향 틀 표지, REVERSE_DIRECTIONAL 이면 역방향 틀 표지
+    가운데 하나가 설명 첫 문장에 있어야 한다. 빈칸 차이는 무시한다. 7절에 없는 관계(D-대조가 센다), 관계유형이 쓰는 유형 밖이거나
+    방향이 두 값 밖이거나 그 방향의 표지가 없는 관계(L-관계·L-방향이 센다), 12절에 '관계유형:<관계 이름>' 열쇠의 「직접 입력」
+    답 행이 있는 관계(가이드 3.4절)는 보지 않는다. 표지는 형식만 보므로 뜻이 맞는지는 가리지 못한다."""
+    kinds = {t.name: t for t in (types or relation_types()) if t.in_use}
+    rows = {}
+    for _, r in rep.rows("7"):
+        name = dri.clean(r.get("관계", ""))
+        if not dri.is_none(name):
+            rows.setdefault(dri.squeeze_name(name), r)
+    log = [r for _, r in rep.rows(og.LOG_SECTION)]
+    out = []
+    for rel in idx.relations:
+        r = rows.get(dri.squeeze_name(rel.name))
+        kind = kinds.get(dri.clean(dri.pick(r, "관계유형"))) if r is not None else None
+        direct = dri.clean(r.get("방향", "")) if r is not None else None
+        if kind is None or direct not in dri.REPORT_DIRECTS:
+            continue
+        marks = kind.forward_marks if direct == DIRECT_BY_WAYS[frozenset("→")] else kind.reverse_marks
+        key = "%s:%s" % (TYPE_CHECK_HEAD, dri.clean(r.get("관계", "")))
+        if not marks or any(dri.clean(dri.pick(row, "고른 값")) == og.DIRECT.chosen and og.names_target(row, key)
+                            for row in log):
+            continue
+        sentence = first_sentence(idx.relation_desc(rel))
+        if not any(dri.squeeze_name(m) in dri.squeeze_name(sentence) for m in marks):
+            out.append(SentenceFault(rel, kind.name, direct, marks, sentence))
+    return out
+
+
 # ── 관문 ──────────────────────────────────────────────────────────────────────
 
 def _check(rep, res, idx):
-    pairs = relation_kind_pairs()    # 짝 표가 어긋나면 res 를 고치기 전에 스킬 쪽 실패로 멈춘다
+    types = relation_types()    # 관계유형 표가 어긋나면 res 를 고치기 전에 스킬 쪽 실패로 멈춘다
     hop_limits = og.check(rep, res)
     if hasattr(res, "hop_limits"):
         res.hop_limits = hop_limits
     sources = _basis_sources(rep)
     _check_concepts(rep, res, sources)
-    _check_relations(rep, res, sources, pairs)
-    _check_directions(rep, res)
+    _check_relations(rep, res, sources, types)
+    _check_directions(rep, res, types)
+    _check_pairs(rep, res)
     _check_property_rows(rep, res, idx, rep.props(include_title=False))
 
 
@@ -606,14 +701,19 @@ def check_concept_basis(rep, res):
     _check_concepts(rep, res, _basis_sources(rep))
 
 
-def check_relation_kinds(rep, res):
-    """7절 관계 종류·뜻 근거·구조 패턴 짝. 짝 표가 어긋나면 PairTableError."""
-    _check_relations(rep, res, _basis_sources(rep), relation_kind_pairs())
+def check_relation_types(rep, res):
+    """7절 관계유형·뜻 근거. 관계유형 표가 어긋나면 GuideTableError."""
+    _check_relations(rep, res, _basis_sources(rep), relation_types())
 
 
 def check_directions(rep, res):
-    """7절 방향·방향 근거와 5.1절 응답 경로."""
-    _check_directions(rep, res)
+    """7절 방향·방향 근거와 5.1절 응답 경로, 값 성격 관계유형의 역방향. 관계유형 표가 어긋나면 GuideTableError."""
+    _check_directions(rep, res, relation_types())
+
+
+def check_pairs(rep, res):
+    """7절 짝 관계(출발·도착·연결 속성이 같은 관계)."""
+    _check_pairs(rep, res)
 
 
 def _own_and_link_props(rep):
@@ -641,8 +741,9 @@ def check_link_property_rows(rep, res):
 
 def check_design_stage(rep, res):
     """관문 1(--stage 설계). 6.1절 정의 근거와 7절 뜻 근거가 비었으면 빠짐, CQ 번호나 입력 문서 이름으로 시작하지 않으면
-    어긋남이다. 7절 관계 종류가 비었으면 빠짐, 짝 표의 관계 종류 밖이거나 구조 패턴 칸의 패턴과 짝이 아니면 어긋남이다.
-    7절 방향·방향 근거가 비었으면 빠짐, 5.1절 응답 경로와 맞지 않으면 어긋남이다(_check_directions).
+    어긋남이다. 7절 관계유형이 비었으면 빠짐, 관계 설정 가이드 3.2 표의 쓰는 관계유형 밖이면 어긋남이다.
+    7절 방향·방향 근거가 비었으면 빠짐, 5.1절 응답 경로와 맞지 않으면 어긋남이다(_check_directions). 출발·도착·연결 속성이
+    같은 관계는 정방향 관계와 역방향 관계 하나씩까지이고 관계유형이 같아야 한다(_check_pairs).
     6.4절 「속성과 제약」 표는 빈칸을 빠짐으로, 닫힌 값 밖의 값과 6.1절에 없는 개념·참조, [제약] 구간에 같은 글자로 옮기면
     관문 4가 같은 값으로 읽지 못하는 제약 값(쌍반점 뒤 토막에 쌍점이 든 값 등)을 어긋남으로 센다. 설계 리포트가
     밝힌 속성(5.1절 사용 속성, 6.3절, 6.1절 식별 속성, 7절 연결 속성)마다 표 행이 없으면 빠짐이다."""

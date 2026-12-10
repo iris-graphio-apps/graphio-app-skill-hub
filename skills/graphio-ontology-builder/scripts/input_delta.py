@@ -1029,9 +1029,10 @@ def cond8(rep, before, cqs):
 def cond9(rep, before, cqs):
     props = before.names("5.1", "사용 속성").union(before.names("6.3", "속성"))
     rels = set(before.rel_keys("7"))  # (관계, 출발, 도착)
-    # 7절 방향이 허용하는 화살표. 방향을 읽지 못한 관계는 여기서 보지 않고 관문 1이 센다
+    # 7절 방향이 허용하는 화살표. 한 관계는 한쪽 화살표만 받는다(작업목록 29). 방향이 닫힌 값(dri.REPORT_DIRECTS) 밖인 관계를
+    # 거치면 받을 쪽을 정할 수 없어 새 구조로 센다
     ways = {d: w for w, d in dri.DIRECT_BY_WAYS.items()}
-    allowed = {k: ways.get(di.read_direct(dri.clean(r.get("방향", "")))) for k, r in before.keyed_rows("7")}
+    allowed = {k: ways.get(dri.clean(r.get("방향", ""))) for k, r in before.keyed_rows("7")}
     for cq, path in rep.paths(cqs.changed()):  # 5.1 경로: 사용 속성과 홉 (관계, 출발, 도착)
         if path is None:
             return "%s의 5.1절 행이 없다" % cq
@@ -1039,7 +1040,7 @@ def cond9(rep, before, cqs):
             return "%s 경로에 기존에 없는 속성" % cq
         if [h for h in path.hops if h not in rels]:
             return "%s 경로의 홉이 7절 관계와 다르다" % cq
-        turned = [h for h, (_, _, _, arrow) in zip(path.hops, path.steps) if allowed.get(h) and arrow not in allowed[h]]
+        turned = [h for h, (_, _, _, arrow) in zip(path.hops, path.steps) if arrow not in (allowed.get(h) or ())]
         if turned:
             return "%s 경로가 7절 관계 '%s'의 방향이 허용하지 않는 쪽으로 거친다" % (cq, turned[0][0])
         written = dri.first_int(dri.pick(rep.cq_row(cq), "홉 수"))

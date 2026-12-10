@@ -324,6 +324,17 @@ def print_stats(st, as_markdown):
             print("  %-22s %s" % (k, st[k]))
 
 
+PAIR_DIRECTS = {"UNIDIRECTIONAL", "REVERSE_DIRECTIONAL"}
+
+
+def pair_only(same):
+    """DOC-19 묶음이 짝 관계 둘뿐인가(관계 설정 가이드 4.3절, 작업목록 29). 출발·도착이 같고(맞바꾸지 않음) 방향이
+    UNIDIRECTIONAL 하나와 REVERSE_DIRECTIONAL 하나다. 짝 관계는 같은 연결을 두 쪽으로 따라가려고 일부러 둔 두 관계라 알리지
+    않는다."""
+    return (len(same) == 2 and (same[0].source, same[0].target) == (same[1].source, same[1].target)
+            and {di.read_direct(r.direct) for r in same} == PAIR_DIRECTS)
+
+
 def check(lines, blocks, idx, mark, alias_mark=ALIAS_MARK):
     """지적을 모은다.
 
@@ -504,8 +515,9 @@ def check(lines, blocks, idx, mark, alias_mark=ALIAS_MARK):
             "사람이 준 정의 문서(검증만 모드)에서만 남는다", ln, line.strip(), ln, case=case)
 
     # DOC-19 같은 두 개념을 같은 두 연결 속성으로 잇는데 이름이 다른 관계. 출발·도착을 맞바꾼 관계도 같은 연결로 본다.
-    #      방향은 연결이 아니라 탐색 쪽이라, 같은 연결을 두 쪽으로 거치면 관계 하나의 방향을 양방향으로 둔다. 규격 검사기의
-    #      GOS61105(관계 완전 중복)는 이름까지 같아야 잡으므로 이름만 다른 관계는 여기서 후보로 알린다. 방향 칸은 보지 않는다.
+    #      같은 연결을 두 쪽으로 거치면 짝 관계 둘(출발·도착이 같고 방향이 UNIDIRECTIONAL 하나와 REVERSE_DIRECTIONAL 하나)로
+    #      두므로(관계 설정 가이드 4.3절, 작업목록 29) 짝 관계 둘뿐인 묶음은 알리지 않는다. 규격 검사기의 GOS61105(관계 완전
+    #      중복)는 이름까지 같아야 잡으므로 이름만 다른 관계는 여기서 후보로 알린다. 짝을 가를 때 말고는 방향 칸을 보지 않는다.
     #      관계는 색인이 변환 스크립트처럼 읽은 Link Type 첫 표의 행 가운데 변환 스크립트가 옮기는 행(json 이 있음)이다.
     #      칸이 비었거나 방향을 읽지 못해 옮기지 않는 행은 CNV-01 이 잡으므로 뺀다. 이름이 둘 이상인 묶음의 관계마다 한 건을 낸다.
     groups = {}
@@ -514,7 +526,7 @@ def check(lines, blocks, idx, mark, alias_mark=ALIAS_MARK):
             groups.setdefault(frozenset({(r.source, r.source_prop), (r.target, r.target_prop)}), []).append(r)
     for same in groups.values():
         names = sorted({r.name for r in same})
-        if len(names) < 2:
+        if len(names) < 2 or pair_only(same):
             continue
         for r in same:
             others = ", ".join("'%s'" % n for n in names if n != r.name)
@@ -523,7 +535,8 @@ def check(lines, blocks, idx, mark, alias_mark=ALIAS_MARK):
                 "이름만 다른 중복 관계 후보다. 이 관계와 관계 %s의 두 개념과 연결 속성이 같다(이 관계의 출발(%s.%s)·도착(%s.%s))%s"
                 % (others, r.source, r.source_prop, r.target, r.target_prop,
                    ". 출발과 도착을 맞바꾼 관계도 같은 연결로 본다" if swapped else ""),
-                "같은 연결이면 관계 하나로 합치고 거치는 쪽이 둘이면 방향을 양방향으로 둔다. 일부러 나눈 관계면 그대로 둔다",
+                "같은 연결이면 관계 하나로 합치고, 거치는 쪽이 둘이면 출발·도착을 같게 둔 정방향 관계와 역방향 관계 하나씩의 짝 "
+                "관계로 나눈다. 일부러 나눈 관계면 그대로 둔다",
                 r.line, lines[r.line - 1].strip(), r.line)
 
     # DOC-20 대표 표시 속성(이름)으로 잇는 관계. 양쪽 연결 속성이 모두 그 개념의 식별 속성이 아니고 그 가운데 대표 표시

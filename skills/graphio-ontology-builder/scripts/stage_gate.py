@@ -26,7 +26,7 @@ inputs_sha12(설계 리포트 입력 확인 값 묶음에서 출처가 「스킬
 (18 설계 문서 5.4절).
 
 종료 코드: 0 통과, 1 걸림, 2 인자·입력 잘못(설계 리포트를 읽지 못함 등, GATE_INPUT. 멈춤에 코드가 따로 있으면 그 코드),
-3 단계 계약 표나 구조 패턴 문서의 짝 표가 맞지 않음(SKILL_VERSION_MISMATCH), 그 밖의 스킬 쪽 실패.
+3 단계 계약 표나 구조 패턴 문서·관계 설정 가이드의 표가 맞지 않음(SKILL_VERSION_MISMATCH), 그 밖의 스킬 쪽 실패.
 """
 import sys
 
@@ -276,7 +276,7 @@ def l_realized(rep, res, args):
 
 
 def l_relations(rep, res, args):
-    pg.check_relation_kinds(rep, res)
+    pg.check_relation_types(rep, res)
     if cdr.has_cq_spec(rep):
         cdr.check_cq_refs(rep, res, sections=("7",))
 
@@ -336,6 +336,21 @@ def d_match(rep, res, args):
                                "까닭": "설계 리포트와 정의 문서가 다르다(%s)" % row["갈래"]})
     cdr.check_title_marks(rep, res, idx)
     pg.check_definition_rows(rep, res, idx)
+
+
+def d_sentences(rep, res, args):
+    path = _definition(rep, args)
+    if not path or not os.path.exists(path):
+        return   # 없는 정의 문서는 D-정의문서가 센다
+    idx = di.DefinitionIndex(di.read_text(path).splitlines())
+    for f in pg.sentence_faults(rep, idx):
+        side = "정방향" if f.direct == dri.REPORT_DIRECTS[0] else "역방향"
+        res.mismatches.append({"자리": "%s 설명 첫 문장" % f.relation.location(),
+                               "까닭": "첫 문장('%s')에 관계유형 '%s'의 %s 틀 표지(%s) 가운데 하나가 없다. 첫 문장을 그 관계유형의 "
+                                       "%s 틀로 쓴다. 정방향 관계는 정방향 틀의 A에 출발 개념, B에 도착 개념을 넣은 문장이고, 역방향 "
+                                       "관계는 '{도착 개념}에서 {역방향 틀}을(를) 찾는다.'다. 관계 이름에 역할 말을 썼으면 그 자리에 역할 "
+                                       "말을 넣는다(관계 설정 가이드 3.2 표·6장)"
+                                       % (f.sentence, f.kind, side, ", ".join("'%s'" % m for m in f.marks), side)})
 
 
 def d_filled(rep, res, args):
@@ -462,10 +477,16 @@ CHECKS = (
     Check("relations", "verify", "L-실현", "5.4절 `잇는 값` 항목의 실현",
           "`관계:<이름>` 이나 `→` 로 이은 `관계:<A> → 관계:<B>` 이고 각 관계가 7절에 있거나, "
           "`경로 없음(사유: …)` 이다. 관계의 차례가 5.1절 응답 경로와 같은지는 보지 않는다", l_realized),
-    Check("relations", "verify", "L-관계", "7절 관계 종류·뜻 근거·패턴 짝·근거 CQ",
+    Check("relations", "verify", "L-관계", "7절 관계유형·뜻 근거·근거 CQ",
           "`_check_relations` 와 같고, 7절 근거 CQ가 4절 번호를 가리킨다", l_relations),
     Check("relations", "verify", "L-방향", "7절 방향과 5.1절 응답 경로", "`_check_directions` 와 같다",
           _plain(pg.check_directions)),
+    Check("relations", "verify", "L-짝", "7절 출발·도착·연결 속성이 같은 관계(짝 관계)",
+          "정방향 관계와 역방향 관계가 하나씩까지이고 둘의 관계유형이 같다. `_check_pairs` 와 같다", _plain(pg.check_pairs)),
+    Check("relations", "verify", "L-이름", "7절 관계 이름",
+          "글자까지 겹치는 이름이 없다. 방향이 `UNIDIRECTIONAL` 이면 공백을 뺀 이름이 `<출발 개념>_`, `REVERSE_DIRECTIONAL` 이면 "
+          "`<도착 개념>_` 으로 시작하고 뒤에 글자가 있다. 방향 근거가 12절과 맞는 사람 표기인 관계와 방향이 두 값 밖인 관계는 "
+          "이름 틀을 보지 않는다", _plain(og.check_relation_names)),
     Check("relations", "verify", "L-연결속성", "7절 연결 속성 칸, 연결 속성의 6.4절 행",
           "`_check_link_props` 와 `P-속성제약` 의 연결 속성 부분이다", l_link_props),
     Check("relations", "verify", "L-홉수", "5.1절 홉 수 상한·상한 처리", "`_check_hops` 와 같다", l_hops),
@@ -483,6 +504,10 @@ CHECKS = (
           "파일이 있고 `check_design_doc.py --skill-made` 를 `--stats` 없이 돌린 종료 코드가 0이다", d_document),
     Check("describe", "verify", "D-대조", "설계 리포트와 정의 문서의 이름, PK, Title, 방향, `[제약]`",
           "다른 곳이 0건이다. '검증 뒤'와 검증 리포트는 요구하지 않는다", d_match),
+    Check("describe", "verify", "D-관계문장", "정의 문서 관계 설명의 첫 문장",
+          "7절에서 공백을 뺀 이름이 같은 행의 관계유형·방향으로 고른 틀 표지(관계 설정 가이드 3.2 표) 가운데 하나가 첫 문장(첫 마침 "
+          "부호까지)에 있다. 빈칸 차이는 무시한다. 7절에 없는 관계, 관계유형이 쓰는 유형 밖이거나 방향이 두 값 밖인 관계, 12절에 "
+          "`관계유형:<관계 이름>` 「직접 입력」 답 행이 있는 관계는 보지 않는다. 표지는 형식만 본다", d_sentences),
     Check("describe", "verify", "D-채움", "6.1절 대표 표시 속성, 10절", "'정의 문서 작성 뒤 기재'가 남지 않았다", d_filled),
     Check("verify", "verify", "X-검증뒤", "관문 4 전체", "관문 4와 같은 판정이다", x_after_verify),
     Check("verify", "verify", "X-분석", "검증 분석 결과 다시 계산하기",
@@ -834,7 +859,7 @@ def main(argv):
         gate = argparse.Namespace(**{k: v for k, v in vars(args).items()
                                      if k not in ("cmd", "report", "upto", "furthest", "json")})
         v = judge(args.report, args.upto, args.furthest, args=gate)
-    except (sc.TableMismatch, pg.PairTableError) as e:
+    except (sc.TableMismatch, pg.GuideTableError) as e:
         return fail_out(as_json, 3, "SKILL_VERSION_MISMATCH", str(e))
     except (StageInputError, *cdr.INPUT_ERRORS) as e:
         return fail_out(as_json, 2, getattr(e, "code", None) or "GATE_INPUT",
