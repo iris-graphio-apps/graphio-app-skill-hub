@@ -15,7 +15,12 @@
 
     python3 check_design_doc.py <문서.md> --skill-made
 
-지적마다 규칙 번호(DOC-01~07, DOC-11, DOC-18~22)를 붙인다. 규칙의 이름과 등급은 references/rule-catalog.md 에 있다.
+연결 덩어리 수와 어느 관계에도 이어지지 않은 개념을 Markdown 표 두 행으로만 낸다. 검증 리포트 3절이 --stats 표 아래에 붙인다.
+정의 문서 규모 표와 --stats·--json 통계 칸은 앱이 읽으므로 이 두 값을 넣지 않고 따로 낸다. --stats·--json·--skill-made 와 함께 받지 않는다.
+
+    python3 check_design_doc.py <문서.md> --links
+
+지적마다 규칙 번호(DOC-01~07, DOC-11, DOC-18~23)를 붙인다. 규칙의 이름과 등급은 references/rule-catalog.md 에 있다.
 '확인 필요' 표기(DOC-10)는 지적으로 내지 않는다. 건수는 --stats 통계로, 자리마다의 목록은 --json 의 '확인 필요 자리'로 낸다.
 지적은 규칙 번호, 줄 번호, 발췌 차례로 낸다. 같은 입력이면 늘 같은 출력이다.
 
@@ -25,7 +30,7 @@ round_mark 가 정의 문서 규모 표에서 그 행을 읽고, publish_outputs
 
 --json 이면 지적마다 아래 칸을 낸다. 수집 스크립트가 읽는다(검증 분석 스크립트는 수집 스크립트를 거쳐 쓴다).
 
-    규칙      DOC-01~07, DOC-11, DOC-18~22
+    규칙      DOC-01~07, DOC-11, DOC-18~23
     경우      한 규칙 안에서 문제 설명·조치가 갈리는 경우. DOC-04 는 '0건'·'2건 이상',
               DOC-05 는 ''(설명 줄 없음)·'읽히지 않는 설명', DOC-11 은 '둘째 표'·'소제목 뒤 표',
               DOC-18 은 '[SQL] 줄'·'원천 괄호', DOC-20 은 양쪽 연결 속성이 모두 식별 속성이 아닌 관계에서 대표 표시
@@ -35,8 +40,10 @@ round_mark 가 정의 문서 규모 표에서 그 행을 읽고, publish_outputs
               줄 단위 규칙(DOC-01~03, DOC-11, DOC-18)과 DOC-05 '읽히지 않는 설명'은 문제가 된 줄 자체다
     발췌      문제가 된 줄 전체. 발생 경로로 쓴다. 글자를 자르지 않는다. 표 행도 줄 전체이고,
               DOC-04 는 2건 이상이면 표시한 속성 이름을 ' · '로 이은 것이다. 발췌 줄은 그 발췌가 있는 줄이다
-    낱말·상대 개념   DOC-21·22 만. 겹친 낱말(공백을 지우고 NFC 로 맞춘 것)과 짝이 되는 다른 개념 이름
-    상대 발췌·상대 발췌 줄   DOC-22 만. 상대 개념의 설명 줄 전체와 그 줄. 서로를 가리키는 경고문이 두 줄에 함께 있다
+    낱말·상대 개념   DOC-21·22·23 만. 겹친 낱말(공백을 지우고 NFC 로 맞춘 것, DOC-23 은 같은 식별 속성 이름을 그렇게 맞춰
+              이름 차례로 ' · '로 이은 것)과 짝이 되는 다른 개념 이름
+    상대 발췌·상대 발췌 줄   DOC-22·23 만. DOC-22 는 상대 개념의 설명 줄 전체와 그 줄이다. 서로를 가리키는 경고문이 두 줄에 함께
+              있다. DOC-23 은 상대 개념의 식별 속성 행 전체와 그 줄이다(같은 식별 속성 가운데 이름 차례로 첫 이름의 행)
     등급·자리·무엇·어떻게·종류   앞 판의 칸. 앞 판과 맞추려고 한동안 둔다. 등급 값도 앞 판의 오류·경고·확인이다.
               스킬 스크립트는 이 칸들을 읽지 않는다. 등급은 규칙 번호로 references/rule-catalog.md 에서 찾는다
 
@@ -324,6 +331,37 @@ def print_stats(st, as_markdown):
             print("  %-22s %s" % (k, st[k]))
 
 
+def link_groups(idx):
+    """--links 의 두 값 (연결 덩어리 수, 어느 관계에도 이어지지 않은 개념 이름 목록). 개념은 이름으로 세어 같은 이름은 하나이고
+    목록은 문서 차례다. 관계는 변환 스크립트가 옮기는 관계(json 이 있음)만 본다. 덩어리는 관계를 따라 서로 이어진 개념의 모임이고
+    홀로 있는 개념도 덩어리 하나다. 이어지지 않은 개념은 어느 관계의 출발이나 도착에도 오지 않는 개념이라, 자기 자신을 잇는
+    관계가 있으면 이어진 것이다. 정의 문서에 없는 개념을 가리키는 관계는 덩어리를 잇지 않는다."""
+    names = list(dict.fromkeys(c.name for c in idx.concepts))
+    parent = {n: n for n in names}
+
+    def root(n):
+        while parent[n] != n:
+            n = parent[n]
+        return n
+
+    ends = set()
+    for r in idx.relations:
+        if r.json is None:
+            continue
+        ends |= {r.source, r.target}
+        if r.source in parent and r.target in parent:
+            parent[root(r.source)] = root(r.target)
+    return len({root(n) for n in names}), [n for n in names if n not in ends]
+
+
+def print_links(count, alone):
+    """--links 표. 검증 리포트 3절이 --stats 표 아래에 그대로 붙인다. 개념 이름은 모두 적고 자르지 않는다."""
+    print("| 항목 | 값 |")
+    print("|---|---|")
+    print("| 연결 덩어리 | %d건 |" % count)
+    print("| 관계에 이어지지 않은 개념 | %d건%s |" % (len(alone), "(%s)" % ", ".join(alone) if alone else ""))
+
+
 PAIR_DIRECTS = {"UNIDIRECTIONAL", "REVERSE_DIRECTIONAL"}
 
 
@@ -567,6 +605,30 @@ def check(lines, blocks, idx, mark, alias_mark=ALIAS_MARK):
             "식별 값이 있으면 식별 속성으로 잇고, 없으면 이름으로 이은 까닭을 설계 리포트 7절 연결 근거 칸에 적는다",
             r.line, lines[r.line - 1].strip(), r.line, case=side)
 
+    # DOC-23 이름이 같은 식별 속성을 하나 이상 함께 가졌는데 둘을 잇는 관계가 없는 서로 다른 두 개념. CQ 가 두 개념 사이를 거치지
+    #      않으면 관계를 만들지 않으므로(작업목록 33-16 사용자 결정 4) 고칠 결함이 아니라 같은 식별 값으로 두 개념의 개체를 맞출 수
+    #      있다는 것을 알린다. 식별 속성은 색인의 pk_rows(변환 스크립트처럼 첫 표), 이름은 word_key 로 견준다. 관계는 변환 스크립트가
+    #      옮기는 관계 가운데 두 개념을 출발·도착으로 잇는 것이면 방향과 연결 속성을 보지 않는다. 쌍마다 한 건이고 DOC-21·22 처럼
+    #      문서에서 뒤에 나오는 개념의 제목 줄로 짚는다. 발췌는 두 개념의 식별 속성 행이고, 같은 이름이 여럿이면 이름 차례로 첫 이름의 행이다
+    linked = {frozenset((r.source, r.target)) for r in idx.relations if r.json is not None}
+    keyed = []
+    for c in idx.concepts:
+        keys = {}
+        for p in idx.pk_rows(c) or []:
+            keys.setdefault(word_key(p.name), p)
+        keyed.append((c, keys))
+    for i, (a, a_keys) in enumerate(keyed):
+        for b, b_keys in keyed[i + 1:]:
+            shared = sorted(set(a_keys) & set(b_keys))
+            if not shared or a.name == b.name or frozenset((a.name, b.name)) in linked:
+                continue
+            word, mine, theirs = " · ".join(shared), b_keys[shared[0]], a_keys[shared[0]]
+            add("DOC-23", "확인", "개념 '%s'" % b.name,
+                "관계 없이 같은 식별 속성(식별 속성 '%s', 상대 개념 '%s'). 두 개념을 잇는 관계가 없어 같은 식별 값으로 두 개념의 "
+                "개체를 맞추는 일이 관계로 드러나지 않는다" % (word, a.name),
+                "두 개념 사이를 거치는 CQ가 없으면 그대로 둔다", b.line, lines[mine.line - 1].strip(), mine.line,
+                낱말=word, **{"상대 개념": a.name, "상대 발췌": lines[theirs.line - 1].strip(), "상대 발췌 줄": theirs.line})
+
     # DOC-11 변환되지 않는 표 — 변환 스크립트는 블록마다 첫 표만 읽고(Link Type 은 첫 절의 첫 표만)
     #      첫 표 앞에서 제목 줄(#)을 만나면 그 블록의 표를 하나도 읽지 않는다.
     #      둘째 표는 표마다 머리글 줄로, 소제목 뒤 표는 블록마다 표 읽기를 멈춘 제목 줄로 짚는다.
@@ -648,9 +710,13 @@ def main():
                     help="통계를 Markdown 표로만 출력한다. 문서에 그대로 붙여 넣는다")
     ap.add_argument("--json", action="store_true",
                     help="검사 결과와 통계를 JSON으로 낸다. 수집 스크립트가 읽는다")
+    ap.add_argument("--links", action="store_true",
+                    help="연결 덩어리 수와 관계에 이어지지 않은 개념을 Markdown 표로만 출력한다. 검증 리포트 3절에 붙인다")
     args = ap.parse_args()
     if not args.alias_mark:
         ap.error("'--alias-mark'가 비었다")
+    if args.links and (args.stats or args.json or args.skill_made):
+        ap.error("'--links'는 --stats·--json·--skill-made 와 함께 받지 않는다")
     global JSON_OUT
     JSON_OUT = args.json
 
@@ -671,6 +737,10 @@ def main():
         else:
             print("Object Type 절에서 개념을 찾지 못했다. 절 제목을 확인한다.")
         return 2
+
+    if args.links:
+        print_links(*link_groups(di.DefinitionIndex(lines)))
+        return 0
 
     st = dict({"차수": file_round(args.path)}, **collect_stats(lines, blocks))
     if args.stats and not args.skill_made:

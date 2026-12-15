@@ -50,7 +50,7 @@ SOLUTION_RE = re.compile(r"\[(\d+)\] (.+?) \(조치 주체: ([^)]*)\)\s*")
 # 나머지 '사용' 규칙은 스킬이 검증 리포트 4.2절에 적는다(skill_rules).
 # COLLECTED 는 수집 스크립트가 4.2절 스크립트 행으로 내는 규칙, JUDGED 는 검증 분석 스크립트가 5절과
 # 2절에서 정하는 규칙이다. 4.2절에 JUDGED 규칙이 있으면 검증 분석 스크립트가 멈춘다.
-COLLECTED = (tuple("DOC-%02d" % n for n in (1, 2, 3, 4, 5, 6, 7, 10, 11, 18, 19, 20, 21, 22))
+COLLECTED = (tuple("DOC-%02d" % n for n in (1, 2, 3, 4, 5, 6, 7, 10, 11, 18, 19, 20, 21, 22, 23))
              + ("CNV-01", "SPC-01", "SPC-02", "SPC-03"))
 JUDGED = ("CQS-01", "CQS-02", "CQS-03", "CQS-04", "CQS-06", "CQS-07", "CQS-08")
 SCRIPT_RULES = COLLECTED + JUDGED

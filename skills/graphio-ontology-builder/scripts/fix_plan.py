@@ -5,7 +5,7 @@
 이름의 .md 다. 보기 첫 줄은 '# <문서 이름>', 둘째 줄은 '<!-- 보기: <JSON 파일 이름> <JSON 파일 해시 앞 12자> -->' 이며 같은 JSON
 에서 늘 같은 바이트로 그린다. 모델은 보기를 손으로 쓰지 않는다.
 
-    python3 fix_plan.py add <요청서 JSON> --rows <행 JSON 파일> [--analysis <검증 분석 결과>] [--json]
+    python3 fix_plan.py add <요청서 JSON> [--answers <답 파일>] [--rows <행 JSON 파일>] [--analysis <검증 분석 결과>] [--json]
     python3 fix_plan.py log <설계 리포트> [--json]
     python3 fix_plan.py record <계획서> [--json]
     python3 fix_plan.py check <계획서> [--json]
@@ -18,7 +18,12 @@
     python3 fix_plan.py view <JSON> [--json]
 
 명령
-    add      행 JSON 파일(요청 행 객체의 목록, id 칸 없음)의 행마다 요청 ID 를 작업 폴더 안에서 차수를 넘어 이어 매겨 요청서에
+    add      --answers 는 생성 중 멈춤의 답 파일이다. ①·⑥ 큰 답 '가', 「남은 항목 추천대로」, 값·파일·글을 받지 않고 사람만
+             고르는 선택지(og.human_only)도 아닌 개별 확인 항목 선택지는 같은 폴더의 멈춤 질문 파일 <이름>-멈춤-<stop>-<seq>.json
+             에서 요청 행을 만들고(answer_rows), 그 밖의 답은 --rows 로 함께 받는다. 그런 답이 있는데 --rows 가 없거나 --rows 행이
+             만든 요청과 회차·대상이 같으면 PLAN_FORM 이고, detail 「답 파일에서 만든 요청 ID」·「행으로 만들지 않은 답」을 더 낸다
+             (작업목록 33-21). 둘 다 없으면 PLAN_INPUT 이다.
+             행 JSON 파일(요청 행 객체의 목록, id 칸 없음)의 행마다 요청 ID 를 작업 폴더 안에서 차수를 넘어 이어 매겨 요청서에
              더한다. 요청서가 없으면 assets/fix-request-skeleton.json 으로 새로 만든다. 행의 글 칸에서 개인정보 패턴에 걸린 부분은
              '[개인정보 가림: <패턴 이름>]'으로 바꾸어 적는다. 수정 단계 요청(stop 이 null)의 기준 차수마다 그 차수 설계 리포트
              해시를 basis_sha12 에 채우고(이미 적힌 값은 그대로 둔다) 요청서 보기를 그린다. detail 「매긴 ID」·「기준이 다른 행」·
@@ -26,8 +31,8 @@
              hold_change_sha12, dropped, cq_sha12)이 있으면 값이 null 이어도 PLAN_FORM 으로 막으므로 새 요청은 언제나 입력 No.
              형식 행이다(결정 301). 멈춤 s1 의 명세에 없는 물음 요청에는 기준 차수 설계 리포트 「CQ 문서」 행의 그 파일 해시를
              cq_sha12 에 채우고, 같은 물음의 마지막 앞 요청(삭제 아님)이 '적용'이고 같은 CQ 문서 해시와 같은 답이면 PLAN_FORM
-             이다(결정 333·341). 정한 쪽이 '기본값(사람 확인 없음) · 답 파일'인 새 생성 중 요청(① 명세에 없는 물음 요청은 뺌)의
-             보인 근거가 「남은 항목 기본값대로」가 아니면 PLAN_FORM 이다(결정 353). 멈춤 표지가 경계 멈춤 bd 인 행(stop.stop 이
+             이다(결정 333·341). 정한 쪽이 '추천(사람 확인 없음) · 답 파일'인 새 생성 중 요청(① 명세에 없는 물음 요청은 뺌)의
+             보인 근거가 「남은 항목 추천대로」가 아니면 PLAN_FORM 이다(결정 353). 멈춤 표지가 경계 멈춤 bd 인 행(stop.stop 이
              bd)은 그 행의 다른 칸을 보지 않고 PLAN_FORM 으로 막는다. 경계 멈춤의 답은 요청서에 적지 않는다(18 설계 문서 5.5절)
     log      설계 리포트 12절 표 몸통만 요청서와 계획서에서 다시 그린다. 표 머리글, 12절의 다른 글, 다른 절은 바이트 그대로 둔다.
              설계 리포트 차수가 E 이면 생성 시작 차수 G 는 생성 중 요청(stop 이 있는 요청)의 basis 가운데 E 이하에서 가장 큰 값이고
@@ -47,7 +52,9 @@
              '대체 P-<n>'이 아니면 6절의 끝낸 계획 No. 고리를 거슬러 「결정할 것」 행을 찾는다(결정 314·330). 계획서 no_change 는
              기준 설계 리포트 2절 원천 참고 범위가 1이고 출처가 '입력 변경'이고 3절 역할이 원천 역할인 요청만 받는다(결정
              329·343, 3절에 없는 새 문서는 역할을 보지 않음). 다시 돌려도 파일 바이트가 같다
-    check    --apply 시작 검사. 파일을 쓰지 않는다. 막는 행(record 와 같은 목록)이 있으면 PLAN_REGENERATE 나 PLAN_UNRESOLVED 다
+    check    --apply 시작 검사. 파일을 쓰지 않는다. 막는 행(record 와 같은 목록)이 있으면 PLAN_REGENERATE 나 PLAN_UNRESOLVED 다.
+             record·view·carry 는 계획서를 쓸 때 보기 차이를 뺀 같은 판정을 계획서 apply_block 에 적는다(시작할 수 있으면
+             null, 막히면 code·message_ko·rows, 작업목록 33-20-1)
     carry    --apply 차례 6. 계획서 N차를 받아 보류 요청과 '다음 차수로 미룸' 행의 요청을 상태째 ID 그대로 요청서 N+1차로
              옮기고, '가능' 행이 맡은 요청을 요청서 N+1차 applied[] 에, '가능' 행을 계획서 N+1차 past_plans[] 에 '반영'으로
              적는다. --no-apply 면(검증만 모드나 재생성이 올린 차수) 계획서가 아니라 요청서 N차를 받아 옮기기만 하고 반영 기록과
@@ -113,7 +120,7 @@ add·record·check·resolve·drop 은 가장 높은 검증 분석 결과 차수�
     PLAN_FORM              1  요청서·계획서 JSON 이나 더할 행의 칸·조건이 맞지 않는다(add·record·check·carry·log·regen·view)
     PLAN_CARRY             1  앞 차수 요청서의 보류 요청이 다음 차수 요청서로 옮겨지지 않았다(add·record·check·resolve·drop)
     PLAN_UNRESOLVED        1  답이 없는 '결정 필요' 행이나 '수정 불가' 행, ⑦ 출구 관문을 막는 고르지 않은 지적이 남았다(check)
-    PLAN_EMPTY             1  '가능' 행이 없다(check)
+    PLAN_EMPTY             1  '가능' 행이 없다. carry 가 처음 쓴 다음 차수 계획서처럼 계획 행이 없으면 기록 전이어도 이 코드다(check)
     PLAN_REGENERATE        1  생성부터 다시 하기로 승인한 요청이 있다(check)
     PLAN_STALE             2  기록 뒤 계획서·요청서·두 보기·앞 차수 산출물·CQ 문서·입력 문서가 바뀌었거나 더 높은 차수 검증 분석
                               결과가 있다(check. 가장 높은 차수 검사는 record 도)
@@ -180,13 +187,39 @@ INPUT_SOURCE = "입력 변경"                # 계획서 no_change 가 받는 �
 SOURCES = ("사람 요청", "CQ 변경(CQ 번호)", "CQ 변경(CQ 문서)", "입력 변경", "옵션 변경", "멈춤 답", "멈춤 질문", "사전 지시")
 FINDING_SOURCE = re.compile(r"검증 분석 결과 [1-9]\d*차 (Error|Warning)-[1-9]\d*\([A-Z]{3}-\d{2}\)")
 FINDING_PARTS = re.compile(r"검증 분석 결과 ([1-9]\d*)차 ((?:Error|Warning)-[1-9]\d*)\(([A-Z]{3}-\d{2})\)")    # 차수, 지적 번호, 규칙
-# ⑦ 출구 관문(D-정의문서)을 막는 고르지 않은 지적의 막는 행 까닭(작업목록 33-13, 사용자 답 2026-12-11 「가」)
-UNPICKED = "⑦ 출구 관문을 막는 고르지 않은 지적"
-UNPICKED_WHY = ("받는 쪽이 고르지 않은 지적이라 고치지 않고 다음 차수 정의 문서에 남는다. 그래서 '--apply'가 ⑦ 출구 관문(D-정의문서, "
-                "check_design_doc.py --skill-made 종료 0)에서 반드시 멈춘다. 이 지적을 골라 '--note --answers <고르기 데이터>'로 준다")
-UNPICKED_HINT = (". '지적' 칸이 있는 막는 행은 고르지 않은 지적이다. 결과 보고의 '--apply' 시작 가능 여부와 실행 결과 next[]에 "
-                 "「고르지 않은 지적 <지적>(<규칙>)이 있어 '--apply'가 ⑦ 출구 관문에서 멈춘다. 그 지적을 골라 '--note --answers'로 준다」를 "
-                 "적고 next[]에 'apply'를 두지 않는다")
+# --apply 시작 검사가 막는 까닭 글. check 의 message_ko, 계획서 apply_block.message_ko, 실행 결과 stop_reason.message_ko 에 같은
+# 글이 들어가고 앱은 일괄 처리 단추를 누르기 전에 이 글을 보이므로, 지금 무엇이 막혔는지와 무엇을 하면 되는지를 현재형 업무 말로
+# 적고 dialog-output.md 1장 대응표의 내부 용어와 명령을 넣지 않는다(작업목록 33-22). 「'결정 필요' 계획」은 계획서 보기의 수정 가능
+# 여부 값이다. ⑦ 출구 관문(D-정의문서)을 막는 고르지 않은 지적은 작업목록 33-13(사용자 답 2026-12-11 「가」)이다
+START_BLOCK = {
+    "not_planned": "이번 차수에는 아직 세운 수정 계획이 없어 계획대로 고칠 것이 없다. 고칠 것을 요청하면 계획을 세운다",
+    "not_recorded": "수정 계획이 기록되지 않아 계획대로 고칠 수 없다. 고칠 것을 다시 요청해 계획을 세운다",
+    "changed": ("계획을 세운 뒤 수정 계획서·수정 요청서·앞 차수 문서·CQ 문서·입력 문서가 바뀌어 계획대로 고칠 수 없다. "
+                "고칠 것을 다시 요청해 계획을 새로 세운다"),
+    "views": ("사람이 읽는 수정 요청서나 수정 계획서 보기가 원본과 달라 계획대로 고칠 수 없다. 보기를 원본에서 다시 그린다. "
+              "바꿀 것은 고칠 것으로 요청한다"),
+    "output_exists": ("다음 차수 설계 리포트나 정의 문서가 이미 있어 계획대로 고칠 수 없다. 그 파일을 작업 폴더 안 보관 폴더로 옮긴 뒤 "
+                      "계획대로 고치기를 다시 요청한다"),
+    "form": "수정 계획서의 형식이 맞지 않아 계획대로 고칠 수 없다. 고칠 것을 다시 요청해 계획을 세운다",
+    "regenerate": "생성부터 다시 하기로 승인한 요청이 있어 계획대로 고칠 수 없다. 같은 작업 폴더에서 생성부터 다시 한다",
+    "undecided": ("답하지 않은 '결정 필요' 계획이나 '수정 불가' 계획이 남아 계획대로 고칠 수 없다. "
+                  "결정할 것에 답하거나 그 요청을 거둔다"),
+    "unpicked": ("⑦ 정의 문서 쓰기의 단계 끝 검사를 막는 고르지 않은 지적이 남아 계획대로 고칠 수 없다. "
+                 "그 지적을 골라 고칠 요청으로 준다"),
+    "both": ("답하지 않은 '결정 필요' 계획이나 '수정 불가' 계획과 ⑦ 정의 문서 쓰기의 단계 끝 검사를 막는 고르지 않은 지적이 남아 "
+             "계획대로 고칠 수 없다. 결정할 것에 답하거나 그 요청을 거두고, 그 지적을 골라 고칠 요청으로 준다"),
+    "empty": "계획대로 고칠 수 있는 계획이 없다. 고칠 것을 요청해 계획을 세운다",
+}
+# 사람에게 보이는 까닭 글에는 명령을 넣지 않고 부를 명령은 「명령」 칸에 따로 둔다(작업목록 33-20, 사용자 결정 2026-12-14)
+UNPICKED_WHY = ("받는 쪽이 고르지 않은 지적이라 고치지 않고 다음 차수 정의 문서에 남는다. 그래서 계획대로 고치기가 ⑦ 정의 문서 쓰기의 "
+                "단계 끝 검사에서 반드시 멈춘다. 이 지적을 골라 고칠 요청으로 준다")
+UNPICKED_COMMAND = "--note --answers <고르기 데이터>"
+UNPICKED_HINT = (". '지적' 칸이 있는 막는 행은 고르지 않은 지적이다. 결과 보고의 계획대로 고치기 시작 가능 여부와 실행 결과 next[] label 에 "
+                 "「고르지 않은 지적 <지적>(<규칙>)이 있어 계획대로 고치기가 ⑦ 단계 끝 검사에서 멈춘다. 그 지적을 골라 고칠 요청으로 준다」를 "
+                 "명령 없이 적고, 막는 행의 '명령'은 next[] command 와 결과 보고 명령 묶음에만 적으며 next[]에 'apply'를 두지 않는다")
+
+
+UNPICKED_TODO = "고르지 않은 지적 %s이 있어 계획대로 고치기가 ⑦ 단계 끝 검사에서 멈춘다. 그 지적을 골라 고칠 요청으로 준다."
 
 
 def unpicked_hint(blocking):
@@ -204,7 +237,7 @@ STATUSES = (NORMAL,) + HOLDS + (DROPPED,)
 ACCEPTED, REJECTED, INPUT_CHANGED = "승인", "거절", "입력 바뀜"
 GEN_ONLY = ("shown", "chosen", "before", "after", "chained", "decided_by", "applied_state")
 APPLIED_STATES = og.APPLIED_STATES
-DECIDED_BY = re.compile(r"(사람 수정|사람|기본값\(사람 확인 없음\)) · (답 파일|사전 지시|일괄)")
+DECIDED_BY = re.compile(r"(사람 수정|사람|추천\(사람 확인 없음\)) · (답 파일|사전 지시|일괄)")
 FEASIBLE, DECIDE, CANNOT, NOTHING, DEFER = "가능", "결정 필요", "수정 불가", "할 일 없음", "다음 차수로 미룸"
 FEASIBILITY = (FEASIBLE, DECIDE, CANNOT, NOTHING, DEFER)
 NATURES = ("설계 변경", "정비", "입력 변경", "답에 따라", "해당 없음")
@@ -220,7 +253,8 @@ RELATION = re.compile(r"새로|(이어 고침|대체|취소) (P-[1-9]\d*)")
 CONFLICT = re.compile(r"없음|(P-[1-9]\d*): [\s\S]*\S[\s\S]*")
 ANSWER = re.compile(r"해당 없음|「[\s\S]*」")
 APPLY_MARK = re.compile(r"--apply ([1-9]\d*)차")
-DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+APPLY_BLOCK = "apply_block"     # 계획서 JSON 의 --apply 시작 검사 판정 칸. 스크립트만 쓰고 계획 기준 확인 값에 세지 않는다(작업목록 33-20-1)
+DATE =re.compile(r"\d{4}-\d{2}-\d{2}")
 HEX12 = re.compile(r"[0-9a-f]{12}")
 # 해결 표기가 실행 폴더 밖이어도 받는 스킬 폴더 둘(이 스킬과 기본 서식 가이드가 있는 형제 스킬, 결정 302)
 _SKILL_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -300,9 +334,9 @@ def sha12(path):
     return cdr.sha12(path)
 
 
-def canonical_sha12(doc, skip="basis_sha12"):
-    """키를 정렬한 JSON 글의 해시 앞 12자. 해시 칸 자신은 빼고 센다."""
-    body = {k: v for k, v in doc.items() if k != skip}
+def canonical_sha12(doc, skip=("basis_sha12", APPLY_BLOCK)):
+    """키를 정렬한 JSON 글의 해시 앞 12자. 해시 칸 자신과 시작 검사 판정 칸은 빼고 센다."""
+    body = {k: v for k, v in doc.items() if k not in skip}
     return dri.sha12_text(json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
 
 
@@ -649,7 +683,7 @@ SOME_TEXTS = Field("빈칸이 아닌 글이 하나 이상인 목록", lambda v: 
 SOURCE = Field(" · ".join("'%s'" % s for s in SOURCES) + " 가운데 하나이거나 '검증 분석 결과 <N>차 Error-<번호>(<규칙>)'"
                "·'검증 분석 결과 <N>차 Warning-<번호>(<규칙>)'",
                lambda v: v in SOURCES or (isinstance(v, str) and FINDING_SOURCE.fullmatch(v) is not None), echo=True)
-DECIDED = pattern("'<사람|사람 수정|기본값(사람 확인 없음)> · <답 파일|사전 지시|일괄>'", DECIDED_BY)
+DECIDED = pattern("'<사람|사람 수정|추천(사람 확인 없음)> · <답 파일|사전 지시|일괄>'", DECIDED_BY)
 PLAN_NUMBER = pattern("P-<n>", PLAN_NO)
 PLAN_NUMBERS = Field("P-<n> 글의 목록", lambda v: isinstance(v, list) and all(isinstance(x, str) and PLAN_NO.fullmatch(x) for x in v),
                      echo=True)
@@ -697,14 +731,20 @@ STAGE_LABELS = {"s1": (og.UNLISTED_STOP,), "s3": ("원천 확인(③)",), "s4": 
 DRAWN_STOPS = ("s3", "s4", "s5", "s6")
 SIX_LABEL, SIX_ROUND, BATCH_TAIL = "설계안 확인", re.compile(r"⑥\([1-9]\d*차\)"), "일괄"   # s6 멈춤 이름과 일괄 승인(결정 205)
 SHOWN = {"options": TEXT, "default": TEXT, "grounds": TEXT}
-REST_GROUNDS, DEFAULT_DECIDED = "남은 항목 기본값대로", "기본값(사람 확인 없음) · "   # 결정 311 (나). add 가 새 생성 중 요청에 건다
+REST_GROUNDS, REST_DECIDED = "남은 항목 추천대로", "추천(사람 확인 없음) · "   # 결정 311 (나). add 가 새 생성 중 요청에 건다
+# 사전 지시가 추천 대신 설계를 바꾸지 않는 값으로 정한 항목의 보인 근거(작업목록 33-19, 사용자 확인 2026-12-14 「가」)
+NOT_SINGLE_GROUNDS = "추천이 하나로 정해지지 않아 설계를 바꾸지 않음"
 APPLIED = {"id": POSITIVE, "applied_edition": POSITIVE, "plan_edition": POSITIVE,
            "plan_no": Field("P-<n> 또는 '재생성'", lambda v: v == REGEN_PLAN_NO or (isinstance(v, str) and PLAN_NO.fullmatch(v)),
                             echo=True)}
 PLAN_DOC = {"kind": one_of(("수정 계획서",)), "created": DATE_FIELD, "edition": POSITIVE, "skill_version": VERSION,
             "request_file": TEXT, "base": OBJECT, "plan_round": NATURAL, "basis_sha12": OBJECT, "plans": LIST,
-            "no_change": LIST, "decisions": LIST, "past_plans": LIST}
-BASE = {"design_report": TEXT, "definition": TEXT, "analysis": TEXT, "cq": SOME_TEXTS, "inputs": TEXTS, "new_inputs": NEW_INPUTS}
+            "no_change": LIST, "decisions": LIST, "past_plans": LIST,
+            APPLY_BLOCK: Field("null 또는 {code, message_ko, rows} 객체",
+                               lambda v: isinstance(v, dict) and set(v) == {"code", "message_ko", "rows"} and is_text(v["code"])
+                               and is_text(v["message_ko"]) and isinstance(v["rows"], list), null=True)}
+PLAN_DOC_OPTIONAL = (APPLY_BLOCK,)    # 모델이 쓴 계획서와 옛 계획서는 이 칸이 없다
+BASE ={"design_report": TEXT, "definition": TEXT, "analysis": TEXT, "cq": SOME_TEXTS, "inputs": TEXTS, "new_inputs": NEW_INPUTS}
 BASE_OPTIONAL = ("new_inputs",)   # 새로 준 3절 밖 문서가 없는 계획서와 옛 계획서는 이 칸이 없어도 된다(결정 기록 155번)
 PLAN_ROW = {"plan_no": PLAN_NUMBER, "request_ids": IDS, "feasibility": one_of(FEASIBILITY), "nature": one_of(NATURES),
             "report_places": TEXT, "definition_places": TEXT, "after": TEXT,
@@ -1043,7 +1083,7 @@ def target_faults(item, where, faults):
         faults.append(fault(join(where, "target"), "대상은 ①을 거치지 않는 차수의 홉 수 물음 '%s:<CQ 번호>'나 사람 관계 승인 물음 "
                             "'사람 관계:<관계 이름>'만 적는다" % og.HOP_HEAD, 적힌_값=item["target"]))
         return
-    why = og.labels_fault(item, kind, check_default=False)
+    why = og.labels_fault(item, kind)
     if why:
         faults.append(fault(join(where, "choices"), why))
 
@@ -1244,7 +1284,7 @@ def hop_decision_faults(plan, req, rep):
 def plan_shape_faults(plan, edition):
     """계획서 JSON 의 칸과 닫힌 값, 개인정보 패턴(조건 1·11)."""
     faults = []
-    if not check_object(plan, PLAN_DOC, "", faults):
+    if not check_object(plan, PLAN_DOC, "", faults, optional=PLAN_DOC_OPTIONAL):
         return faults
     if plan.get("edition") != edition:
         faults.append(fault("edition", "파일 이름의 차수와 다르다", 적힌_값=plan.get("edition"), 맞아야_할_값=edition))
@@ -1677,15 +1717,10 @@ def render_request(req, json_path):
               "이 문서는 수정 요청서 JSON 원본에서 그린 읽기 전용 보기다. 생성 중 멈춤에서 받은 답과 질문, 검증 분석 뒤 받은 요청과 "
               "그 상태, 해결·삭제 기록을 요청 ID와 함께 담는다. 요청을 어떻게 고칠지는 같은 차수의 수정 계획서가 보인다.", "",
               "### 1.2 요청하는 법", "",
-              "요청은 `--note`로만 더하거나 바꾼다. 이 보기를 고쳐도 요청서에 반영되지 않고, 고친 보기는 `--apply` 시작 검사에서 "
-              "막힌다.", "",
-              "- 요청을 더하려면 `--note <요청 문장>`이나 `--note --answers <고르기 데이터>`로 부른다.",
-              "- '보류(문서 보강 필요)' 요청은 바꿀 입력을 고친 뒤 `--note --resolve <ID>`로 풀고, 바꿀 입력이 틀렸으면 "
-              "`--note --drop <ID>`로 지운 뒤 다시 요청한다.",
-              "- '보류(어긋남 승인 필요)'와 '보류(재생성 승인 필요)' 요청은 `--note --resolve <ID> --accept`로 승인하거나 "
-              "`--note --resolve <ID> --reject`로 거절한다. 거절 이유는 `--reason-file <파일>`로 줄 수 있다.",
-              "- 보류 요청은 `--note --drop <ID>`로 지울 수 있다. 반영 전 '일반' 요청은 지우지 않고, 그 계획 No.를 가리키는 새 "
-              "요청을 `--note`로 넣어 거둔다.", "", "## 2. 요청 요약", ""]
+              "요청은 요청 적기와 계획 세우기로만 더하거나 바꾼다. 이 보기를 고쳐도 요청서에 반영되지 않고, 고친 보기는 계획대로 "
+              "고치기를 시작할 때 막힌다. 반영 전 '일반' 요청은 지우지 않고, 그 계획 No.를 가리키는 새 요청을 넣어 거둔다. %s"
+              % COMMAND_NOTE, ""]
+    lines += table(("하려는 일", COMMAND_HEAD), REQUEST_WAYS) + ["", "## 2. 요청 요약", ""]
     groups = [("출처", s) for s in ("사람 요청", "검증 분석 결과 Error", "검증 분석 결과 Warning") + SOURCES[1:]]
     summary = [("전체", "요청", count(len(rows)))]
     summary += [(kind, value, count(sum(1 for r in rows if source_group(r["source"]) == value))) for kind, value in groups]
@@ -1712,28 +1747,42 @@ def render_request(req, json_path):
         lines += ["앞 차수 수정 계획서나 생성부터 다시 하기로 반영한 요청이다. 반영한 요청은 3.1절에 다시 두지 않는다.", ""]
     lines += table(("요청 ID", "반영 차수", "계획서 차수", "계획 No."),
                    [(a["id"], "%d차" % a["applied_edition"], "%d차" % a["plan_edition"], a["plan_no"]) for a in req["applied"]])
-    lines += ["", "## 4. 후속 조치", ""] + request_actions(req)
+    lines += ["", "## 4. 후속 조치", ""] + table(("할 일", COMMAND_HEAD), request_actions(req))
     return "\n".join(lines) + "\n"
 
 
 def request_actions(req):
+    """요청서 보기 4절 후속 조치 행. 행마다 (사람에게 보일 할 일, 부를 명령)이다(작업목록 33-20)."""
     rows = req["requests"]
     regen = [r["id"] for r in rows if approved_regen(r)]
     holds = [r["id"] for r in rows if r["status"] in HOLDS and not approved_regen(r)]
     fixing = [r for r in rows if not is_generation(r) and r["status"] == NORMAL]
     out = []
     if regen:
-        out.append("- 생성부터 다시 하기로 승인한 요청(%s)이 있다. `--create`로 같은 작업 폴더에서 생성부터 다시 한다." % ids_text(regen))
+        out.append(("생성부터 다시 하기로 승인한 요청(%s)이 있다. 같은 작업 폴더에서 생성부터 다시 한다." % ids_text(regen), code("--create")))
     for row in (r for r in rows if r["id"] in holds):
-        drop = "" if has_change_inputs(row) else " 풀지 않고 지우는 명령은 `--note --drop %d`이다." % row["id"]
-        out.append("- 요청 %d의 상태는 '%s'이다. %s%s" % (row["id"], row["status"], unlock_text(row), drop))
+        text, command = unlock(row)
+        if not has_change_inputs(row):
+            text, command = text + " 풀지 않고 지울 수도 있다.", "%s · 지우기 %s" % (command, code("--note --drop %d" % row["id"]))
+        out.append(("요청 %d의 상태는 '%s'이다. %s" % (row["id"], row["status"], text), command))
     if fixing and not req["plan"]:
-        out.append("- 아직 수정 계획서가 없다. `--note`가 이 요청서로 계획을 세운다.")
+        out.append(("아직 수정 계획서가 없다. 요청 적기와 계획 세우기가 이 요청서로 계획을 세운다.", code("--note")))
     elif (fixing or holds) and req["plan"]:
-        out.append("- 계획과 다음 할 일은 수정 계획서 보기 `%s`에 있다." % view_path(req["plan"]))
-    return out or ["- 해당 없음"]
+        out.append(("계획과 다음 할 일은 수정 계획서 보기 `%s`에 있다." % view_path(req["plan"]), ""))
+    return out
 
 
+# 두 보기에서 부를 명령은 머리글이 「명령」인 표 칸에만 둔다. 앱은 이 칸을 걸러 내고 대화 실행은 함께 보인다(작업목록 33-20)
+COMMAND_HEAD = "명령"
+COMMAND_NOTE = "「%s」 칸은 대화 실행에서 부를 명령이다." % COMMAND_HEAD
+REQUEST_WAYS = (("요청을 더한다", "`--note <요청 문장>` · `--note --answers <고르기 데이터>`"),
+                ("'보류(문서 보강 필요)' 요청을 바꿀 입력을 고친 뒤 푼다", "`--note --resolve <ID>`"),
+                ("'보류(어긋남 승인 필요)'와 '보류(재생성 승인 필요)' 요청을 승인한다", "`--note --resolve <ID> --accept`"),
+                ("같은 요청을 거절한다. 거절 이유는 글 파일로 줄 수 있다", "`--note --resolve <ID> --reject` · `--reason-file <파일>`"),
+                ("보류 요청을 지운다. 바꿀 입력이 틀린 보류 요청은 지운 뒤 다시 요청한다", "`--note --drop <ID>`"))
+PLAN_WAYS = (("정할 것에 답하거나 바꿀 것·거둘 것을 요청한다", "`--note <요청 문장>`"),
+             ("보류 요청을 푼다", "`--note --resolve <ID>`"),
+             ("보류 요청을 지운다", "`--note --drop <ID>`"))
 FEASIBILITY_ROWS = ((FEASIBLE, "지금 입력과 앞 계획으로 바뀔 모습이 하나로 정해진다.", "반영한다."),
                     (DECIDE, "고칠 방향이 둘 이상이거나 대상이나 새 값을 정하지 못했다. 4절에 정할 것을 적는다.",
                      "반영하지 않고 고치기 시작을 막는다."),
@@ -1763,10 +1812,12 @@ def has_change_inputs(row):
     return row["status"] == NEED_DOC and isinstance(row.get("hold_change_inputs"), list)
 
 
-def unlock_text(row):
+def unlock(row):
+    """보류 요청이 풀리는 길. (사람에게 보일 글, 부를 명령)이고 글에는 명령을 넣지 않는다(작업목록 33-20)."""
+    resolve = "풀기 %s" % code("--note --resolve %d" % row["id"])
     if row["status"] == NEED_DOC:
         if not has_change_inputs(row):
-            return "보류 이유대로 입력 문서를 바꾼 뒤 푼다. 푸는 명령은 `--note --resolve %d`이다." % row["id"]
+            return "보류 이유대로 입력 문서를 바꾼 뒤 푼다.", resolve
         change = row["hold_change_inputs"]
         nos = [x for x in change if x != NEW_DOC]
         if nos and NEW_DOC in change:
@@ -1776,11 +1827,12 @@ def unlock_text(row):
             how = "바꿀 입력(%s)을 고친 뒤 푼다. 다른 경로의 파일로 바꿨으면 그 경로를 입력 경로 표기로 함께 준다." % change_names(nos)
         else:
             how = "새 문서를 더한 뒤 그 경로를 입력 경로 표기로 주고 푼다."
-        return ("%s 푸는 명령은 `--note --resolve %d`이다. 바꿀 입력이 보류 이유와 다르면 `--note --drop %d`로 지운 뒤 다시 요청한다."
-                % (how, row["id"], row["id"]))
+        return ("%s 바꿀 입력이 보류 이유와 다르면 이 요청을 지운 뒤 다시 요청한다." % how,
+                "%s · 지우기 %s" % (resolve, code("--note --drop %d" % row["id"])))
     if approved_regen(row):
-        return "승인했다. `--create`로 같은 작업 폴더에서 생성부터 다시 한다."
-    return "승인하는 명령은 `--note --resolve %d --accept`이고 거절하는 명령은 `--note --resolve %d --reject`이다." % (row["id"], row["id"])
+        return "승인했다. 같은 작업 폴더에서 생성부터 다시 한다.", code("--create")
+    return ("승인하거나 거절한다.", "승인 %s · 거절 %s" % (code("--note --resolve %d --accept" % row["id"]),
+                                                  code("--note --resolve %d --reject" % row["id"])))
 
 
 def change_names(nos):
@@ -1832,7 +1884,7 @@ def decision_lines(plan):
         if (dri.read_key(dri.clean(str(d.get("target") or ""))) or ())[:1] == (og.HOP_HEAD,):     # 결정 291 (가)
             mark = next((c.get("id") for c in d.get("choices") or [] if isinstance(c, dict) and c.get("label") == "직접 입력"), "다")
             free = "「직접 입력」이면 「%s %s, 3홉」처럼 그 질문에 쓸 상한을 `<k>홉` 하나로 적습니다" % (d["plan_no"], mark)
-        out += ["### %s" % d["plan_no"], ""] + ask_lines(d, "다음 `--note` 요청 문장에 계획 No.와 선택지 기호를 적습니다(보기 "
+        out += ["### %s" % d["plan_no"], ""] + ask_lines(d, "다음 요청 문장에 계획 No.와 선택지 기호를 적습니다(보기 "
                                                        "「%s 나」). %s" % (d["plan_no"], free)) + [""]
     return out
 
@@ -1842,8 +1894,7 @@ def hold_lines(req):
     out = []
     for r in sorted(req["requests"], key=lambda r: r["id"]):
         if isinstance(r.get("ask"), dict) and (r["status"] == NEED_OK or (r["status"] == NEED_REGEN and not approved_regen(r))):
-            out += ["### 요청 %d" % r["id"], ""] + ask_lines(r["ask"], "'가'는 `--note --resolve %d --accept`, '나'는 `--note "
-                                                                    "--resolve %d --reject`로 답합니다" % (r["id"], r["id"])) + [""]
+            out += ["### 요청 %d" % r["id"], ""] + ask_lines(r["ask"], "'가'는 승인, '나'는 거절로 답합니다") + [""]
     return out
 
 
@@ -1853,7 +1904,8 @@ def hop_pick_text(pick):
     return "%s 홉 수 상한: %s %s홉" % (key[1], pick.get("chosen"), pick.get("hops"))
 
 
-def render_plan(plan, req, json_path):
+def render_plan(plan, req, json_path, unpicked=()):
+    """unpicked 는 PlanCase.unpicked() 의 막는 행이다. 있으면 7절이 그 지적을 골라야 고칠 수 있다고 보인다(작업목록 33-13-1)."""
     name = OWN_NAME.fullmatch(nfc(os.path.basename(json_path))).group(1)
     base, rows, past = plan["base"], sorted(plan["plans"], key=lambda r: plan_key(r["plan_no"])), plan["past_plans"]
     holds = sorted((r for r in req["requests"] if r["status"] in HOLDS), key=lambda r: r["id"])
@@ -1867,14 +1919,15 @@ def render_plan(plan, req, json_path):
                                      ("계획 회차", "%d회" % plan["plan_round"])])
     lines += ["", "## 1. 개요", "", "### 1.1 목적", "",
               "이 문서는 수정 계획서 JSON 원본에서 그린 읽기 전용 보기다. 같은 차수 수정 요청서의 수정 단계 요청을 어떻게 고칠지, "
-              "고칠 수 있는지, 영향 범위와 바뀔 모습, 앞 계획과의 관계를 보인다. `--apply`는 이 계획서대로 고친다.", "",
+              "고칠 수 있는지, 영향 범위와 바뀔 모습, 앞 계획과의 관계를 보인다. 계획대로 고치기는 이 계획서대로 고친다.", "",
               "### 1.2 판단 기준", "", "수정 가능 여부는 아래 다섯 값 가운데 하나다.", ""]
     lines += table(("값", "뜻", "고치기 처리"), FEASIBILITY_ROWS)
     lines += ["", "앞 계획과의 관계는 아래 네 값 가운데 하나다.", ""] + table(("값", "뜻"), RELATION_ROWS)
     lines += ["", "### 1.3 계획을 고치는 법", "",
-              "계획은 `--note`로만 고친다. 정할 것의 답, 바꿀 것, 거둘 것은 `--note`로 요청하고, 보류 요청은 `--note --resolve <ID>`로 "
-              "풀거나 `--note --drop <ID>`로 지운다. 이 보기나 JSON을 손으로 고치면 계획 기준 확인 값과 맞지 않아 `--apply` 시작 "
-              "검사가 막는다.", "", "## 2. 계획 요약", ""]
+              "계획은 요청 적기와 계획 세우기로만 고친다. 정할 것의 답, 바꿀 것, 거둘 것은 새 요청으로 주고, 보류 요청은 풀거나 "
+              "지운다. 이 보기나 JSON을 손으로 고치면 계획 기준 확인 값과 맞지 않아 계획대로 고치기를 시작할 때 막힌다. %s"
+              % COMMAND_NOTE, ""]
+    lines += table(("하려는 일", COMMAND_HEAD), PLAN_WAYS) + ["", "## 2. 계획 요약", ""]
     lines += table(("수정 가능 여부", "3절 수정 계획", "6절 지난 계획"),
                    [(v, count(sum(1 for r in rows if r["feasibility"] == v)), count(sum(1 for p in past if p["feasibility"] == v)))
                     for v in FEASIBILITY])
@@ -1906,15 +1959,15 @@ def render_plan(plan, req, json_path):
     lines += ["", "## 4. 결정할 것", ""]
     decisions = sorted(plan["decisions"], key=lambda d: plan_key(d["plan_no"]))
     if decisions:
-        lines += ["3절 '결정 필요' 행마다 물음을 보인다. 답은 `--note`로 준다.", ""] + decision_lines(plan)
+        lines += ["3절 '결정 필요' 행마다 물음을 보인다. 답은 다음 요청으로 준다.", ""] + decision_lines(plan)
     else:
         lines += [NONE]
     lines += ["", "## 5. 보류 요청", ""]
     if holds:
         lines += ["수정 요청서의 보류 요청을 요청 ID 차례로 모두 보인다. 보류 요청은 계획 행이 없다. '보류(재생성 승인 필요)' "
                   "요청의 보류 이유에는 다시 가린 역할과 근거, ①부터 다시 해야 하는 이유가 있다.", ""]
-    lines += table(("요청 ID", "상태", "대상 키", "보류 이유", "풀리는 길", "해결 제안"),
-                   [(r["id"], r["status"], r["target_key"], r["hold_reason"], unlock_text(r), r["proposal"]) for r in holds])
+    lines += table(("요청 ID", "상태", "대상 키", "보류 이유", "풀리는 길", COMMAND_HEAD, "해결 제안"),
+                   [(r["id"], r["status"], r["target_key"], r["hold_reason"]) + unlock(r) + (r["proposal"],) for r in holds])
     asked = hold_lines(req)
     if asked:
         lines += ["", "답을 기다리는 승인 필요 보류 요청마다 물음을 보인다.", ""] + asked
@@ -1924,8 +1977,8 @@ def render_plan(plan, req, json_path):
                   "계획서의 번호다.", ""]
     lines += table(("계획 No.", "요청 No.", "수정 가능 여부", "바뀔 모습", "끝난 까닭", "끝낸 계획 No."),
                    [(past_number(p), " · ".join(str(i) for i in p["request_ids"]), p["feasibility"], p["after"], p["ended"],
-                     p["ended_by"]) for p in past])
-    lines += ["", "## 7. 후속 조치", ""] + plan_actions(plan, req)
+                     ended_by_text(p)) for p in past])
+    lines += ["", "## 7. 후속 조치", ""] + table(("할 일", COMMAND_HEAD), plan_actions(plan, req, unpicked))
     return "\n".join(lines) + "\n"
 
 
@@ -1934,7 +1987,15 @@ def past_number(row):
     return "%d차 %s" % (int(m.group(1)) - 1, row["plan_no"]) if m else row["plan_no"]
 
 
-def plan_actions(plan, req):
+def ended_by_text(row):
+    """6절 끝낸 계획 No. 칸. '반영' 행의 ended_by(--apply <N>차)는 사람용 칸이라 명령 없이 그린다(작업목록 33-20-1)."""
+    m = APPLY_MARK.fullmatch(row["ended_by"]) if row["ended"] == REFLECTED else None
+    return "%s차 계획대로 고치기" % m.group(1) if m else row["ended_by"]
+
+
+def plan_actions(plan, req, unpicked=()):
+    """계획서 보기 7절 후속 조치 행. 행마다 (사람에게 보일 할 일, 부를 명령)이다(작업목록 33-20). 고르지 않은 지적이 ⑦에서
+    계획대로 고치기를 막으면 「계획대로 고칠 수 있다」 대신 그 지적을 골라야 한다고 보인다(작업목록 33-13-1)."""
     rows, requests = plan["plans"], req["requests"]
     regen = [r["id"] for r in requests if approved_regen(r)]
     holds = [r["id"] for r in requests if r["status"] in HOLDS and not approved_regen(r)]
@@ -1943,29 +2004,32 @@ def plan_actions(plan, req):
     unplanned = [r["id"] for r in requests if r["status"] == NORMAL and not is_generation(r) and r["id"] not in planned]
     kinds = {r["feasibility"] for r in rows}
     out = []
+    ask = code("--note <요청 문장>")
     if regen:
-        out.append("- 생성부터 다시 하기로 승인한 요청(%s)이 있다. `--create`로 같은 작업 폴더에서 생성부터 다시 한다. 그동안 "
-                   "`--apply`는 시작하지 않는다." % ids_text(regen))
+        out.append(("생성부터 다시 하기로 승인한 요청(%s)이 있다. 같은 작업 폴더에서 생성부터 다시 한다. 그동안 계획대로 고치기는 "
+                    "시작하지 않는다." % ids_text(regen), code("--create")))
     if unplanned:
-        out.append("- 계획이 없는 요청(%s)이 있다. `--note`가 계획을 세운다." % ids_text(unplanned))
+        out.append(("계획이 없는 요청(%s)이 있다. 요청 적기와 계획 세우기가 계획을 세운다." % ids_text(unplanned), code("--note")))
     if DECIDE in kinds:
-        out.append("- 4절의 정할 것을 `--note`로 답해야 한다.")
+        out.append(("4절의 정할 것에 답해야 한다.", ask))
     if CANNOT in kinds:
-        out.append("- '수정 불가' 행의 요청을 `--note`로 거두거나 바꿔야 한다.")
+        out.append(("'수정 불가' 행의 요청을 거두거나 바꿔야 한다.", ask))
     if holds:
-        out.append("- 보류 요청(%s)이 있다. 보류 이유대로 입력을 바꾸거나 승인·거절을 정한 뒤 `--note --resolve <ID>`로 풀거나 "
-                   "`--note --drop <ID>`로 지울 수 있다." % ids_text(holds))
-    if FEASIBLE in kinds and not regen and not unplanned and not kinds & set(BLOCKING):
-        out.append("- `--apply`로 계획대로 고칠 수 있다.")
-    return out or ["- 반영할 계획 행이 없다. 고칠 것이 있으면 `--note`로 요청한다."]
+        out.append(("보류 요청(%s)이 있다. 보류 이유대로 입력을 바꾸거나 승인·거절을 정한 뒤 풀거나 지울 수 있다." % ids_text(holds),
+                    "풀기 %s · 지우기 %s" % (code("--note --resolve <ID>"), code("--note --drop <ID>"))))
+    if unpicked:
+        out.append((UNPICKED_TODO % ", ".join("%s(%s)" % (u["지적"], u["규칙"]) for u in unpicked), code(UNPICKED_COMMAND)))
+    if FEASIBLE in kinds and not regen and not unplanned and not unpicked and not kinds & set(BLOCKING):
+        out.append(("계획대로 고칠 수 있다.", code("--apply")))
+    return out or [("반영할 계획 행이 없다. 고칠 것이 있으면 요청한다.", ask)]
 
 
-def write_views(req, req_path, plan=None, plan_path=None):
+def write_views(req, req_path, plan=None, plan_path=None, unpicked=()):
     """두 보기를 그려 쓰고 쓴 경로 목록을 돌려준다."""
     written = []
     if write_text(view_path(req_path), render_request(req, req_path)):
         written.append(view_path(req_path))
-    if plan is not None and write_text(view_path(plan_path), render_plan(plan, req, plan_path)):
+    if plan is not None and write_text(view_path(plan_path), render_plan(plan, req, plan_path, unpicked)):
         written.append(view_path(plan_path))
     return written
 
@@ -2062,6 +2126,163 @@ def next_id(folder):
     return max(used) + 1
 
 
+def directive_faults(row, folder_path, where):
+    """사전 지시로 추천이 하나로 정해지지 않은 항목을 정한 새 생성 중 요청은 보인 근거를 NOT_SINGLE_GROUNDS 로 적고 보인 선택지에
+    그 항목의 선택지를 모두 적는다. 12절이 대상·선택지·근거 칸으로 그 사실을 보인다(작업목록 33-19, 사용자 확인 2026-12-14 「가」).
+    항목은 그 요청의 멈춤 질문 파일에서 찾고(stop_item), 찾지 못하면 근거와 정한 쪽만 맞춰 본다."""
+    shown = row.get("shown") if isinstance(row.get("shown"), dict) else {}
+    grounds = str(shown.get("grounds") or "").strip().strip("「」").strip()
+    directed = str(row.get("decided_by") or "") == REST_DECIDED + "사전 지시"
+    if not directed:
+        return [fault(join(where, "decided_by"), "보인 근거가 '%s'인 요청의 정한 쪽은 '%s사전 지시'이다"
+                      % (NOT_SINGLE_GROUNDS, REST_DECIDED))] if grounds == NOT_SINGLE_GROUNDS else []
+    item = stop_item(folder_path, row)
+    if item is None:
+        return []
+    if cdr.rest_pick(item) is not None:
+        return [fault(join(where, "shown.grounds"), "추천이 하나로 정해지는 항목이다. 보인 근거를 '%s'로 두지 않고 추천대로 정한다"
+                      % NOT_SINGLE_GROUNDS)] if grounds == NOT_SINGLE_GROUNDS else []
+    out = []
+    if grounds != NOT_SINGLE_GROUNDS:
+        out.append(fault(join(where, "shown.grounds"), "사전 지시로 추천이 하나로 정해지지 않은 항목을 정한 요청의 보인 근거는 '%s'이다"
+                         % NOT_SINGLE_GROUNDS))
+    options = str(shown.get("options") or "")
+    missing = [str(c.get("label")) for c in item.get("choices") or [] if isinstance(c, dict) and str(c.get("label") or "") not in options]
+    if missing:
+        out.append(fault(join(where, "shown.options"), "보인 선택지에 그 항목이 받는 선택지를 모두 적는다", 빠진_선택지=missing))
+    return out
+
+
+def stop_item(folder_path, row):
+    """요청 행 stop·seq 의 멈춤 질문 파일(<이름>-멈춤-<stop>-<seq>.json)에서 대상 열쇠가 같은 지금 항목이나 남은 항목. 없으면 None."""
+    mark = row.get("stop") if isinstance(row.get("stop"), dict) else {}
+    want, key = (str(mark.get("stop")), str(mark.get("seq"))), cdr.key_text(row.get("target_key"))
+    if key is None or not os.path.isdir(folder_path):
+        return None
+    for name in sorted(os.listdir(folder_path)):
+        m = cdr.STOP_NAME.match(unicodedata.normalize("NFC", name))
+        if not (m and (m.group(2), m.group(3)) == want):
+            continue
+        try:
+            with open(os.path.join(folder_path, name), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            hit = next((i for _, i in cdr.item_rows(data) if isinstance(i, dict) and cdr.key_text(i.get("key")) == key), None)
+            if hit is not None:
+                return hit
+    return None
+
+
+ANSWER_REASON = "사람 요청(까닭 미기재)"
+S1_TARGET = "① 역할 판정과 필수 CQ 기준"   # ① 큰 답 '가' 요청의 대상. 12절에 그리지 않는다
+BIG_OPTIONS = ", ".join("%s. %s" % (k, v.split(":", 1)[0]) for k, v in cdr.BIG_ANSWERS.items())
+BATCH_SECTIONS = {"개념": "6.1절", "관계": "7절"}   # 일괄 확인 항목 열쇠 머리 → 보인 근거의 절. 'N절 No.' 열쇠는 그 절이다
+ANSWER_LEFT = "행으로 만들지 않은 답"
+
+
+def stop_label(mark, item):
+    """요청 stop.label. ①·⑥은 정한 이름이고, ③~⑤ 끝 멈춤은 항목의 layer 가 STAGE_LABELS 에 있으면 그 글, 그 멈춤이 받는 이름이
+    하나뿐이면 그 이름이다. 아니면 None 이다(⑤ 끝은 원천 확인과 홉 수 상한 두 이름이라 layer 로 가린다)."""
+    if mark == "s1":
+        return og.UNLISTED_STOP
+    if mark == "s6":
+        return SIX_LABEL
+    allowed = STAGE_LABELS.get(mark, ())
+    layer = str((item or {}).get("layer") or "")
+    return layer if layer in allowed else allowed[0] if len(allowed) == 1 else None
+
+
+def choice_text(c):
+    return "%s. %s" % (c.get("id"), c.get("label"))
+
+
+def item_shown(item, grounds):
+    """개별 확인 항목 요청의 보인 값. 선택지는 항목의 선택지 모두, 기본값은 조건 없는 추천 하나(rest_pick)이고 없으면 '해당 없음'이다."""
+    choices = [c for c in item.get("choices") or [] if isinstance(c, dict)]
+    pick = cdr.rest_pick(item)
+    return {"options": ", ".join(choice_text(c) for c in choices), "default": choice_text(pick) if pick else NONE,
+            "grounds": grounds}
+
+
+def answer_rows(folder, name, n, answers_path):
+    """답 파일에서 수정 요청서 행을 만든다(작업목록 33-21 안 2). (만든 행 목록, 행으로 만들지 않은 답 목록)을 돌려준다.
+    만드는 답은 ①·⑥ 큰 답 '가', 「남은 항목 추천대로」, 값·파일·글을 받지 않고 사람만 고르는 선택지(og.human_only)도 아닌
+    개별 확인 항목 선택지다. 그 밖의 답(나·다·질문·처음부터·중단, 「직접 입력」, 값·파일을 받는 선택지, 고쳐서 경로를 만듦)은
+    모델이 행을 써서 --rows 로 함께 준다. 멈춤 질문 파일은 같은 폴더의 <이름>-멈춤-<stop>-<seq>.json 이다."""
+    env = load_json(answers_path, "답 파일을")
+    if not isinstance(env.get("rows"), list):
+        raise Stop(PLAN_INPUT, "답 파일에 rows 목록이 없다", detail={"파일": answers_path})
+    mark, seq = env.get("stop"), env.get("seq")
+    if mark == cdr.BOUNDARY:
+        raise form_stop("경계 멈춤의 답은 수정 요청서에 적지 않는다", [fault("stop", "경계 멈춤(%s)의 답은 실행을 이어 갈지만 정한다. "
+                        "'progress.py start <boundary.next>'로 다음 걸음을 연다" % cdr.BOUNDARY, 적힌_값=cdr.BOUNDARY)])
+    stop_path = os.path.join(folder.path, "%s-멈춤-%s-%s.json" % (name, mark, seq))
+    if not os.path.isfile(stop_path):
+        raise Stop(PLAN_INPUT, "답 파일의 stop·seq 가 가리키는 멈춤 질문 파일을 찾지 못했다", detail={"파일": stop_path})
+    stop = load_json(stop_path, "멈춤 질문 파일을")
+    report = folder.get("설계 리포트", n)
+    if not report:
+        raise Stop(PLAN_INPUT, "요청서 차수의 설계 리포트가 작업 폴더에 없다", detail={"차수": n})
+    rep = read_design_report(report)
+    items = {cdr.answer_key(i.get("key")): i for _, i in cdr.item_rows(stop) if isinstance(i, dict)}
+
+    def row(key, label, change, shown, chosen, decided, memo=None):
+        return {"source": "멈춤 답", "basis": n, "target_key": key, "change": change,
+                "reason": memo.strip() if isinstance(memo, str) and memo.strip() else ANSWER_REASON, "status": NORMAL,
+                "hold_reason": None, "proposal": None, "stop": {"stop": mark, "seq": seq, "label": label}, "shown": shown,
+                "chosen": chosen, "before": None, "after": None, "chained": None, "decided_by": decided, "applied_state": "적용",
+                "reply": None}
+
+    made, left, answered = [], [], set()
+    for i, a in enumerate(env["rows"]):
+        a = a if isinstance(a, dict) else {}
+        key, choice = cdr.key_text(a.get("key")), a.get("choice_id")
+        item = items.get(cdr.answer_key(a.get("key"))) if key else None
+        if item is not None:
+            answered.add(cdr.key_text(item.get("key")))
+        if not key and choice == "가" and mark in ("s1", "s6"):
+            if mark == "s1":
+                made.append(row(S1_TARGET, og.UNLISTED_STOP, "답 '가'(이상 없음). ① 역할 판정과 필수 CQ 기준을 보인 그대로 확정한다",
+                                {"options": BIG_OPTIONS, "default": NONE, "grounds": "설계 리포트 3절, 4절"}, "가", "사람 · 답 파일",
+                                a.get("memo")))
+                continue
+            keys = cdr.batch_keys(rep)
+            if not keys:        # 일괄 확인 항목이 없으면 일괄 승인 요청의 대상을 정할 수 없다
+                left.append({"행": i, "열쇠": "", "고른 값": choice})
+                continue
+            sections = list(dict.fromkeys(BATCH_SECTIONS.get(k.split(":", 1)[0]) or k.split(" ", 1)[0] for k in keys))
+            made.append(row(", ".join(keys), SIX_LABEL, "답 '가'(이상 없음). 설계안 확인에서 목록으로 보인 일괄 확인 항목 %d건을 보인 "
+                            "그대로 승인한다" % len(keys),
+                            {"options": BIG_OPTIONS, "default": NONE, "grounds": "설계 리포트 " + ", ".join(sections)},
+                            "가", "사람 · " + BATCH_TAIL, a.get("memo")))
+            continue
+        if not key and choice == cdr.REST:
+            continue        # 사람이 같은 답에서 정한 항목을 뺀 뒤 아래에서 만든다
+        pick = next((c for c in (item or {}).get("choices") or [] if isinstance(c, dict) and c.get("id") == choice), None)
+        label = stop_label(mark, item)
+        if (pick is None or label is None or pick.get("takes", "none") != "none" or og.human_only(str(pick.get("label", "")))
+                or not cdr.blank(a.get("free_text"))):
+            left.append({"행": i, "열쇠": key or "", "고른 값": choice})
+            continue
+        made.append(row(key, label, "%s 물음의 답 '%s'" % (item.get("title") or key, choice_text(pick)),
+                        item_shown(item, str(item.get("evidence") or NONE)), pick.get("label"), "사람 · 답 파일", a.get("memo")))
+    if any(isinstance(a, dict) and cdr.blank(a.get("key")) and a.get("choice_id") == cdr.REST for a in env["rows"]):
+        held = set(cdr.rest_held(stop)) | set(cdr.recheck_keys(rep, stop))
+        for _, item in cdr.item_rows(stop):
+            key = cdr.key_text(item.get("key"))
+            pick = cdr.rest_pick(item)
+            label = stop_label(mark, item)
+            if not key or key in answered or key in held or pick is None or label is None:
+                continue
+            grounds = str(item.get("evidence") or NONE) if cdr.unlisted_target(key) else REST_GROUNDS
+            made.append(row(key, label, "「%s」로 %s 물음의 답을 추천 선택지 '%s'에 맞춰 정했다"
+                            % (cdr.REST, item.get("title") or key, choice_text(pick)),
+                            item_shown(item, grounds), pick.get("label"), REST_DECIDED + "답 파일"))
+    return made, left
+
+
 def cmd_add(args):
     req_path = os.path.abspath(args.request_json)
     name, n = own_name(req_path, "요청")
@@ -2069,7 +2290,22 @@ def cmd_add(args):
     ensure_no_old(folder_path)
     folder = Folder(folder_path, name)
     ensure_carried(folder)
-    rows = load_rows(args.rows)
+    if not (args.rows or args.answers):
+        raise Stop(PLAN_INPUT, "더할 행이 없다. '--answers <답 파일>'이나 '--rows <행 JSON 파일>'을 준다")
+    rows = load_rows(args.rows) if args.rows else []
+    made, left = answer_rows(folder, name, n, args.answers) if args.answers else ([], [])
+    if left and not args.rows:
+        raise form_stop("답 파일에 스크립트가 요청 행으로 만들지 못하는 답이 있어 더하지 않았다",
+                        [fault("답 파일 rows[%d]" % x["행"], "이 답의 행은 모델이 써서 '--rows'로 함께 준다", 열쇠=x["열쇠"],
+                               고른_값=x["고른 값"]) for x in left],
+                        hint="그 답의 요청 행만 행 JSON 파일에 써서 '--answers'와 '--rows'를 함께 주어 다시 부른다")
+    mine = {(r["stop"]["seq"], r["target_key"]) for r in made}
+    twice = [i for i, r in enumerate(rows) if isinstance(r, dict) and isinstance(r.get("stop"), dict)
+             and (r["stop"].get("seq"), r.get("target_key")) in mine]
+    if twice:
+        raise form_stop("답 파일에서 만든 요청과 겹치는 행이 있어 더하지 않았다",
+                        [fault("rows[%d]" % i, "답 파일에서 스크립트가 만든 요청과 대상·회차가 같다. 이 행을 뺀다") for i in twice])
+    rows = made + rows
     analysis = None
     if args.analysis:
         if not os.path.isfile(args.analysis):
@@ -2127,13 +2363,14 @@ def cmd_add(args):
         if is_generation(row):      # 결정 311 (나)·(다). 이번에 더하는 새 행에만 건다(옛 행은 request_row_faults 가 그대로 받는다)
             grounds = (row.get("shown") or {}).get("grounds") if isinstance(row.get("shown"), dict) else None
             if (isinstance(grounds, str) and grounds.strip().strip("「」").strip() == REST_GROUNDS
-                    and not str(row.get("decided_by") or "").startswith(DEFAULT_DECIDED)):
+                    and not str(row.get("decided_by") or "").startswith(REST_DECIDED)):
                 faults.append(fault(join(where, "decided_by"), "보인 근거가 '%s'인 요청의 정한 쪽은 '%s<답이 온 길>'이다"
-                                    % (REST_GROUNDS, DEFAULT_DECIDED)))
-            if (str(row.get("decided_by") or "") == DEFAULT_DECIDED + "답 파일" and not cdr.unlisted_target(row.get("target_key"))
+                                    % (REST_GROUNDS, REST_DECIDED)))
+            if (str(row.get("decided_by") or "") == REST_DECIDED + "답 파일" and not cdr.unlisted_target(row.get("target_key"))
                     and not (isinstance(grounds, str) and grounds.strip().strip("「」").strip() == REST_GROUNDS)):
                 faults.append(fault(join(where, "shown.grounds"), "정한 쪽이 '%s답 파일'인 요청(「%s」로 정한 항목)의 보인 근거는 "
-                                    "'%s'이다" % (DEFAULT_DECIDED, REST_GROUNDS, REST_GROUNDS)))
+                                    "'%s'이다" % (REST_DECIDED, REST_GROUNDS, REST_GROUNDS)))
+            faults += directive_faults(row, folder_path, where)
             if top is not None and is_int(row.get("basis"), 1) and row["basis"] < top:
                 faults.append(fault(join(where, "basis"), "생성 중 요청의 기준 차수가 같은 요청서의 앞 생성 중 요청 기준 차수(%d차)보다 "
                                     "작다. 이번 생성의 차수를 적는다" % top, 적힌_값=row["basis"]))
@@ -2155,6 +2392,9 @@ def cmd_add(args):
     ids = [r["id"] for r in fresh]
     detail = {"매긴 ID": ids, "기준이 다른 행": basis_differs(req, folder), "가린 개인정보": hidden, "요청서": req_path,
               "쓴 파일": written}
+    if args.answers:
+        detail["답 파일에서 만든 요청 ID"] = ids[:len(made)]
+        detail[ANSWER_LEFT] = left
     detail.update(notes)
     return (None, "수정 요청서에 요청 %d건을 더했다(요청 ID %s)" % (len(ids), ids_text(ids)) if ids else "더할 요청이 없었다",
             "매긴 요청 ID로 계획을 세운다. '기준이 다른 행'은 대상을 지금 설계 리포트와 다시 대조한다", detail, EXIT_PASS)
@@ -2447,6 +2687,11 @@ class PlanCase:
         return regen + rows + self.unpicked()
 
     def unpicked(self):
+        if getattr(self, "_unpicked", None) is None:
+            self._unpicked = self.find_unpicked()
+        return self._unpicked
+
+    def find_unpicked(self):
         """기준 정의 문서에서 ⑦ 출구 관문(D-정의문서, check_design_doc.py --skill-made)을 막는 지적 가운데 받는 쪽이 고르지 않은 것.
         --apply 는 고르지 않은 지적을 고치지 않으므로 그 지적이 다음 차수 정의 문서에 남아 ⑦에서 반드시 멈춘다(작업목록 33-13).
         고른 지적은 출처가 이 차수 검증 분석 결과의 그 지적 번호이고 상태가 '삭제'가 아닌 요청이다. 지적은 규칙과 위치로 짝짓는다.
@@ -2469,7 +2714,7 @@ class PlanCase:
             f = by_no.get(m.group(2)) if m and int(m.group(1)) == self.n and r["status"] != DROPPED else None
             if f is not None and f["규칙"] == m.group(3):
                 picked.add((f["규칙"], f["위치"]))
-        return [{"지적": f["번호"], "규칙": f["규칙"], "위치": f["위치"], "까닭": UNPICKED_WHY} for f in found
+        return [{"지적": f["번호"], "규칙": f["규칙"], "위치": f["위치"], "까닭": UNPICKED_WHY, "명령": UNPICKED_COMMAND} for f in found
                 if (f["규칙"], f["위치"]) in gate - picked]
 
 
@@ -2505,11 +2750,12 @@ def cmd_record(args):
         faults.append(fault("수정 요청서 basis_sha12", "기준 확인 값이 없고 그 차수 설계 리포트도 작업 폴더에 없다", 요청_ID=rid, 기준=basis))
     if faults:
         raise form_stop("수정 계획서의 형식이 맞지 않아 기록하지 않았다", faults, unplanned)
+    unpicked = case.unpicked()      # 쓰기 앞에 읽어, 기준 산출물을 읽지 못하면 아무것도 쓰지 않고 멈춘다
     written = [case.req_path] if write_json(req, case.req_path) else []
     plan["basis_sha12"] = case.basis_values()
-    if write_json(plan, case.plan_path):
+    if put_block(plan, case.plan_path, case):
         written.append(case.plan_path)
-    written += write_views(req, case.req_path, plan, case.plan_path)
+    written += write_views(req, case.req_path, plan, case.plan_path, unpicked)
     blocking = case.blocking()
     feasible = [r["plan_no"] for r in sorted(plan["plans"], key=lambda r: plan_key(r["plan_no"])) if r["feasibility"] == FEASIBLE]
     detail = {"막는 행": blocking, "가능 행": feasible, "기준이 다른 행": basis_differs(req, case.folder),
@@ -2525,18 +2771,43 @@ def cmd_record(args):
 
 
 def cmd_check(args):
-    case = PlanCase(args.plan)
+    feasible, holds = start_check(PlanCase(args.plan), see_views=True)
+    return (None, "계획대로 고치기를 시작해도 된다", "'--apply' 차례 2로 간다",
+            {"가능 행": feasible, "막는 행": [], "보류 요청": holds}, EXIT_PASS)
+
+
+def apply_block(plan_path, case=None):
+    """계획서 JSON apply_block 값. check 와 같은 판정(start_check)으로 정하고 시작할 수 있으면 None 이다. 보기 차이는 세지 않는다.
+    이 값을 적는 호출이 보기를 다시 그리기 때문이다. case 가 없으면 디스크의 계획서로 판정한다(작업목록 33-20-1)."""
+    try:
+        start_check(case or PlanCase(plan_path))
+    except Stop as s:
+        return {"code": s.code, "message_ko": s.message, "rows": s.detail.get("막는 행", [])}
+    return None
+
+
+def put_block(plan, plan_path, case=None):
+    """계획서 JSON 에 apply_block 을 적어 쓰고, 파일이 바뀌었으면 참이다. 보기는 이 JSON 의 해시를 머리에 적으므로 이 뒤에 그린다."""
+    plan[APPLY_BLOCK] = apply_block(plan_path, case)
+    return write_json(plan, plan_path)
+
+
+def start_check(case, see_views=False):
+    """--apply 시작 검사. 막히면 Stop 을 던지고, 시작할 수 있으면 (가능 행, 보류 요청)이다. see_views 가 참이면 보기 차이도 본다."""
     plan, req = case.plan, case.req
     recorded = plan.get("basis_sha12")
     if not isinstance(recorded, dict) or not recorded:
-        raise Stop(PLAN_STALE, "계획을 기록하지 않아 고치기를 시작하지 않았다",
+        if not plan.get("plans"):   # carry 가 처음 쓴 다음 차수 계획서처럼 계획 행이 없으면 기록 여부가 아니라 계획이 없는 것이다
+            raise Stop(PLAN_EMPTY, START_BLOCK["not_planned"], hint="고칠 것이 있으면 '--note'로 요청하게 안내한다",
+                       detail={"막는 행": []})
+        raise Stop(PLAN_STALE, START_BLOCK["not_recorded"],
                    hint="'--note'로 계획을 세우고 'record'로 기록한 뒤 다시 부른다", detail={"바뀐 파일": ["계획 기준 확인 값 없음"]})
     now = case.basis_values()
     changed = [k for k in list(now) + [k for k in recorded if k not in now] if now.get(k) != recorded.get(k)]
     views = []
-    if not request_faults(req, case.n, True) and not plan_shape_faults(plan, case.n):
+    if see_views and not request_faults(req, case.n, True) and not plan_shape_faults(plan, case.n):
         for label, path, text in (("수정 요청서 보기", view_path(case.req_path), render_request(req, case.req_path)),
-                                  ("수정 계획서 보기", view_path(case.plan_path), render_plan(plan, req, case.plan_path))):
+                                  ("수정 계획서 보기", view_path(case.plan_path), render_plan(plan, req, case.plan_path, case.unpicked()))):
             try:
                 same = read_raw(path) == text
             except (OSError, UnicodeDecodeError):
@@ -2547,34 +2818,31 @@ def cmd_check(args):
         detail = {"바뀐 파일": changed + views}
         if views:
             detail["보기"] = VIEW_ONLY
-        raise Stop(PLAN_STALE, "계획을 기록한 뒤 계획서·요청서·보기·앞 차수 산출물·CQ 문서·입력 문서가 바뀌었다",
+        raise Stop(PLAN_STALE, START_BLOCK["changed" if changed else "views"],
                    hint="'--note'로 계획을 다시 세운다. 바뀐 파일이 보기뿐이면 'view'로 다시 그린 뒤 다시 부른다", detail=detail)
     exists = [p for p in (case.folder.get("설계 리포트", case.n + 1), case.folder.get("정의 문서", case.n + 1)) if p]
     if exists:
-        raise Stop(APPLY_OUTPUT_EXISTS, "다음 차수 설계 리포트나 정의 문서가 이미 있어 고치기를 시작하지 않았다",
+        raise Stop(APPLY_OUTPUT_EXISTS, START_BLOCK["output_exists"],
                    hint="그 파일을 '<작업 폴더>/보관/<날짜>/'로 옮긴 뒤 '--apply'를 다시 부르게 안내한다. %s" % SAME_NAME,
                    detail={"있는 파일": exists})
     faults, unplanned = case.form_faults(hold_hash=True)
     if faults:
-        raise form_stop("수정 계획서의 형식이 맞지 않아 고치기를 시작하지 않았다", faults, unplanned,
+        raise form_stop(START_BLOCK["form"], faults, unplanned,
                         hint="'--note'로 계획서를 고치고 'record'로 기록한 뒤 다시 부른다")
     blocking = case.blocking()
     detail = {"막는 행": blocking}
     if any(b.get("코드") == PLAN_REGENERATE for b in blocking):
-        raise Stop(PLAN_REGENERATE, "생성부터 다시 하기로 승인한 요청이 있어 계획대로 고치기를 시작하지 않았다",
+        raise Stop(PLAN_REGENERATE, START_BLOCK["regenerate"],
                    hint="'--create'로 같은 작업 폴더에서 생성부터 다시 하게 안내한다", detail=detail)
     if blocking:
-        kinds = [k for k, hit in (("답이 없는 결정 필요 행이나 수정 불가 행", any("계획 No." in b for b in blocking)),
-                                  (UNPICKED, any("지적" in b for b in blocking))) if hit]
-        raise Stop(PLAN_UNRESOLVED, "%s이 남아 고치기를 시작하지 않았다" % "과 ".join(kinds),
+        undecided, unpicked = any("계획 No." in b for b in blocking), any("지적" in b for b in blocking)
+        raise Stop(PLAN_UNRESOLVED, START_BLOCK["both" if undecided and unpicked else "unpicked" if unpicked else "undecided"],
                    hint="'막는 행'을 사람에게 보이고 '--note'로 답하거나 거두게 안내한다" + unpicked_hint(blocking), detail=detail)
     feasible = [r["plan_no"] for r in sorted(plan["plans"], key=lambda r: plan_key(r["plan_no"])) if r["feasibility"] == FEASIBLE]
     if not feasible:
-        raise Stop(PLAN_EMPTY, "반영할 계획 행이 없어 고치기를 시작하지 않았다",
+        raise Stop(PLAN_EMPTY, START_BLOCK["empty"],
                    hint="고칠 것이 있으면 '--note'로 요청하게 안내한다", detail=detail)
-    holds = [{"요청 ID": r["id"], "상태": r["status"]} for r in req["requests"] if r["status"] in HOLDS]
-    return (None, "계획대로 고치기를 시작해도 된다", "'--apply' 차례 2로 간다",
-            {"가능 행": feasible, "막는 행": [], "보류 요청": holds}, EXIT_PASS)
+    return feasible, [{"요청 ID": r["id"], "상태": r["status"]} for r in req["requests"] if r["status"] in HOLDS]
 
 
 def carry_source(args):
@@ -2658,6 +2926,8 @@ def cmd_carry(args):
     if faults:
         raise form_stop("옮긴 결과의 형식이 맞지 않아 쓰지 않았다", faults)
     written = [p for p, doc in ((to_path, nxt), (next_plan_path, next_plan)) if write_json(doc, p)]
+    if put_block(next_plan, next_plan_path) and next_plan_path not in written:
+        written.append(next_plan_path)
     written += write_views(nxt, to_path, next_plan, next_plan_path)
     detail["쓴 파일"] = written
     return (None, "보류 요청과 미룸 요청 %d건을 옮기고 반영한 요청 %d건(계획 행과의 짝 %d행)을 다음 차수 요청서에 적었다"
@@ -2995,6 +3265,15 @@ def cmd_regen(args):
             detail, EXIT_PASS)
 
 
+def view_unpicked(plan_path):
+    """view 가 그리는 계획서 보기 7절의 고르지 않은 지적. record·check 와 같은 글을 그리려고 PlanCase 로 가린다. 짝 파일이 맞지
+    않아 PlanCase 가 멈추면 check 도 같은 자리에서 멈추므로 지적 없이 그린다."""
+    try:
+        return PlanCase(plan_path).unpicked()
+    except Stop:
+        return ()
+
+
 def cmd_view(args):
     path = os.path.abspath(args.json_path)
     m = OWN_NAME.fullmatch(nfc(os.path.basename(path)))
@@ -3013,7 +3292,8 @@ def cmd_view(args):
         if faults:
             raise form_stop("수정 계획서의 형식이 맞지 않아 보기를 그리지 않았다", prefixed(faults, "수정 계획서"))
         req = load_request(resolve_path(folder_path, plan["request_file"]), n)
-        written = [view_path(path)] if write_text(view_path(path), render_plan(plan, req, path)) else []
+        written = [path] if put_block(plan, path) else []
+        written += [view_path(path)] if write_text(view_path(path), render_plan(plan, req, path, view_unpicked(path))) else []
     return None, "보기를 다시 그렸다", "보기는 손으로 고치지 않는다", {"보기": view_path(path), "쓴 파일": written}, EXIT_PASS
 
 
@@ -3033,7 +3313,8 @@ def parse_args(argv=None):
         return c
     c = command("add", "요청 행을 요청서에 더한다")
     c.add_argument("request_json", metavar="<요청서 JSON>")
-    c.add_argument("--rows", required=True, metavar="<행 JSON 파일>")
+    c.add_argument("--rows", metavar="<행 JSON 파일>")
+    c.add_argument("--answers", metavar="<답 파일>")
     c.add_argument("--analysis", metavar="<검증 분석 결과>")
     command("log", "설계 리포트 12절 표를 다시 그린다").add_argument("report", metavar="<설계 리포트>")
     command("record", "계획서를 검사하고 기록한다").add_argument("plan", metavar="<계획서>")

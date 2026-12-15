@@ -84,7 +84,7 @@ WAYS_JOIN = " / "
 HUMAN, HUMAN_MARKS = og.HUMAN, og.HUMAN_MARKS     # 방향 근거·뜻 근거 칸의 사람 표기(결정 130·161·163·164)
 
 RelationType = namedtuple("RelationType", "name forward_marks reverse_marks has_reverse in_use")
-SentenceFault = namedtuple("SentenceFault", "relation kind direct marks sentence")   # D-관계문장 한 건
+SentenceFault = namedtuple("SentenceFault", "relation kind direct marks sentence hidden")   # D-관계문장 한 건(hidden 은 _mark_hits)
 
 
 class GuideTableError(Exception):
@@ -583,14 +583,14 @@ def _unapproved(rep, res):
 
 def check_human_approvals(rep, res):
     """관문 2·4와 W-출구. 확인할 문제가 있는 사람 관계마다 12절 승인 행이 없으면 어긋남이다. 대상이 '사람 관계:' 열쇠인 12절
-    행의 정한 쪽이 '기본값(사람 확인 없음)'으로 시작해도 어긋남이다. 이 항목은 「남은 항목 기본값대로」와 사전 지시로 정하지
+    행의 정한 쪽이 '추천(사람 확인 없음)'으로 시작해도 어긋남이다. 이 항목은 「남은 항목 추천대로」와 사전 지시로 정하지
     않는다(설계 문서 19 15.4.1절)."""
     _unapproved(rep, res)
     for no, row in rep.rows(og.LOG_SECTION):
         heads = [p for p in og.cell_pieces(dri.pick(row, "대상")) if (dri.read_key(p) or ("",))[0] == HUMAN_HEAD]
         if heads and dri.clean(dri.pick(row, "정한 쪽")).startswith(og.FROM_STOP[1]):
             res.mismatches.append({"자리": "12절 No.%s 정한 쪽" % no,
-                                   "까닭": "'%s' 항목은 「남은 항목 기본값대로」와 사전 지시로 기본값으로 정하지 않고 한 건씩 사람에게 "
+                                   "까닭": "'%s' 항목은 「남은 항목 추천대로」와 사전 지시로 추천대로 정하지 않고 한 건씩 사람에게 "
                                            "묻는다(대상 %s)" % (HUMAN_HEAD, ", ".join(heads))})
 
 
@@ -819,19 +819,27 @@ def _mark_spans(text, mark):
     return [m.span() for m in re.finditer(r"\s*".join(map(re.escape, dri.squeeze_name(mark))), text)]
 
 
-def _has_mark(sentence, marks, others):
-    """sentence 에 표지 marks 가운데 하나가 있는가. 빈칸 차이는 보지 않는다. 같은 관계유형의 다른 방향 표지(others)가 낱말
-    끝까지 나온 자리 안에 든 표지는 세지 않는다. 소속의 역방향 표지 「묶음에 든」과 실현의 「구현한」은 정방향 표지 「묶음에
-    든다」·「구현한다」의 앞부분이라, 그 자리를 세면 정방향 문장이 역방향 표지를 가진 것이 된다(33번 관문 결함 2). 낱말 끝을
-    보는 까닭은 「구현한 다른 물품」처럼 역방향 표지 뒤 낱말이 「다」로 시작하는 문장을 정방향 표지로 읽지 않으려는 것이다."""
-    covers = [(s, e) for o in others for s, e in _mark_spans(sentence, o) if not re.match(r"\w", sentence[e:e + 1])]
-    return any(not any(cs <= s and e <= ce for cs, ce in covers) for m in marks for s, e in _mark_spans(sentence, m))
+def _mark_hits(sentence, marks, others):
+    """sentence 에서 센 표지가 있으면 None, 없으면 다른 방향 표지 안에 들어 세지 않은 표지 [(표지, 감싼 다른 방향 표지)].
+    빈칸 차이는 보지 않는다. 같은 관계유형의 다른 방향 표지(others)가 낱말 끝까지 나온 자리 안에 든 표지는 세지 않는다.
+    소속의 역방향 표지 「묶음에 든」과 실현의 「구현한」은 정방향 표지 「묶음에 든다」·「구현한다」의 앞부분이라, 그 자리를 세면
+    정방향 문장이 역방향 표지를 가진 것이 된다(33번 관문 결함 2). 낱말 끝을 보는 까닭은 「구현한 다른 물품」처럼 역방향 표지 뒤
+    낱말이 「다」로 시작하는 문장을 정방향 표지로 읽지 않으려는 것이다."""
+    covers = [(s, e, o) for o in others for s, e in _mark_spans(sentence, o) if not re.match(r"\w", sentence[e:e + 1])]
+    hidden = []
+    for m in marks:
+        for s, e in _mark_spans(sentence, m):
+            around = [o for cs, ce, o in covers if cs <= s and e <= ce]
+            if not around:
+                return None
+            hidden.append((m, around[0]))
+    return hidden
 
 
 def sentence_faults(rep, idx, types=None):
     """D-관계문장(관계 설정 가이드 6장·8.1절)에 걸리는 정의 문서 관계 [SentenceFault]. 정의 문서 관계마다 7절에서 공백을 뺀
     이름이 같은 행을 찾아, 방향이 UNIDIRECTIONAL 이면 그 관계유형의 정방향 틀 표지, REVERSE_DIRECTIONAL 이면 역방향 틀 표지
-    가운데 하나가 설명 첫 문장에 있어야 한다(_has_mark. 빈칸 차이는 무시하고, 다른 방향 표지 안에 든 자리는 세지 않는다).
+    가운데 하나가 설명 첫 문장에 있어야 한다(_mark_hits. 빈칸 차이는 무시하고, 다른 방향 표지 안에 든 자리는 세지 않는다).
     7절에 없는 관계(D-대조가 센다), 관계유형이 쓰는 유형 밖이거나
     방향이 두 값 밖이거나 그 방향의 표지가 없는 관계(L-관계·L-방향이 센다), 12절에 '관계유형:<관계 이름>' 열쇠의 「직접 입력」
     답 행이 있는 관계(가이드 3.4절)는 보지 않는다. 표지는 형식만 보므로 뜻이 맞는지는 가리지 못한다."""
@@ -856,8 +864,9 @@ def sentence_faults(rep, idx, types=None):
                             for row in log):
             continue
         sentence = first_sentence(idx.relation_desc(rel))
-        if not _has_mark(sentence, marks, others):
-            out.append(SentenceFault(rel, kind.name, direct, marks, sentence))
+        hidden = _mark_hits(sentence, marks, others)
+        if hidden is not None:
+            out.append(SentenceFault(rel, kind.name, direct, marks, sentence, hidden))
     return out
 
 

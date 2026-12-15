@@ -944,7 +944,7 @@ def judge(args, lines, rules):
 
 
 def info_findings(found, res, rules):
-    """4절(조치 대상 외 항목) 지적. Info 규칙의 4.2절 행(SPC-03·DOC-19·DOC-22)과 5절 행(CQS-08), 수집 스크립트를 다시 수행해 얻은
+    """4절(조치 대상 외 항목) 지적. Info 규칙의 4.2절 행(SPC-03·DOC-19·DOC-22·DOC-23)과 5절 행(CQS-08), 수집 스크립트를 다시 수행해 얻은
     DOC-10 '확인 필요' 자리를 지적마다 하나씩, 규칙 번호 차례·출처 차례·No. 차례로 둔다. 건수로 접지 않는다."""
     items = [f for f in found if rules.get(f["규칙"])["등급"] == "Info"]
     items += [finding(r["규칙"], r["외부 코드"], r["위치"], r["문제 설명"], r["발생 경로"], (), r["참고 자료"], "3", k)
@@ -1078,7 +1078,7 @@ def previous_infos(lines, span):
 
 
 def check_alias(f, where):
-    """앞 검증 분석 결과에서 읽은 DOC-21·22 지적의 문제 설명에서 대조 열쇠의 상대 개념과 낱말을 읽을 수 있는지 본다.
+    """앞 검증 분석 결과에서 읽은 DOC-21·22·23 지적의 문제 설명에서 대조 열쇠의 상대 개념과 낱말을 읽을 수 있는지 본다.
     읽지 못하면 손으로 고친 행이라 PreviousError."""
     if f["규칙"] in ALIAS_RULES:
         try:
@@ -1187,15 +1187,16 @@ def excerpt(route):
     return m.group(1) if m else route
 
 
-# 위치가 두 개념 가운데 한쪽만 가리키는 규칙. 상대 개념과 낱말은 수집 스크립트가 문제 설명 틀(cf.DOC_TEXT)에 채운 괄호에서 읽는다
-ALIAS_RULES = ("DOC-21", "DOC-22")
+# 위치가 두 개념 가운데 한쪽만 가리키는 규칙. 상대 개념과 낱말은 수집 스크립트가 문제 설명 틀(cf.DOC_TEXT)에 채운 괄호에서 읽는다.
+# DOC-21·22 의 낱말은 겹친 별칭이고 DOC-23 의 낱말은 같은 식별 속성 이름이다
+ALIAS_RULES = ("DOC-21", "DOC-22", "DOC-23")
 ALIAS_TEXT = {rule: re.compile(re.escape(cf.DOC_TEXT[(rule, "")][0]).replace(re.escape("{낱말}"), "(?P<word>.+)")
                                .replace(re.escape("{상대 개념}"), "(?P<other>.+)"), re.S)
               for rule in ALIAS_RULES}
 
 
 def alias_pair(f):
-    """DOC-21·22 지적의 (상대 개념, 낱말). 문제 설명이 수집 스크립트의 문제 설명 틀과 다르면 ValueError."""
+    """DOC-21·22·23 지적의 (상대 개념, 낱말). 문제 설명이 수집 스크립트의 문제 설명 틀과 다르면 ValueError."""
     m = ALIAS_TEXT[f["규칙"]].fullmatch(f["문제 설명"])
     if not m:
         raise ValueError("%s 문제 설명에서 낱말과 상대 개념을 읽지 못했다" % f["규칙"])
@@ -1228,7 +1229,7 @@ def match_key(f):
         return (rule, el, m.group(1) if m else route)
     if rule.startswith(("SPC-", "GDE-")):
         return (rule, code_key(f.get("외부 코드")), el)
-    if rule in ALIAS_RULES:  # 겹침은 두 개념의 짝이라, 블록 차례가 바뀌어 위치와 상대 개념이 서로 바뀌어도 같은 열쇠가 되게 묶음으로 센다
+    if rule in ALIAS_RULES:  # 두 개념의 짝이라, 블록 차례가 바뀌어 위치와 상대 개념이 서로 바뀌어도 같은 열쇠가 되게 묶음으로 센다
         other, word = alias_pair(f)
         own = [dict(values).get("name") for head, values in el if head == "개념"] if all(len(x) == 2 for x in el) else []
         return (rule, tuple(sorted((own[0], other))), word) if len(own) == 1 and len(el) == 1 else (rule, el, other, word)

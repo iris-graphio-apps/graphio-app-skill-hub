@@ -10,13 +10,15 @@ load(path=None) 는 단계 계약 표를 읽어 Contract 를 돌려준다. path 
   boundaries  출구 관문이 있는 걸음(생성 걸음) 가운데 이웃한 두 걸음 사이의 경계(Boundary). after 는 앞 걸음 식별자,
               next 는 뒤 걸음 식별자, gate 는 앞 걸음의 출구 관문 이름이다.
   stop_marks  1.3절 멈춤 표지 표의 표지. 표 차례다.
+  reads       1.4절 걸음마다 읽을 참고 문서 표의 행(Read: key, doc, section, when). key 는 1.1절 걸음 식별자나 1.3절 멈춤 표지,
+              doc 은 SKILL.md 나 references/<이름>.md 다. read_ranges(key) 가 절 머리글을 찾아 줄 범위와 글자 수로 바꾼다(작업목록 33-21).
   cells       2.1절 칸 소유 표의 행(Cell). owner 는 「소유 걸음」 칸이 걸음 식별자이면 그 식별자이고 아니면 None 이다.
               owners 는 (걸음 식별자, 갈래) 짝의 튜플이다. 칸이 걸음 식별자 하나이면 ((그 식별자, None),)이고, 행의 갈래마다
               소유 걸음이 다른 칸(「`concepts`(대상 항목, 뺀 항목), `properties`(값 항목)」처럼 걸음 식별자 뒤 괄호에 쉼표로 이은
               갈래)이면 갈래마다 한 짝이며, 그 밖의 글이면 빈 튜플이다.
 2.2절 절마다 채우는 단계 표는 자동 생성 구역의 원본이라 Contract 에 담지 않고 확인만 한다.
 
-load 는 다음 가운데 하나라도 맞으면 TableMismatch 를 올린다. 문서를 읽지 못한다. 표 넷의 절 제목이 하나씩 있지 않다.
+load 는 다음 가운데 하나라도 맞으면 TableMismatch 를 올린다. 문서를 읽지 못한다. 표 다섯(1.1·1.3·1.4·2.1·2.2절)의 절 제목이 하나씩 있지 않다. 1.4절 「걸음·멈춤」이 걸음 식별자나 멈춤 표지가 아니거나 문서·절·읽는 때 칸이 맞지 않다.
 표 머리 칸(백틱을 걷은 글자)이 정한 것과 다르다. 머리 아래 구분 줄이 없다. 행의 칸 수가 머리와 다르다. 원문자가 ①~⑧ 밖이다.
 걸음 식별자가 비었거나 겹친다. 「done[] 비움」이 「늘」·「아님」·「--new-round를 받을 때」 밖이다. 「출구 관문」이 「없음」이나
 「stage_gate <그 행의 걸음 식별자>」가 아니다. 「경계 멈춤」이 「받음」·「받지 않음」 밖이다. 생성 걸음의 원문자가 ①~⑧
@@ -59,12 +61,17 @@ Step = collections.namedtuple("Step", "mark key modes clear phrase reads writes 
 Boundary = collections.namedtuple("Boundary", "after next gate")
 Cell = collections.namedtuple("Cell", "section column owner note owners")
 SPLIT_OWNER = re.compile(r"([a-z_]+)\(([^()]*)\)")   # 갈래마다 나눈 소유 걸음 한 토막: 식별자(갈래, 갈래)
-Contract = collections.namedtuple("Contract", "steps boundaries stop_marks cells")
+Read = collections.namedtuple("Read", "key doc section when")
+Contract = collections.namedtuple("Contract", "steps boundaries stop_marks cells reads")
 
 Table = collections.namedtuple("Table", "heading head")
 STEPS = Table("### 1.1 걸음", ("원문자", "걸음 식별자", "쓰는 차수·모드", "done[] 비움", "문구", "읽는 것", "쓰는 것",
                               "출구 관문", "경계 멈춤", "이어 갈 때 다시 읽는 것"))
 STOPS = Table("### 1.3 멈춤 표지", ("표지", "뜻"))
+READS = Table("### 1.4 걸음마다 읽을 참고 문서", ("걸음·멈춤", "문서", "절", "읽는 때"))
+WHOLE, HEAD_ONLY = "전체", "(하위 절 앞까지)"   # 1.4절 「절」 칸의 문서 전체와, 머리글 아래 첫 하위 머리글 앞까지
+READ_DOC = re.compile(r"SKILL\.md|references/[a-z0-9-]+\.md")
+HEADING = re.compile(r"^(#{1,6}) (.+?)\s*$")
 CELLS = Table("### 2.1 칸마다 소유 걸음", ("절", "칸", "소유 걸음", "비고"))
 SECTIONS = Table("### 2.2 절마다 채우는 단계", ("절", "설계 단계 판(⑥에서 보임)", "채우는 단계", "검증 뒤 판에서 하는 일"))
 
@@ -98,7 +105,7 @@ def read_tables(path):
     except di.ReadError as e:
         raise TableMismatch("단계 계약 표 문서를 읽지 못했다: %s" % e)
     tables = {}
-    for table in (STEPS, STOPS, CELLS, SECTIONS):
+    for table in (STEPS, STOPS, READS, CELLS, SECTIONS):
         title = table.heading.lstrip("# ")
         at = [i for i, ln in enumerate(lines) if ln.strip() == table.heading]
         if len(at) != 1:
@@ -162,6 +169,61 @@ def read_stop_marks(rows):
     return tuple(marks)
 
 
+def read_reads(rows, keys):
+    """1.4절 행(Read). 「걸음·멈춤」은 1.1절 걸음 식별자나 1.3절 멈춤 표지, 「문서」는 SKILL.md 나 references/<이름>.md 다."""
+    out = []
+    for key, doc, section, when in ((plain(c) for c in row) for row in rows[2:]):
+        if key not in keys:
+            raise TableMismatch("읽을 참고 문서 표 '걸음·멈춤' 칸이 걸음 표의 걸음 식별자나 멈춤 표지가 아니다: %s" % key)
+        if not READ_DOC.fullmatch(doc) or not section or not when:
+            raise TableMismatch("읽을 참고 문서 표 행의 문서·절·읽는 때 칸이 맞지 않다: %s / %s / %s / %s" % (key, doc, section, when))
+        out.append(Read(key, doc, section, when))
+    return tuple(out)
+
+
+def section_span(lines, section):
+    """문서 줄 목록에서 1.4절 「절」 칸이 가리키는 (시작 줄, 끝 줄) 1부터 센 번호. 머리글 글자가 하나뿐이어야 한다.
+    끝은 같거나 높은 단계의 다음 머리글 앞 줄이고, 「(하위 절 앞까지)」를 붙였으면 다음 머리글 앞 줄이다. 아니면 None."""
+    if section == WHOLE:
+        return 1, len(lines)
+    head_only = section.endswith(HEAD_ONLY)
+    title = plain(section[:-len(HEAD_ONLY)] if head_only else section)
+    heads, fence = [], False
+    for i, line in enumerate(lines):
+        if line.startswith("```"):
+            fence = not fence
+        m = None if fence else HEADING.match(line)
+        if m:
+            heads.append((i, len(m.group(1)), plain(m.group(2))))
+    hit = [k for k, (_, _, t) in enumerate(heads) if t == title]
+    if len(hit) != 1:
+        return None
+    start, level, _ = heads[hit[0]]
+    end = next((i for i, lv, _ in heads[hit[0] + 1:] if head_only or lv <= level), len(lines))
+    return start + 1, end
+
+
+def read_ranges(key, skill=SKILL, table=None):
+    """걸음이나 멈춤 key 에서 읽을 범위. 행마다 {문서, 절, 읽는 때, 시작 줄, 끝 줄, 글자 수}이고 표 차례다. 문서가 없거나 절
+    머리글을 하나로 찾지 못하면 TableMismatch(문서와 표의 판본이 맞지 않음)."""
+    table = table or parse(os.path.join(skill, DOC))[0]
+    out = []
+    for r in table.reads:
+        if r.key != key:
+            continue
+        path = os.path.join(skill, r.doc)
+        try:
+            lines = di.read_text(path).split("\n")
+        except di.ReadError as e:
+            raise TableMismatch("읽을 참고 문서 표의 문서를 읽지 못했다: %s" % e)
+        got = section_span(lines, r.section)
+        if got is None:
+            raise TableMismatch("읽을 참고 문서 표의 절 머리글을 %s 에서 하나로 찾지 못했다: %s" % (r.doc, r.section))
+        out.append({"문서": r.doc, "절": r.section, "읽는 때": r.when, "시작 줄": got[0], "끝 줄": got[1],
+                    "글자 수": len("\n".join(lines[got[0] - 1:got[1]]))})
+    return out
+
+
 def read_owners(owner):
     """「소유 걸음」 칸 글의 (걸음 식별자, 갈래) 짝 튜플. 칸이 식별자 하나면 갈래는 None 이다."""
     if STEP_KEY.fullmatch(owner):
@@ -202,8 +264,9 @@ def parse(path):
     """(Contract, 표 행 목록)."""
     tables = read_tables(path)
     steps = read_steps(tables[STEPS])
-    contract = Contract(steps, read_boundaries(steps), read_stop_marks(tables[STOPS]),
-                        read_cells(tables[CELLS], {s.key for s in steps}))
+    marks = read_stop_marks(tables[STOPS])
+    contract = Contract(steps, read_boundaries(steps), marks, read_cells(tables[CELLS], {s.key for s in steps}),
+                        read_reads(tables[READS], {s.key for s in steps} | set(marks)))
     check_sections(tables[CELLS], tables[SECTIONS])
     return contract, tables
 

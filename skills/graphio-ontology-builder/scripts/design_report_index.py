@@ -33,6 +33,7 @@ check_design_report.py, analyze_findings.py --design-report, compare_definitions
 analyze_findings.py 가 이 모듈을 부르고 이 모듈도 analyze_findings.py 의 읽기 함수를 쓰므로, 두 파일 모두
 상대 모듈의 함수를 모듈을 읽어 들이는 때가 아니라 부를 때만 쓴다.
 """
+import collections
 import hashlib
 import os
 import re
@@ -255,13 +256,13 @@ def cq_number(cell):
 
 # ── 멈춤 질문 파일 열쇠(결정 214 다·241·266) ──────────────────────────────────
 KEY_HEADS = ("물음", "CQ", "개념", "속성", "관계", "연결 키", "옵션", "요소", "가이드", "역할", "합친 키", "관계유형",
-             "홉 수", "사람 관계")   # 쌍점으로 끝나는 머리말
+             "홉 수", "사람 관계", "조건 낱말")   # 쌍점으로 끝나는 머리말
 NUMBER_HEADS = ("CQ", "홉 수")      # 나머지를 CQ 번호로 읽는 머리말(결정 241·275)
 SECTION_KEY = re.compile(r"^(5\.2절)\s*No\.\s*(\S.*)$")          # 번호 머리말 '5.2절 No.<n>'
 SECTION_HEAD = "5.2절 No."
 # 멈춤마다 받는 열쇠 머리말(결정 266). s3~s5 열쇠는 단계 끝 항목 목록과 글자 그대로 견주므로 이 표에 두지 않는다
 STOP_KEY_HEADS = {"s1": ("물음", "옵션", "홉 수"),
-                  "s6": ("CQ", SECTION_HEAD, "합친 키", "관계유형", "사람 관계", "요소", "가이드", "역할", "옵션")}
+                  "s6": ("CQ", SECTION_HEAD, "합친 키", "관계유형", "사람 관계", "조건 낱말", "요소", "가이드", "역할", "옵션")}
 
 
 def _key_str(key):
@@ -966,6 +967,103 @@ class ItemRow:
         self.no, self.line = no, row.line
         self.cells = {c: bare(row[af.norm(c)]) for c in ITEM_COLUMNS}
         self.cq = cq_number(self.cells["CQ"])
+
+
+CONDITION_HEAD = "조건 낱말"              # ⑥ 개별 확인 항목 '조건 낱말:<조건 낱말>'의 머리말(SKILL.md ③, 작업목록 33-16)
+CONDITION_UNSURE = "가리키는 개념 확인 필요"   # 5.4절 조건 항목 칸 끝 표시. 조건 낱말이 어느 개념의 개체인지 ⑥에서 묻는다
+BOUND_OUT = "제외("                       # 5.4절 묶은 개념 칸의 뺀 항목 표기 '제외(9.1절 No.<n>)'의 머리
+
+
+# 5.4절 조건 항목 하나. row 는 ItemRow, word 는 조건 낱말(항목 칸 끝 표시를 떼고 첫 괄호 앞 글), unsure 는 끝 표시가 있는가,
+# named 는 조건 낱말이 부른 6.1절 개념(없으면 None), how 는 그 개념을 찾은 길('이름'·'식별'), by 는 '식별'이면 그 개념의
+# 식별 속성으로 실현한 같은 조건 낱말의 5.4절 No. 다
+Condition = collections.namedtuple("Condition", "row word unsure named how by", defaults=(None, None, None))
+
+
+def word_key(text):
+    """조건 낱말과 개념 이름의 대조 글자. NFKC 로 맞추고 공백을 뺀다."""
+    return squeeze_name(unicodedata.normalize("NFKC", text or ""))
+
+
+def condition_word(cell):
+    """5.4절 조건 항목 칸에서 (조건 낱말, 끝 표시가 있는가). 조건 낱말은 끝 표시 CONDITION_UNSURE 를 뗀 글의 첫 괄호 앞 글이다."""
+    text = bare(cell).rstrip(" .")
+    unsure = text.endswith(CONDITION_UNSURE)
+    if unsure:
+        text = text[:-len(CONDITION_UNSURE)]
+    return re.split(r"[(（]", text, 1)[0].strip(), unsure
+
+
+def _name_hit(word, names):
+    """조건 낱말이나 그 끝 낱말들(빈칸으로 나눈 뒤쪽 조각)이 개념 이름과 같으면 그 개념. 긴 조각부터 견준다. 한국어 이름
+    묶음은 끝 낱말이 무엇인지를 정하므로 '신입 사원'은 개념 '사원'을 부른다."""
+    tokens = word.split()
+    for i in range(len(tokens)):
+        hit = names.get(word_key(" ".join(tokens[i:])))
+        if hit:
+            return hit
+    return None
+
+
+def conditions(rep):
+    """5.4절 조건 항목(쓰임 '조건', 묶은 개념이 '제외(…)'가 아님)마다 Condition. 조건 낱말이 6.1절 개념 이름이거나 그 끝
+    낱말들이 개념 이름이면 그 개념을 부른 것이다('이름'). 아니면 같은 조건 낱말의 표시 없는 조건 항목 가운데 묶은 개념의
+    6.1절 식별 속성으로 실현한 행들이 가리키는 개념이 하나뿐일 때 그 개념을 부른 것이다('식별'). 같은 낱말을 다른 CQ에서
+    그 개념의 개체를 가리키는 값으로 썼기 때문이다. 끝 표시를 단 행도 이 신호를 세고 받는다. 모델이 표시를 달았어도 관문이
+    그 낱말을 알아보므로 ⑥에서 묻지 않고 C-조건묶음이 표시를 지우게 한다(작업목록 33-19, 사용자 결정 2026-12-14). 다만 ⑥에서
+    사람이 이미 답한 낱말(12절 대상 '조건 낱말:<낱말>')의 표시 행은 답대로 묶고 표시를 남기므로 이 신호를 세지 않는다.
+    표나 칸이 없으면 ReportError(NO_PART)."""
+    names = {word_key(c): c for c in rep.col("6.1", "개념")}
+    ids = {word_key(clean(pick(r, "개념"))): {word_key(p) for p in identifier_props(pick(r, "식별 속성"))}
+           for _, r in rep.rows("6.1")}
+    rows = []
+    for row in rep.item_rows():
+        bound = clean(row.cells["묶은 개념"])
+        if row.cells["쓰임"] == "조건" and bound and not bound.startswith(BOUND_OUT):
+            rows.append((row, bound) + condition_word(row.cells["항목"]))
+    by_id, answered = {}, answered_condition_words(rep)
+    for row, bound, word, unsure in rows:
+        real = concept_props(row.cells["실현"])
+        if unsure and word_key(word) in answered:
+            continue
+        if real and word_key(real[0][0]) == word_key(bound) and word_key(real[0][1]) in ids.get(word_key(bound), ()):
+            by_id.setdefault(word_key(word), {}).setdefault(names.get(word_key(bound), bound), row.no)
+    out = []
+    for row, bound, word, unsure in rows:
+        hit = _name_hit(word, names)
+        if hit:
+            out.append(Condition(row, word, unsure, hit, "이름"))
+            continue
+        signal = by_id.get(word_key(word), {})
+        if len(signal) == 1:
+            (concept, no), = signal.items()
+            out.append(Condition(row, word, unsure, concept, "식별", no))
+        else:
+            out.append(Condition(row, word, unsure))
+    return out
+
+
+def answered_condition_words(rep):
+    """12절 대상 칸에 '조건 낱말:<낱말>' 열쇠가 있는 낱말의 대조 글자(word_key). ⑥에서 사람이 이미 답한 조건 낱말이다."""
+    out = set()
+    for _, r in rep.rows("12"):
+        for piece in re.split(r"[,、;]| · ", clean(pick(r, "대상"))):
+            got = read_key(piece.strip())
+            if got and got[0] == CONDITION_HEAD:
+                out.add(word_key(got[1]))
+    return out
+
+
+def unsure_condition_words(rep):
+    """5.4절에서 끝 표시를 단 조건 항목의 조건 낱말 가운데 관문이 이름이나 식별 신호로 알아보지 못하는 것(conditions 의 named 가
+    None). 5.4절 차례이고 대조 글자(word_key)가 같은 낱말은 처음 것 하나다. 관문이 알아보는 낱말은 C-조건묶음이 표시를
+    지우게 하므로 ⑥에서 묻지 않는다(작업목록 33-19)."""
+    out, seen = [], set()
+    for c in conditions(rep):
+        if c.unsure and c.named is None and word_key(c.word) not in seen:
+            seen.add(word_key(c.word))
+            out.append(c.word)
+    return out
 
 
 class GuideRow:

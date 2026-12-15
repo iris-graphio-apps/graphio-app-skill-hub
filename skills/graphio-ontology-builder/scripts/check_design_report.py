@@ -426,7 +426,7 @@ def report_stage(rep):
 
 # ── 관문 1: --stage 설계 ──────────────────────────────────────────────────────
 
-DECIDED_BY = ("사람 수정", "사람", "기본값(사람 확인 없음)")
+DECIDED_BY = ("사람 수정", "사람", "추천(사람 확인 없음)")
 
 
 def decided_head(row):  # 정한 쪽 칸에서 ' · ' 앞 글자
@@ -434,7 +434,7 @@ def decided_head(row):  # 정한 쪽 칸에서 ' · ' 앞 글자
 
 
 def no_human(row):
-    return decided_head(row) == "기본값(사람 확인 없음)"
+    return decided_head(row) == "추천(사람 확인 없음)"
 
 
 # 2절 행 이름과 뒤 절. 절 항목은 절 번호 또는 (절, 행 거르기 함수)
@@ -1162,10 +1162,10 @@ STOP_FILE = "멈춤 질문 파일"
 STOP_MARKS = sc.load().stop_marks
 STAGE_END = tuple(og.STAGE_STOPS)  # ③·④·⑤ 끝 멈춤. 큰 답 파일 없이 개별 확인 항목 파일만 쓴다(결정 147)
 ASK_BACK = ("overwrite", "unreadable")  # 고르는 되묻기 둘. 큰 답이 없어 개별 확인 항목 파일만 쓴다(결정 276)
-ACCEPT_WORDS = ("가", "나", "다", "질문", "처음부터", "중단", "남은 항목 기본값대로")
-REST = "남은 항목 기본값대로"
-REST_KEEP = "기본값을 쓰지 않고 다시 물을 항목"   # 빼면 필수 CQ가 답 요소를 잃는 원천 확인 항목(결정 193)
-REST_DEFAULT = "기본값으로 정할 항목"   # 「남은 항목 기본값대로」로 기본값을 쓰는 항목(결정 311). 정한 쪽은 '기본값(사람 확인 없음)'
+ACCEPT_WORDS = ("가", "나", "다", "질문", "처음부터", "중단", "남은 항목 추천대로")
+REST = "남은 항목 추천대로"   # 옛 낱말 「남은 항목 기본값대로」는 받지 않는다(작업목록 33-19, 사용자 결정 2026-12-14)
+REST_KEEP = "추천대로 정하지 않고 다시 물을 항목"   # rest_held 가 고른 항목(사람 관계, 원천 확인 잃음, 추천 하나로 못 정함)
+REST_PICKED = "추천으로 정할 항목"   # 「남은 항목 추천대로」로 추천을 쓰는 항목과 그 추천(결정 311). 정한 쪽은 '추천(사람 확인 없음)'
 REST_ALL_RECHECK = "남은 항목이 모두 한 건씩 다시 묻는 항목이라"   # 단계 끝에서 REST 를 받지 않는 까닭(all_recheck, 작업목록 33-12)
 # 멈춤마다 받을 수 있는 답(references/design-report-review.md 3.3 「받을 수 있는 답 표」). 열쇠는 stop 갈래, 값은 큰 답 파일의
 # 낱말 차례다. 개별 확인 항목 파일은 같은 열쇠의 낱말에서 '가'를 빼고, remaining[] 이 있으면 끝에 REST 를 둔다. 설계 리포트
@@ -1222,16 +1222,16 @@ ITEM_CELLS = {"key": (KEY, MUST), "layer": ("글자", ABSENT_OK), "title": ("글
               "why": TEXT, "glossary": ("목록", MUST, ("객체", MUST, {"term": TEXT, "meaning": TEXT})),
               "choices": ("목록", MUST, ("객체", MUST, CHOICE_CELLS)),
               "recommend": ("목록", MUST, ("객체", MUST, {"when": ("글자", ABSENT_OK), "choice_id": TEXT})),
-              "recommend_reason": TEXT, "default": TEXT, "default_reason": TEXT, "evidence": TEXT,
+              "recommend_reason": TEXT, "evidence": TEXT,
               "allow_later": ("참거짓", ABSENT_OK)}
 STOP_CELLS = {"stop": TEXT, "seq": ("1 이상 정수", MUST),
               "design_report": ("객체", MUST, {"path": ("글자", ABSENT_OK), "sha12": TEXT}),
               # 스크립트가 채우는 칸(fill_accept). 모델이 써 두면 형만 셈
               "accept": ("목록", ABSENT_OK, TEXT), "on_no_answer": ("글자", ABSENT_OK),
               "upper": ("목록", EMPTY_OK, ("객체", MUST, ITEM_CELLS)),
-              # 남은 개별 확인 항목. ①·⑥ 요약이 항목마다 선택지를 「기호. 이름」으로 그린다(item_lines)
-              "remaining": ("목록", EMPTY_OK, ("객체", MUST, {"key": (KEY, MUST), "title": TEXT,
-                                                           "choices": ("목록", MUST, ("객체", MUST, {"id": TEXT, "label": TEXT}))})),
+              # 남은 개별 확인 항목. upper[] 행과 같은 칸이고 ①·⑥ 요약이 항목마다 모두 그린다(item_lines, 작업목록 33-19).
+              # 요약이 열쇠 옆에 제목을 그리므로 title 은 남은 항목 행에서 꼭 있다
+              "remaining": ("목록", EMPTY_OK, ("객체", MUST, dict(ITEM_CELLS, title=TEXT))),
               "count": ("0 이상 정수", ABSENT_OK),  # 큰 답 파일에서는 꼭 있고 remaining[] 행 수와 같음(check_stop_file)
               "lower": ("객체", ABSENT_OK, {"count": ("0 이상 정수", ABSENT_OK), "location": ("글자", ABSENT_OK)}),
               "examples_for_edit": ("목록", ABSENT_OK, TEXT),
@@ -1355,13 +1355,16 @@ def check_stop_file(rep, res, path, report_sha):
     if KINDS["목록"](upper) and len(upper) > 1:
         res.mismatch("%s 'upper[]' 건수" % STOP_FILE, len(upper), "0건(큰 답 파일) 또는 1건(개별 확인 항목 파일)")
     elif KINDS["목록"](upper) and upper and KINDS["객체"](upper[0]):
-        check_stop_item(res, upper[0])
+        check_stop_item(res, upper[0], "개별 확인 항목")
     elif upper == [] and KINDS["목록"](rest):  # 큰 답 파일
         count = data.get("count")
         if count is None:
             res.missing.append("%s(큰 답 파일)" % cell_name(("count",)))
         elif KINDS["0 이상 정수"](count) and count != len(rest):
             res.mismatch(cell_name(("count",)), count, "'remaining[]' 행 수 %d" % len(rest))
+    for row in as_list(rest):      # 작업목록 33-19: 남은 항목 행도 지금 항목과 같은 칸 사이 규칙
+        if isinstance(row, dict):
+            check_stop_item(res, row, "'remaining[]' %s" % row.get("key"))
     if data.get("stop") in ASK_BACK and upper == []:
         res.mismatch("%s 'upper[]' 건수" % STOP_FILE, 0, "1건(되묻기는 개별 확인 항목 파일만 쓴다)")
     if data.get("stop") == BOUNDARY:
@@ -1383,9 +1386,9 @@ def check_stop_file(rep, res, path, report_sha):
     elif data.get("stop") == "s6" and KINDS["목록"](upper) and upper:     # ⑥ 개별 확인 항목 파일(결정 194·267)
         fixed_item(res, data, pathless_keys(rep), "경로 없는 필수 CQ")
         fixed_item(res, data, composite_keys(rep), "합친 키 관계")
-        composite_recommend(res, data, composite_keys(rep))
         fixed_item(res, data, type_check_keys(rep), "관계유형 확인")
         fixed_item(res, data, human_keys(rep), "사람 관계 확인")
+        fixed_item(res, data, condition_keys(rep), "조건 낱말 확인")
     if data.get("stop") == "s6":
         res.detail[HUMAN_DETAIL] = human_detail(rep)
     return data
@@ -1456,7 +1459,6 @@ def check_options(rep, res, data):
                                                    % (opts.source_use, OPTION_ITEM)})
     elif needed and listed:
         fixed_item(res, data, (OPTION_ITEM,), "원천 참고 범위 옵션")
-        fixed_rows(res, data, (OPTION_ITEM,), "원천 참고 범위 옵션")
     hop_keys = og.hop_pick_keys(rep)       # 결정 275: 2절 홉 수와 CQ 조건이 다른 질문은 ① 개별 확인 항목으로 묻는다
     have = {dri.stop_key(k) for k in stop_keys(data)}
     lost = [k for k in hop_keys if dri.stop_key(k) not in have]
@@ -1466,7 +1468,6 @@ def check_options(rep, res, data):
                                                    "다. 직접 입력)을 둔다"
                                                    % (opts.max_hops, opts.hops_origin, ", ".join(k.split(":", 1)[1] for k in lost))})
     fixed_item(res, data, hop_keys, "홉 수 조건 차이")
-    fixed_rows(res, data, hop_keys, "홉 수 조건 차이")
 
 
 COMPOSITE_HEAD = "합친 키"       # 7절 연결 근거 칸 첫머리. 두 값을 합친 키 속성으로 잇는 관계(결정 267)
@@ -1496,7 +1497,7 @@ HUMAN_HEAD = gate.HUMAN_HEAD     # 확인할 문제가 있는 사람 관계의 �
 def human_keys(rep):
     """⑥ 개별 확인 항목 다섯째 목록. 확인할 문제가 있는데 12절 승인 행이 없는 사람 관계(gate.human_checks)의
     '사람 관계:<관계 이름>'이다. 사람이 뺀 관계는 빼기 전 이름이다. 선택지는 「승인한다」·「요청을 취소한다」·「CQ 문서를
-    고친다」(takes 'file')로 고정하고, 기본값 '나'로 적되 「남은 항목 기본값대로」와 사전 지시로 정하지 않는다."""
+    고친다」(takes 'file')로 고정하고, 「남은 항목 추천대로」와 사전 지시로 정하지 않는다."""
     return [gate.human_key(c.name) for c in gate.human_checks(rep) if not c.approved]
 
 
@@ -1529,11 +1530,28 @@ def human_detail(rep):
     return out
 
 
+CONDITION_HEAD = dri.CONDITION_HEAD     # 5.4절 조건 항목 끝 표시를 단 조건 낱말의 ⑥ 개별 확인 항목 머리말(SKILL.md ③)
+
+
+def condition_keys(rep):
+    """⑥ 개별 확인 항목 여섯째 목록. 5.4절 조건 항목 칸 끝에 '가리키는 개념 확인 필요' 표시를 단 조건 낱말마다
+    '조건 낱말:<조건 낱말>'이다(5.4절 차례, 같은 낱말은 하나). 관문이 이름이나 식별 신호로 알아보는 낱말은 빼고(작업목록
+    33-19), 선택지는 「이대로 둔다」·「개념에 묶는다」(6.1절 개념
+    이름 하나를 값으로 받음)·「값으로 둔다」로 고정한다(작업목록 33-16). 5.4절을 읽지 못하면 빈 목록이다."""
+    try:
+        return ["%s:%s" % (CONDITION_HEAD, w) for w in dri.unsure_condition_words(rep)]
+    except dri.ReportError as e:
+        if e.problem != dri.NO_PART:
+            raise
+        return []
+
+
 def individual_keys(rep):
     """⑥ 개별 확인 항목 가운데 스크립트가 설계 리포트에서 고르는 열쇠 목록(결정 182·267). 필수 CQ 가운데 5.1절 응답 경로가
     '경로 없음'인 CQ('CQ:<CQ 번호>')와, 필수 CQ의 5.2절 행 가운데 대안 패턴이 있는 행('5.2절 No.<n>'), 두 값을 합친 키로 잇는
     관계('합친 키:<관계 이름>', composite_keys), 맞는 관계유형이 없거나 틀이 어색한 관계('관계유형:<관계 이름>',
-    type_check_keys), 확인할 문제가 있는 사람 관계('사람 관계:<관계 이름>', human_keys)다. 필수 CQ는 4절 필수 CQ 기준 줄의 등급 말로 가리고, 그 줄을 읽지 못하거나
+    type_check_keys), 확인할 문제가 있는 사람 관계('사람 관계:<관계 이름>', human_keys), 가리키는 개념을 확인할 조건
+    낱말('조건 낱말:<조건 낱말>', condition_keys)이다. 필수 CQ는 4절 필수 CQ 기준 줄의 등급 말로 가리고, 그 줄을 읽지 못하거나
     기준이 전체 CQ이면 모든 CQ, 등급이 「확인 필요」인 CQ도 필수로 본다."""
     required = dri.required_cqs(rep)
     out = ["CQ:%s" % cq for cq in (dri.cq_number(dri.pick(r, "CQ")) for _, r in rep.rows("5.1")
@@ -1542,7 +1560,7 @@ def individual_keys(rep):
         alt = dri.clean(dri.pick(r, "대안 패턴"))
         if dri.cq_number(dri.pick(r, "CQ")) in required and alt and alt != "-" and not dri.is_none(alt):
             out.append("5.2절 No.%s" % no)
-    return out + composite_keys(rep) + type_check_keys(rep) + human_keys(rep)
+    return out + composite_keys(rep) + type_check_keys(rep) + human_keys(rep) + condition_keys(rep)
 
 
 GUIDE_NAME = re.compile(r"「([^」]+)」")
@@ -1653,10 +1671,11 @@ def check_individual(rep, res, data):
         res.mismatches.append({"자리": "%s 'remaining[]' key" % STOP_FILE,
                                "까닭": "⑥ 개별 확인 항목에 %s가 없다. 설계 리포트 9.3절 가이드 위반 후보는 행마다 "
                                        "'가이드:<요소 이름>' 개별 확인 항목으로 묻는다" % ", ".join(lost)})
-    fixed_rows(res, data, pathless_keys(rep), "경로 없는 필수 CQ")
-    fixed_rows(res, data, composite_keys(rep), "합친 키 관계")
-    fixed_rows(res, data, type_check_keys(rep), "관계유형 확인")
-    fixed_rows(res, data, human_keys(rep), "사람 관계 확인")
+    fixed_item(res, data, pathless_keys(rep), "경로 없는 필수 CQ")
+    fixed_item(res, data, composite_keys(rep), "합친 키 관계")
+    fixed_item(res, data, type_check_keys(rep), "관계유형 확인")
+    fixed_item(res, data, condition_keys(rep), "조건 낱말 확인")
+    fixed_item(res, data, human_keys(rep), "사람 관계 확인")
     lower = data.get("lower") if isinstance(data.get("lower"), dict) else {}
     count, want = lower.get("count"), len(batch_keys(rep))
     if count is None:
@@ -1670,23 +1689,19 @@ def fixed_key(key, keys):
     return dri.stop_key(key) in {dri.stop_key(k) for k in keys}
 
 
-def fixed_rows(res, data, keys, kind):
-    """큰 답 파일 remaining[] 행 가운데 열쇠가 keys 에 든 행의 선택지 이름 차례(결정 192·194)와 받는 값(결정 287)."""
-    for row in as_list(data.get("remaining")):
-        if isinstance(row, dict) and fixed_key(row.get("key"), keys):
-            why = og.labels_fault(row, kind, check_default=False)
-            if why:
-                res.mismatches.append({"자리": "%s 'remaining[]' %s 선택지" % (STOP_FILE, row.get("key")), "까닭": why})
-            takes_check(res, row, kind, "'remaining[]' %s" % row.get("key"))
-            no_default_note(res, row, kind, "'remaining[]' %s" % row.get("key"))
+def item_rows(data):
+    """멈춤 질문 파일의 지금 항목(upper[] 첫 건)과 남은 항목(remaining[]) 행을 (자리 이름, 행)으로. 두 칸은 같은 항목
+    모양이라(작업목록 33-19) 고정 선택지와 추천 규칙을 같은 검사로 센다."""
+    rows = [("개별 확인 항목", u) for u in as_list(data.get("upper"))[:1] if isinstance(u, dict)]
+    return rows + [("'remaining[]' %s" % r.get("key"), r) for r in as_list(data.get("remaining")) if isinstance(r, dict)]
 
 
-def no_default_note(res, item, kind, place):
-    """사람 관계 확인 항목의 질문 글에 「이 항목은 기본값으로 정하지 않습니다」가 없으면 어긋남(설계 문서 19 15.4.1절)."""
-    if kind == "사람 관계 확인" and og.HUMAN_NO_DEFAULT not in str(item.get("question", "")):
+def no_rest_note(res, item, kind, place):
+    """사람 관계 확인 항목의 질문 글에 「이 항목은 추천대로 정하지 않습니다」가 없으면 어긋남(설계 문서 19 15.4.1절)."""
+    if kind == "사람 관계 확인" and og.HUMAN_NO_REST not in str(item.get("question", "")):
         res.mismatches.append({"자리": "%s %s 질문" % (STOP_FILE, place),
-                               "까닭": "사람 관계 확인 항목은 「남은 항목 기본값대로」와 사전 지시로 정하지 않으므로 질문 글에 「%s」를 "
-                                       "적는다" % og.HUMAN_NO_DEFAULT})
+                               "까닭": "사람 관계 확인 항목은 「%s」와 사전 지시로 정하지 않으므로 질문 글에 「%s」를 "
+                                       "적는다" % (REST, og.HUMAN_NO_REST)})
 
 
 def takes_check(res, item, kind, place):
@@ -1696,33 +1711,30 @@ def takes_check(res, item, kind, place):
         res.mismatches.append({"자리": "%s %s 선택지 받는 값" % (STOP_FILE, place), "까닭": why})
 
 
-def composite_recommend(res, data, keys):
-    """⑥ 개별 확인 항목 파일 upper[] 한 건이 합친 키 관계 항목이면 추천은 '가'(합친 키로 잇는다) 하나다(결정 267)."""
-    for item in as_list(data.get("upper"))[:1]:
-        if isinstance(item, dict) and fixed_key(item.get("key"), keys):
-            picks = sorted({r.get("choice_id") for r in as_list(item.get("recommend")) if isinstance(r, dict)}, key=str)
-            if picks != ["가"]:
-                res.mismatches.append({"자리": "%s 개별 확인 항목 추천" % STOP_FILE,
-                                       "까닭": "합친 키 관계 항목의 추천은 '가'(합친 키로 잇는다) 하나다(적힌 추천 %s)"
-                                               % ("·".join(map(str, picks)) or "없음")})
-
-
 def fixed_item(res, data, keys, kind):
-    """개별 확인 항목 파일 upper[] 한 건의 열쇠가 keys 에 들면 선택지 이름 차례와 기본값(결정 192·194)."""
-    for item in as_list(data.get("upper"))[:1]:
-        if isinstance(item, dict) and fixed_key(item.get("key"), keys):
-            why = og.labels_fault(item, kind)
-            if why:
-                res.mismatches.append({"자리": "%s 개별 확인 항목 선택지" % STOP_FILE, "까닭": why})
-            takes_check(res, item, kind, "개별 확인 항목")
-            no_default_note(res, item, kind, "개별 확인 항목")
+    """지금 항목과 남은 항목 가운데 열쇠가 keys 에 든 행의 선택지 이름 차례(결정 192·194), 받는 값(결정 287), 사람 관계
+    질문 글, 합친 키 관계의 추천 '가' 하나(결정 267)를 센다. 고정 기본값은 추천으로 합쳐 없앴다(작업목록 33-19)."""
+    for place, item in item_rows(data):
+        if not fixed_key(item.get("key"), keys):
+            continue
+        why = og.labels_fault(item, kind)
+        if why:
+            res.mismatches.append({"자리": "%s %s 선택지" % (STOP_FILE, place), "까닭": why})
+        takes_check(res, item, kind, place)
+        no_rest_note(res, item, kind, place)
+        picks = sorted({r.get("choice_id") for r in as_list(item.get("recommend")) if isinstance(r, dict)}, key=str)
+        if kind == "합친 키 관계" and picks != ["가"]:
+            res.mismatches.append({"자리": "%s %s 추천" % (STOP_FILE, place),
+                                   "까닭": "합친 키 관계 항목의 추천은 '가'(합친 키로 잇는다) 하나다(적힌 추천 %s)"
+                                           % ("·".join(map(str, picks)) or "없음")})
 
 
 OPTION_NAMES = (og.opt.SOURCE_ROW,)     # ①·⑥ '옵션:' 열쇠가 받는 옵션 이름 닫힌 목록(결정 266)
 NAME_SEPARATORS = re.compile(r"[,、;]")      # 12절 대상 구분 글자(og.TARGET_SPLIT). NFKC 뒤라 전각 쉼표는 ','다
 KEY_FORMS = {"s1": "'물음:<CQ 문서 파일 이름> <줄 번호>줄'(명세에 없는 물음 목록), '옵션:원천 참고 범위', "
                    "'홉 수:<CQ 번호>'(2절 경로 홉 수 상한과 CQ 조건이 다른 질문)",
-             "s6": "'CQ:<CQ 번호>'·'5.2절 No.<n>'·'합친 키:<관계 이름>'·'관계유형:<관계 이름>'·'사람 관계:<관계 이름>'"
+             "s6": "'CQ:<CQ 번호>'·'5.2절 No.<n>'·'합친 키:<관계 이름>'·'관계유형:<관계 이름>'·'사람 관계:<관계 이름>'·"
+                   "'조건 낱말:<조건 낱말>'"
                    "(⑥ 개별 확인 항목 목록), "
                    "'요소:<요소 이름>', '가이드:<요소 이름>', "
                    "'역할:<입력 문서 파일 이름>', '옵션:원천 참고 범위'"}
@@ -1744,11 +1756,13 @@ def key_kind_fault(rep, stop, key, lists):
                 COMPOSITE_HEAD: "⑥ 개별 확인 항목 목록(7절 연결 근거가 '합친 키'로 시작하는 관계)에 없는 열쇠가 있다",
                 TYPE_CHECK_HEAD: "⑥ 개별 확인 항목 목록(7절 뜻 근거가 '%s'로 끝나는 관계)에 없는 열쇠가 있다" % gate.TYPE_UNSURE,
                 HUMAN_HEAD: "⑥ 개별 확인 항목 목록(확인할 문제가 있고 승인 행이 없는 사람 관계)에 없는 열쇠가 있다",
+                CONDITION_HEAD: "⑥ 개별 확인 항목 목록(5.4절 항목 칸이 '%s'로 끝나는 조건 항목의 조건 낱말)에 없는 열쇠가 "
+                                "있다" % dri.CONDITION_UNSURE,
                 og.HOP_HEAD: "① 홉 수 항목 목록(2절 홉 수의 처음 출처가 사람이 정한 값이고 CQ 조건이 그 값과 다른 질문)에 "
                              "없는 열쇠가 있다"}[head]
     if head == "옵션" and rest not in OPTION_NAMES:
         return "옵션 이름 닫힌 목록(%s)에 없는 옵션 열쇠가 있다" % ", ".join("'%s'" % n for n in OPTION_NAMES)
-    if head in ("요소", "가이드", "역할") and (not rest or NAME_SEPARATORS.search(rest)):
+    if head in ("요소", "가이드", "역할", CONDITION_HEAD) and (not rest or NAME_SEPARATORS.search(rest)):
         return "이름이 비었거나 12절 대상 구분 글자(쉼표 , 、 쌍반점 ;)가 든 열쇠가 있다"
     return None
 
@@ -1762,7 +1776,7 @@ def check_key_kinds(rep, res, data, stop):
     lists = ({"물음": {dri.stop_key(k) for k in unlisted_keys(rep)}, og.HOP_HEAD: {dri.stop_key(k) for k in og.hop_pick_keys(rep)}}
              if stop == "s1"
              else {"CQ": individual, dri.SECTION_HEAD: individual, COMPOSITE_HEAD: individual, TYPE_CHECK_HEAD: individual,
-                   HUMAN_HEAD: individual})
+                   HUMAN_HEAD: individual, CONDITION_HEAD: individual})
     requested = og.requested_options(rep) if stop == "s6" else {}
     for key in stop_keys(data):
         why = key_kind_fault(rep, stop, key, lists)
@@ -1793,7 +1807,7 @@ def check_unlisted_items(rep, res, data):
         res.mismatches.append({"자리": "%s 'remaining[]' key" % STOP_FILE,
                                "까닭": "① 개별 확인 항목에 명세에 없는 물음(%s)의 항목이 없다. 앞 회차 답이 12절에 없는 명세에 없는 "
                                        "물음마다 'CQ 아님'·'명세에 더함'·'이번 범위에서 제외된 CQ'를 묻는 항목을 둔다" % ", ".join(lost)})
-    fixed_rows(res, data, [k for k in have if k and k.startswith(UNLISTED_HEAD)], "명세에 없는 물음")
+    fixed_item(res, data, [k for k in have if k and k.startswith(UNLISTED_HEAD)], "명세에 없는 물음")
 
 
 def check_stage_end(rep, res, data):
@@ -2008,7 +2022,7 @@ def round_copy_target(rep, stop, stop_path, before):
 
 
 def recheck_keys(rep, stop):
-    """단계 끝 멈춤(s3·s4·s5)의 지금 항목과 남은 항목 가운데 「남은 항목 기본값대로」로도 기본값으로 정하지 않고 한 건씩 다시 물을
+    """단계 끝 멈춤(s3·s4·s5)의 지금 항목과 남은 항목 가운데 「남은 항목 추천대로」로도 추천으로 정하지 않고 한 건씩 다시 물을
     항목의 열쇠. 빼면 필수 CQ가 답 요소나 경로를 잃는 원천 확인 항목이고 'CQ:' 항목은 들지 않는다(결정 193·245). 지금 항목 다음에
     남은 항목을 열쇠 차례로 둔다. 단계 끝 밖의 멈춤이면 빈 목록이다."""
     if stop.get("stop") not in STAGE_END:
@@ -2020,26 +2034,48 @@ def recheck_keys(rep, stop):
     return [k for k in keys if k and not k.startswith("CQ:") and og.loses_required(rep, k, losses)]
 
 
+def rest_pick(item):
+    """「남은 항목 추천대로」가 이 항목에 쓸 추천 선택지(choices[] 행). 조건 없는 추천 한 행이고, 그 선택지가 값·파일을 받지
+    않으며 사람만 정할 수 있는 선택지(og.HUMAN_ONLY: 「직접 입력」, 「고쳐서 경로를 만듦」, 「옵션 따름」 등)가 아닐 때만
+    정해진다. 아니면 None 이고 그 항목은 한 건씩 다시 묻는다(작업목록 33-19)."""
+    recs = [r for r in as_list(item.get("recommend")) if isinstance(r, dict)]
+    if len(recs) != 1 or plain(recs[0].get("when")).strip():
+        return None
+    pick = next((c for c in as_list(item.get("choices")) if isinstance(c, dict) and c.get("id") == recs[0].get("choice_id")), None)
+    if pick is None or pick.get("takes", "none") != "none" or og.human_only(str(pick.get("label", ""))):
+        return None
+    return pick
+
+
+def rest_held(stop):
+    """지금 항목과 남은 항목 가운데 「남은 항목 추천대로」로도 추천으로 정하지 않고 한 건씩 다시 물을 항목의 열쇠(파일 차례).
+    사람 관계 확인 항목(설계 문서 19 15.4.1절)과 추천 하나로 정할 수 없는 항목(rest_pick 이 None)이다. 빼면 필수 CQ가 답
+    요소를 잃는 원천 확인 항목은 추천이 '다. 원천 위치 알려 줌'(값을 받음) 하나로 막혀 있어 여기에 든다(결정 193·245)."""
+    return [k for k, item in ((key_text(i.get("key")), i) for _, i in item_rows(stop))
+            if k and ((dri.read_key(k) or ("",))[0] == HUMAN_HEAD or rest_pick(item) is None)]
+
+
 def all_recheck(rep, stop):
-    """단계 끝 멈춤의 지금 항목과 남은 항목이 모두 다시 물을 항목(recheck_keys)이라 「남은 항목 기본값대로」가 기본값으로 정할
-    항목이 없는가(작업목록 33-12, 사용자 답 2026-12-11 「가. 그 경우 답 목록에서 빼고 멈춤 글에 까닭을 적음」)."""
-    rows = [r for r in as_list(stop.get("upper"))[:1] + as_list(stop.get("remaining")) if isinstance(r, dict)]
-    return bool(as_list(stop.get("remaining"))) and set(recheck_keys(rep, stop)) == {key_text(r.get("key")) for r in rows}
+    """지금 항목과 남은 항목이 모두 다시 물을 항목(rest_held·recheck_keys)이라 「남은 항목 추천대로」가 추천으로 정할 항목이
+    없는가(작업목록 33-12, 사용자 답 2026-12-11 「가. 그 경우 답 목록에서 빼고 멈춤 글에 까닭을 적음」. 33-19 에서 모든 멈춤으로 넓힘)."""
+    keys = {key_text(r.get("key")) for _, r in item_rows(stop)}
+    return bool(as_list(stop.get("remaining"))) and set(rest_held(stop)) | set(recheck_keys(rep, stop)) >= keys
 
 
 def fill_accept(rep, data):
     """멈춤 질문 파일 accept[] 를 ACCEPT_TABLE 로 정해 data 에 넣는다(모델이 써 둔 값은 덮어씀). s1 은 ① 갈래, s6 은 ⑥ 갈래(재생성한
     <N+1>차 설계 리포트도 같다), s3·s4·s5 는 질문·처음부터·중단, bd 는 가·중단, 그 밖(되묻기 둘)은 질문·중단이다. s1·s6 에서 upper[] 가 1건(개별 확인 항목 파일)이면 '가'를 빼고,
-    remaining[] 이 비지 않았으면 끝에 REST 를 둔다. 다만 s3·s4·s5 에서 지금 항목과 남은 항목이 모두 다시 물을 항목이면(all_recheck)
+    remaining[] 이 비지 않았으면 끝에 REST 를 둔다. 다만 지금 항목과 남은 항목이 모두 다시 물을 항목이면(all_recheck)
     REST 를 두지 않는다."""
     mark = data.get("stop")
+    rest = (REST,) if as_list(data.get("remaining")) and not all_recheck(rep, data) else ()
     if mark in STAGE_END:
-        words = ACCEPT_TABLE["단계 끝"] + ((REST,) if as_list(data.get("remaining")) and not all_recheck(rep, data) else ())
+        words = ACCEPT_TABLE["단계 끝"] + rest
     elif mark in ("s1", "s6"):
         words = ACCEPT_TABLE[mark]
         if as_list(data.get("upper")):
             words = tuple(w for w in words if w != "가")
-        words += (REST,) if as_list(data.get("remaining")) else ()
+        words += rest
     elif mark == BOUNDARY:
         words = ACCEPT_TABLE[BOUNDARY]
     else:
@@ -2099,11 +2135,18 @@ def choice_faults(item, free_end=True):
     return out
 
 
-def check_stop_item(res, item):
-    """개별 확인 항목 한 건의 칸 사이 규칙. 칸마다 빈칸과 형은 check_cells 가 칸 형 표로 이미 셌다. 받는 값 takes 가 닫힌
-    값인지와 value·file 이면 takes_hint 가 있는지, 기본값이 선택지 안인지 센다. 기호 차례 가·나·다와 끝의 「직접 입력」,
-    추천이 선택지 안이고 추천 조건 글이 겹치지 않는지는 choice_faults 가 센다(결정 276)."""
-    where = "%s 개별 확인 항목" % STOP_FILE
+OLD_DEFAULT_CELLS = ("default", "default_reason")  # 추천(recommend·recommend_reason)으로 합쳐 없앤 칸(작업목록 33-19)
+
+
+def check_stop_item(res, item, place):
+    """개별 확인 항목 한 건(지금 항목이나 남은 항목 행)의 칸 사이 규칙. 칸마다 빈칸과 형은 check_cells 가 칸 형 표로 이미
+    셌다. 받는 값 takes 가 닫힌 값인지와 value·file 이면 takes_hint 가 있는지, 없앤 기본값 칸이 남았는지 센다. 기호 차례
+    가·나·다와 끝의 「직접 입력」, 추천이 선택지 안이고 추천 조건 글이 겹치지 않는지는 choice_faults 가 센다(결정 276)."""
+    where = "%s %s" % (STOP_FILE, place)
+    for cell in (c for c in OLD_DEFAULT_CELLS if c in item):
+        res.mismatches.append({"자리": "%s '%s' 칸" % (where, cell),
+                               "까닭": "기본값 칸은 추천(recommend·recommend_reason)으로 합쳐 없앴다. 이 칸을 지우고 "
+                                       "「%s」가 쓸 값은 추천에 적는다" % REST})
     choices = [c if isinstance(c, dict) else {} for c in as_list(item.get("choices"))]
     for n, c in enumerate(choices, 1):
         label = "%s 선택지 %s" % (where, c.get("id") or n)
@@ -2113,9 +2156,6 @@ def check_stop_item(res, item):
             res.missing.append("%s 'takes_hint' 칸" % label)
     for place, written, want in choice_faults(item):
         res.mismatch("%s %s" % (where, place), written, want)
-    ids = [c.get("id") for c in choices]
-    if not blank(item.get("default")) and item.get("default") not in ids:
-        res.mismatch("%s 기본값" % where, item.get("default"), "선택지 기호(%s)" % "·".join(map(str, ids)))
 
 
 STALE = "이전 화면의 답"
@@ -2163,8 +2203,8 @@ def check_answers(rep, stop, stop_path, answers_path):
     건수는 걸린 바꿀 입력 항목 수다(항목을 가를 수 없는 행 전체 까닭은 '나' 행마다 1건). '나' 행이 있으면 입력 목록 파일을
     read_ledger 로 한 번 읽고, 형식 오류면 바꿀 입력을 다시 묻지 않고 입력 쪽 멈춤(행동 correct_input_list)으로 멈춘다.
     고른 값도 글도 없는 행(지금 항목·남은 항목·key 를 비운 행)은 답으로 쓰지 않고 입력 쪽 멈춤이며, 남은 항목 행의 기호도
-    그 행의 선택지와 대조한다(answer_state, 결정 265). 「남은 항목 기본값대로」에서 빼는 항목은 답으로 받은 행의 열쇠뿐이다.
-    「남은 항목 기본값대로」를 받으면 멈춤과 상관없이 기본값으로 정할 항목을 멈춤 질문 파일 차례로 낸다(결정 311·321). 단계 끝
+    그 행의 선택지와 대조한다(answer_state, 결정 265). 「남은 항목 추천대로」에서 빼는 항목은 답으로 받은 행의 열쇠뿐이다.
+    「남은 항목 추천대로」를 받으면 멈춤과 상관없이 추천으로 정할 항목과 그 추천을 멈춤 질문 파일 차례로 낸다(결정 311·321). 단계 끝
     멈춤에서는 다시 물을 항목을, ⑥에서는 '사람 관계:' 항목을 그 목록에서 뺀다(설계 문서 19 15.4.1절)."""
     env = load_stop(answers_path, "답 데이터를")
     if env.get("stop") != stop.get("stop"):
@@ -2299,16 +2339,13 @@ def check_answers(rep, stop, stop_path, answers_path):
                                                      "다시 묻는다")
     got = {"미리 준 답을 쓰는 항목": used, "다시 물을 항목": asked, "남은 항목의 미리 준 답": ahead}
     if any(blank(r.get("key")) and r.get("choice_id") == REST for r in rows):
-        keep = []
-        if stop.get("stop") in STAGE_END:     # 같은 답에서 사람이 답한 항목은 뺀다(결정 214 사·265)
-            keep = got[REST_KEEP] = [k for k in recheck_keys(rep, stop) if k not in answered]
-        elif stop.get("stop") == "s6":
-            keep = [k for k in [now] + [key_text(i) for i, _ in later.values()]
-                    if k and k not in answered and (dri.read_key(k) or ("",))[0] == HUMAN_HEAD]
-            if keep:
-                got[REST_KEEP] = keep
-        got[REST_DEFAULT] = [k for k in [now] + [key_text(i) for i, _ in later.values()]    # 결정 311·321. 멈춤 질문 파일 차례
-                             if k and k not in answered and k not in keep]
+        held = set(rest_held(stop)) | set(recheck_keys(rep, stop))
+        left = [(k, i) for k, i in ((key_text(i.get("key")), i) for _, i in item_rows(stop)) if k and k not in answered]
+        keep = [k for k, _ in left if k in held]     # 같은 답에서 사람이 답한 항목은 뺀다(결정 214 사·265)
+        if keep or stop.get("stop") in STAGE_END:
+            got[REST_KEEP] = keep
+        got[REST_PICKED] = [{"열쇠": k, "기호": c.get("id"), "이름": c.get("label")}    # 결정 311·321. 멈춤 질문 파일 차례
+                            for k, i in left if k not in held for c in (rest_pick(i),)]
     if changes:
         got["입력 바꿈"] = changes
     return got
@@ -2559,30 +2596,32 @@ def check_reason_tail(rep, res):
             res.mismatch("12절 No.%s 정한 쪽 답이 온 길" % no, tail, " / ".join(REASON_TAILS[reason]))
 
 
-def carried_confirm(rep, copies):
-    """2절 설계안 확인이 검증만 모드로 앞 차수 값을 이어 둔 것인가(결정 230·263). 검증만 모드는 그 칸을 앞 차수 그대로 두고
-    ⑥을 열지 않는다. 2차 이상이고 이번 차수 회차 사본이 없으며 값이 같은 폴더 <N-1>차 설계 리포트의 그 값과 글자 그대로
-    같아야 한다. 관문 4는 명령이 --verify 였는지 모르므로, 검증만 모드가 앞 차수 그대로 두는 자리도 모두 같아야 참이다.
-    승인된 재생성으로 만든 차수가 아니고, 12절 행과 2절 두 옵션 행(값과 출처), 6.1절 행(대표 표시 속성 칸 빼고)과 7절 행,
-    개념·속성·관계 이름이 <N-1>차와 같아야 한다."""
+def uncarried_places(rep, copies):
+    """2절 설계안 확인이 검증만 모드로 앞 차수 값을 이어 둔 것인지 가린다(결정 230·263). 검증만 모드는 그 칸을 앞 차수 그대로
+    두고 ⑥을 열지 않는다. 2차 이상이고 승인된 재생성 차수가 아니며 이번 차수 회차 사본이 없고 값이 같은 폴더 <N-1>차 설계
+    리포트의 그 값과 글자 그대로 같은 차수만 후보다. 후보가 아니면 None 이다. 관문 4는 명령이 --verify 였는지 모르므로 후보도
+    검증만 모드가 앞 차수 그대로 두는 자리(12절 행, 2절 두 옵션 행의 값과 출처, 6.1절 행(대표 표시 속성 칸 빼고), 7절 행,
+    개념·속성·관계 이름)가 <N-1>차와 같아야 이어 둔 것이다. 후보면 그 가운데 <N-1>차와 다른 자리의 이름 목록을 돌려주고,
+    빈 목록이면 이어 둔 것이다."""
     n = rep.round_no() or 1
-    if n < 2 or copies:
-        return False
+    if n < 2 or copies or og.regenerated(rep, n):
+        return None
     value = dri.clean(rep.summary_value("설계안 확인") or "")
     try:
         prev = dri.read_report(os.path.join(rep.folder, dri.prev_report_name(rep.path, n)))
     except di.ReadError:      # dri.ReportError 도 이 갈래다. 앞 차수 행 어긋남은 관문 공통 검사가 센다
-        return False
+        return None
     if not value or value != dri.clean(prev.summary_value("설계안 확인") or ""):
-        return False
-    if og.regenerated(rep, n) or rep.rows("12") != prev.rows("12"):
-        return False
+        return None
     try:
-        if og.opt.read_options(rep) != og.opt.read_options(prev):
-            return False
+        options_same = og.opt.read_options(rep) == og.opt.read_options(prev)
     except og.opt.OptionRowError:
-        return False
-    return dri.names(rep) == dri.names(prev) and all(_design_rows(rep, no) == _design_rows(prev, no) for no in ("6.1", "7"))
+        options_same = False
+    same = ((rep.rows("12") == prev.rows("12"), "12절 행"), (options_same, "2절 옵션 행(값과 출처)"),
+            (dri.names(rep) == dri.names(prev), "개념·속성·관계 이름"),
+            (_design_rows(rep, "6.1") == _design_rows(prev, "6.1"), "6.1절 행(대표 표시 속성 칸 빼고)"),
+            (_design_rows(rep, "7") == _design_rows(prev, "7"), "7절 행"))
+    return [place for kept, place in same if not kept]
 
 
 def _design_rows(rep, no):
@@ -2594,13 +2633,16 @@ def check_summary_vs_log(rep, res, carry=False):
     """2절 회차·건수를 회차 사본과 12절 행 수와 대조한다. 2절 설계안 확인이 수정 계획이면 그 값에 회차가 없으므로 회수 대신
     이번 차수 회차 사본이 없는지 센다(--apply 는 ⑥을 열지 않는다). carry 는 관문 4다. 관문 4는 검증만 모드 차수가 앞 차수 값을
     이어 둔 칸(검증만 모드는 관문 1·2를 지나지 않고 그 칸을 앞 차수 그대로 둔다)의 회수를 견주지 않는다(결정 230). 검증만 모드
-    차수인지는 carried_confirm 이 앞 차수와 같아야 할 자리로 가린다(결정 263). 관문 2는 ⑥을 연 차수만 받으므로 늘 견준다."""
+    차수인지는 uncarried_places 가 앞 차수와 같아야 할 자리로 가린다(결정 263). 관문 2는 ⑥을 연 차수만 받으므로 늘 견준다.
+    값이 앞 차수와 같은데 그 자리가 달라 회수를 견주어 막을 때는 달라진 자리를 까닭에 적는다. 회수를 고치면 앞 차수 값과 달라져
+    관문이 그 차수를 --apply 차수로 보므로, 고칠 곳은 회수가 아니라 달라진 자리다(작업목록 33-23)."""
     rows = [row for _, row in rep.rows("12")]
     copies = len(rep.round_copies())
     if copies and confirm_reason(dri.clean(rep.summary_value("설계안 확인") or ""))[0] == "수정 계획":
         res.mismatches.append({"자리": "2절 설계안 확인과 회차 사본",
                                "까닭": "수정 계획대로 고친 차수는 ⑥을 열지 않아 이번 차수 회차 사본이 없어야 하는데 %d건 있다" % copies})
-    counts = {} if carry and carried_confirm(rep, copies) else {"설계안 확인": copies}  # 회차 사본 -r<n> 수
+    gaps = uncarried_places(rep, copies) if carry else None
+    counts = {} if gaps == [] else {"설계안 확인": copies}  # 회차 사본 -r<n> 수
     counts["입력 문서 추가"] = sum(1 for row in rows if dri.clean(row.get("대상", "")).startswith("입력 문서"))
     if rep.summary_has("사람 수정"):  # 2절에 그 칸을 둔 경우만
         counts["사람 수정"] = sum(1 for row in rows if decided_head(row).startswith("사람 수정"))
@@ -2608,7 +2650,12 @@ def check_summary_vs_log(rep, res, carry=False):
             "사람 수정": "12절 정한 쪽이 '사람 수정'인 행 %d행"}
     for name, n in counts.items():
         written = rep.summary_number(name)  # 2절 값에서 첫 숫자(회·건)를 읽음. 칸이 없으면 None
-        if written is not None and written != n:
+        if written is not None and written != n and name == "설계안 확인" and gaps:
+            res.mismatches.append({"자리": "2절 설계안 확인", "까닭": (
+                "회수 %d이 회차 사본 %d회와 다르다. 이 칸은 앞 차수 값과 같아 검증만 모드가 이어 둔 값일 수 있으나 앞 차수와 같아야 "
+                "할 자리 가운데 %s이 앞 차수와 달라 이어 둔 값으로 보지 않았다. 검증만 모드 차수면 이 칸은 고치지 않고 그 자리를 앞 "
+                "차수 그대로 적은 뒤 관문을 다시 돌린다. ⑥을 연 차수면 회수를 회차 사본 수에 맞춘다") % (written, n, ", ".join(gaps))})
+        elif written is not None and written != n:
             res.mismatch("2절 %s" % name, written, told[name] % n)
 
 
@@ -2891,7 +2938,7 @@ def check_envelope(envelope_path, findings_path, report_path):
 # 이름이라, 두 이름은 공백을 빼고 견준다(dri.same_name, 결정 187).
 
 FIX, DESIGN, INPUT, DECIDE = "정비", "설계 변경", "입력 변경", "결정 필요"  # DECIDE 는 답을 받기 전 상태다
-# fix-procedure.md 3장 규칙 표 성격 칸의 고정 값. Info 규칙(DOC-10·19·22, SPC-03, CQS-08)은 성격을 가르지 않아 두지 않는다.
+# fix-procedure.md 3장 규칙 표 성격 칸의 고정 값. Info 규칙(DOC-10·19·22·23, SPC-03, CQS-08)은 성격을 가르지 않아 두지 않는다.
 # DSN-06 은 설명 첫 문장만 고치는 답이면 정비라 답에 따라 갈려 결정 필요다
 FIXED = {"DOC-01": FIX, "DOC-02": FIX, "DOC-03": FIX, "DOC-04": FIX, "DOC-05": FIX, "DOC-06": FIX, "DOC-07": FIX,
          "DOC-11": FIX, "DOC-18": FIX, "DOC-20": DESIGN, "DOC-21": FIX,
@@ -3199,6 +3246,47 @@ def plain(value):
     return "" if value is None else str(value)
 
 
+def file_name(path):
+    """①·⑥ 요약 줄에 적는 파일 이름. 멈춤 글을 읽는 업무 담당자는 실행 폴더 구조를 볼 까닭이 없어 폴더 자리를 뗀다.
+    경로가 필요한 쪽은 멈춤 질문 파일 design_report 칸과 --json detail 을 읽는다."""
+    return "" if path is None else os.path.basename(str(path))
+
+
+def shown_path(rep):
+    """① 요약 「받은 입력」·역할 판정 행에 보이는 경로 글자를 정하는 함수 shown(raw, slot=False)를 돌려준다. 서버 절대 경로는
+    보이지 않는다(작업목록 33-18). 스킬 기본 가이드(3절 판정 근거 '스킬 기본')는 「스킬 기본」, 실행 폴더(작업 폴더의 위 폴더)
+    안이면 그 폴더 기준 상대 경로, 밖이면 파일 이름이고 slot 이면 문서 정보 표 입력 행 이름(자리)을 괄호로 붙인다. 이름이 같은
+    다른 폴더의 문서는 상대 경로나 자리로 가린다. 문서 정보 표 칸의 경로는 스크립트가 읽으므로 그대로 둔다."""
+    real = lambda raw: dri.nfc(os.path.realpath(rep.resolve(raw)))
+    nos = skill_default_nos(rep)
+    defaults = {real(raw) for no, raw, _ in rep.input_rows() if str(no) in nos}
+    slots = {real(raw): label for label in INPUT_ROWS for raw in rep.info_paths(label)}
+    root = dri.nfc(os.path.realpath(os.path.dirname(os.path.abspath(rep.folder))))
+
+    def shown(raw, slot=False):
+        full = real(raw)
+        if full in defaults:
+            return SKILL_DEFAULT
+        rel = os.path.relpath(full, root)
+        if rel != os.pardir and not rel.startswith(os.pardir + os.sep):
+            return rel.replace(os.sep, "/")
+        return "%s(%s)" % (os.path.basename(full), slots[full]) if slot and full in slots else os.path.basename(full)
+    return shown
+
+
+def shown_cell(text, shown, slot=False):
+    """설계 리포트 칸 글자의 경로를 shown 글자로 바꾼 글. 경로는 info_paths 처럼 백틱 안 글자(옵션 이름·자리 표시 빼고), 백틱이
+    없으면 쉼표 앞 글자다. 스킬 기본 가이드 칸 「`경로`, 스킬 기본」은 「스킬 기본」 한 번만 적는다."""
+    text = text or ""
+    if "`" in text:
+        out = re.sub(r"`([^`]+)`", lambda m: m.group(0) if re.fullmatch(r"\s*(?:-.*|<[^<>]+>)\s*", m.group(1))
+                     else shown(m.group(1).strip(), slot), text)
+    else:
+        head, comma, tail = text.partition(",")
+        out = text if dri.is_none(head) else shown(head.strip(), slot) + comma + tail
+    return out.replace("%s, %s" % (SKILL_DEFAULT, SKILL_DEFAULT), SKILL_DEFAULT)
+
+
 FREE_HINT = "선택지로 풀리지 않으면 바라는 처리를 문장으로 적습니다"  # 「직접 입력」 받는 형식 안내는 칸이 아니라 이 한 줄
 HOP_FREE_HINT = "그 질문에 쓸 상한을 1 이상 정수로 적습니다(보기 「3」)"   # ① 홉 수 항목의 「직접 입력」 받는 형식(결정 291 (가))
 # ① 개별 확인 항목 글의 답하는 법에 붙이는 큰 답 풀이(결정 291 (나)). 큰 답 기호가 항목 선택지 기호와 겹치기 때문이다
@@ -3227,14 +3315,17 @@ BIG_WHY = {"s1": "① 역할 가리기에서 정한 문서 역할, 필수 CQ 기
            "s6": "확인을 받으면 이 설계안대로 정의 문서를 쓰고 검사합니다. 그 뒤에 바뀐 것은 설계 리포트에 적기만 하고 이 물음으로 "
                  "돌아와 다시 묻지 않으므로, 정의 문서를 쓰기 전에 확인을 받습니다."}
 BIG_REASON_NONE = "스킬이 따로 여쭐 항목이 없습니다. 위 목록에서 고칠 곳이 보이지 않으면 '가'로 다음 단계로 갑니다."
-BIG_REASON_LEFT = ("한 건씩 정할 항목이 %d건 남았습니다. '가'를 고르시면 이어서 하나씩 여쭙니다. 「남은 항목 기본값대로」는 그 "
-                   "항목을 사람 확인 없이 기본값으로 정하므로 추천하지 않습니다.")
+BIG_REASON_LEFT = ("한 건씩 정할 항목이 %d건 남았습니다. '가'를 고르시면 이어서 하나씩 여쭙니다. 「남은 항목 추천대로」는 그 "
+                   "항목을 사람 확인 없이 항목마다 위에 보인 추천으로 정하므로 추천하지 않습니다.")
 BIG_REASON_LOST = ("대상이 사라져 적용하지 못한 지난 답이 %d건 있습니다. '가'로 넘어가면 그 답은 적용하지 않은 채 남고, 바뀐 설계에 "
                    "다시 주려면 '다'로 고칠 곳을 알려 주셔야 합니다.")
-BIG_REASON_HELD = "사람 관계 확인 항목 %d건은 「남은 항목 기본값대로」로도 기본값으로 정하지 않고 한 건씩 여쭙니다."
-HELD_TEXT = "다만 사람 관계 확인 항목 %d건은 기본값으로 정하지 않고 한 건씩 다시 여쭙니다"
-REST_NONE_TEXT = ("「남은 항목 기본값대로」로는 답할 수 없습니다. 이 항목과 남은 항목 %d건이 모두 빼면 필수 CQ가 답 요소나 경로를 잃는 "
-                  "원천 확인 항목이라 기본값으로 정하지 않고 한 건씩 다시 여쭙습니다")
+BIG_REASON_HELD = "그 가운데 %d건(%s)은 「남은 항목 추천대로」로도 정하지 않고 한 건씩 여쭙니다."
+# 추천대로 정하지 않는 까닭. 사람 관계 확인, 원천 확인 잃음(추천 '다'), 조건 추천, 값·파일·직접 입력을 받거나 사람만 정하는 추천
+HELD_WHY = ("사람이 정해야 하는 항목(사람 관계 확인, 빼면 필수 CQ가 답 요소나 경로를 잃는 원천 확인)이거나 추천이 하나로 정해지지 "
+            "않은 항목(조건이 붙은 추천, 값·파일·직접 입력을 받거나 사람만 고를 수 있는 선택지를 추천한 항목)")
+HELD_TEXT = "다만 %d건(%s)은 " + HELD_WHY + "이라 추천대로 정하지 않고 한 건씩 다시 여쭙니다"
+HELD_ROW = "「남은 항목 추천대로」: 이 항목은 추천대로 정하지 않고 한 건씩 다시 여쭙니다"   # ①·⑥ 요약 남은 항목 아래 줄
+REST_NONE_TEXT = "「남은 항목 추천대로」로는 답할 수 없습니다. %s 모두 " + HELD_WHY + "이라 한 건씩 다시 여쭙니다"
 BIG_WHEN = ("적용하지 못한 지난 답을 다시 주지 않아도 되면", "그 답을 바뀐 설계에 다시 주려면")
 SUMMARY_ROWS = ("개념", "관계", "확인 필요 사항", "제외 항목", "입력 문서 간 불일치")  # ⑥ 요약에 옮기는 2절 행
 INCREMENT_HEAD = "CQ 문서 변경을 설계 리포트만 고쳐 반영했습니다(①~⑤는 다시 하지 않았습니다)."  # 증분 반영 뒤 다시 보인 ⑥ 머리 첫 줄
@@ -3252,19 +3343,10 @@ def big_ask(rep, stop):
     else:
         recommend = [{"when": "", "choice_id": "가"}]
         reason = BIG_REASON_LEFT % n if n else BIG_REASON_NONE
-    held = held_keys(stop)
-    if held:
-        reason += " " + BIG_REASON_HELD % len(held)
+    held = rest_held(stop)
+    if held and n:
+        reason += " " + BIG_REASON_HELD % (len(held), ", ".join(held))
     return {"question": BIG_QUESTION[mark], "why": BIG_WHY[mark], "recommend": recommend, "recommend_reason": reason}
-
-
-def held_keys(stop):
-    """⑥ 멈춤 질문 파일의 지금 항목과 남은 항목 가운데 '사람 관계:' 열쇠. 답 대조는 「남은 항목 기본값대로」를 받아도 이 항목을
-    기본값으로 정하지 않으므로(설계 문서 19 15.4.1절) 그 답의 풀이 글이 이 수를 적는다. ⑥ 밖의 멈춤에서는 빈 목록이다."""
-    if stop.get("stop") != "s6":
-        return []
-    rows = [r for r in as_list(stop.get("upper")) + as_list(stop.get("remaining")) if isinstance(r, dict)]
-    return [k for k in (key_text(r.get("key")) for r in rows) if k and (dri.read_key(k) or ("",))[0] == HUMAN_HEAD]
 
 
 def fill_big(rep, data):
@@ -3310,45 +3392,51 @@ def stop_lines(stop):
         rest = "개별 확인 항목 %d건을" % left
     else:
         choices = [c for c in as_list(item.get("choices")) if isinstance(c, dict)]
-        recs = [r for r in as_list(item.get("recommend")) if isinstance(r, dict)]
-        names = {c.get("id"): plain(c.get("label")) for c in choices}
-        picked = {r.get("choice_id") for r in recs}
-        lines += ["질문: %s" % plain(item.get("question")), "질문 의도: %s" % plain(item.get("why")), "용어 풀이"]
-        lines += ["  %s: %s" % (plain(g.get("term")), plain(g.get("meaning")))
-                  for g in as_list(item.get("glossary")) if isinstance(g, dict)]
-        lines.append("선택지")
-        for c in choices:
-            marks = (" (추천)" if c.get("id") in picked else "") + (" (기본값)" if c.get("id") == item.get("default") else "")
-            lines += ["  %s. %s%s" % (plain(c.get("id")), names[c.get("id")], marks), "    영향: %s" % plain(c.get("effect")),
-                      "    선택지 근거: %s" % plain(c.get("reason")), "    장점: %s" % plain(c.get("pros")),
-                      "    리스크: %s" % plain(c.get("risks"))]
-            if c.get("label") == FREE_INPUT:
-                lines.append("    받는 형식: %s" % (HOP_FREE_HINT if hop_item(stop, item) else FREE_HINT))
-            elif c.get("takes") in ("value", "file"):
-                lines.append("    받는 형식: %s" % plain(c.get("takes_hint")))
-        if len(recs) == 1 and not plain(recs[0].get("when")).strip():
-            lines.append("추천: %s. %s" % (plain(recs[0].get("choice_id")), names.get(recs[0].get("choice_id"), "")))
-        else:
-            lines.append("추천")
-            lines += ["  %s: %s. %s" % (plain(r.get("when")), plain(r.get("choice_id")), names.get(r.get("choice_id"), ""))
-                      for r in recs]
-        lines.append("추천 까닭: %s" % plain(item.get("recommend_reason")))
+        lines += question_lines(stop, item)
         lines.append("답하는 법: 선택지 기호(%s) 가운데 하나로 답해 주세요" % "·".join(plain(c.get("id")) for c in choices))
         big_help = [S1_BIG_IN_ITEM[a] for a in ("나", "다") if a in accept] if stop.get("stop") == "s1" else []
         if big_help:        # 결정 291 (나)
             lines.append("  %s 적습니다. 위 선택지 기호와 다른 답입니다" % ", ".join(big_help))
         rest = "이 항목과 남은 항목 %d건을" % left
-    rest_text = "%s 모두 기본값으로 정합니다" % rest
-    if stop.get("stop") in STAGE_END:     # 결정 193 의 다시 묻기를 풀이에 적는다(결정 212)
-        rest_text += ". 다만 빼면 필수 CQ가 답 요소나 경로를 잃는 원천 확인 항목은 기본값으로 빼지 않고 한 건씩 다시 여쭙니다"
-    held = held_keys(stop)
-    if held:     # 답 대조가 이 항목을 기본값으로 정하지 않는다(설계 문서 19 15.4.1절). 앞 조각은 앱이 읽어 그대로 둔다
-        rest_text += ". %s" % HELD_TEXT % len(held)
-    words = {**WORD_ANSWERS, "남은 항목 기본값대로": rest_text}
+    rest_text = "%s 모두 항목마다 보인 추천대로 정합니다" % rest
+    held = rest_held(stop)
+    if held:     # 답 대조가 이 항목을 추천으로 정하지 않는다(rest_held, 설계 문서 19 15.4.1절)
+        rest_text += ". %s" % HELD_TEXT % (len(held), ", ".join(held))
+    words = {**WORD_ANSWERS, REST: rest_text}
     lines += ["  「%s」: %s" % (a, words[a]) for a in accept if a in words]
-    if stop.get("stop") in STAGE_END and left and REST not in accept:     # fill_accept 가 all_recheck 로 뺐다(작업목록 33-12)
-        lines.append("  " + REST_NONE_TEXT % left)
+    if left and accept and REST not in accept and stop.get("stop") in STAGE_END + ("s1", "s6"):     # fill_accept 가 all_recheck 로 뺐다
+        lines.append("  " + REST_NONE_TEXT % ("이 항목과 남은 항목 %d건이" % left if item else "남은 항목 %d건이" % left))
     return [part for ln in "\n".join(lines).split("\n") for part in wrap(ln)]
+
+
+def question_lines(stop, item):
+    """개별 확인 항목 한 건(지금 항목이나 남은 항목 행)의 물음 줄. 질문 → 질문 의도 → 용어 풀이 → 선택지마다(기호·이름과
+    (추천), 영향, 선택지 근거, 장점, 리스크, 받는 형식) → 추천 → 추천 까닭 차례다. 개별 확인 항목 파일과 ①·⑥ 요약의 남은
+    항목 목록이 같은 함수로 그린다(작업목록 33-19). 버리는 칸은 없다."""
+    choices = [c for c in as_list(item.get("choices")) if isinstance(c, dict)]
+    recs = [r for r in as_list(item.get("recommend")) if isinstance(r, dict)]
+    names = {c.get("id"): plain(c.get("label")) for c in choices}
+    picked = {r.get("choice_id") for r in recs}
+    lines = ["질문: %s" % plain(item.get("question")), "질문 의도: %s" % plain(item.get("why")), "용어 풀이"]
+    lines += ["  %s: %s" % (plain(g.get("term")), plain(g.get("meaning")))
+              for g in as_list(item.get("glossary")) if isinstance(g, dict)]
+    lines.append("선택지")
+    for c in choices:
+        lines += ["  %s. %s%s" % (plain(c.get("id")), names[c.get("id")], " (추천)" if c.get("id") in picked else ""),
+                  "    영향: %s" % plain(c.get("effect")), "    선택지 근거: %s" % plain(c.get("reason")),
+                  "    장점: %s" % plain(c.get("pros")), "    리스크: %s" % plain(c.get("risks"))]
+        if c.get("label") == FREE_INPUT:
+            lines.append("    받는 형식: %s" % (HOP_FREE_HINT if hop_item(stop, item) else FREE_HINT))
+        elif c.get("takes") in ("value", "file"):
+            lines.append("    받는 형식: %s" % plain(c.get("takes_hint")))
+    if len(recs) == 1 and not plain(recs[0].get("when")).strip():
+        lines.append("추천: %s. %s" % (plain(recs[0].get("choice_id")), names.get(recs[0].get("choice_id"), "")))
+    else:
+        lines.append("추천")
+        lines += ["  %s: %s. %s" % (plain(r.get("when")), plain(r.get("choice_id")), names.get(r.get("choice_id"), ""))
+                  for r in recs]
+    lines.append("추천 까닭: %s" % plain(item.get("recommend_reason")))
+    return lines
 
 
 RECEIVED_ROWS = INPUT_ROWS + ("정의 문서", "검증 리포트")  # ① 요약 '받은 입력'에 옮기는 문서 정보 표 행(입력과 산출물)
@@ -3368,16 +3456,17 @@ ITEM_LIST = "한 건씩 정해 주실 항목"  # 큰 답 파일 remaining[] 목�
 
 
 def item_lines(stop):
-    """큰 답 파일 remaining[] 의 (행 목록, 개별 확인 항목 줄). 항목마다 key·제목 줄 아래에 선택지(choices[])를 「기호. 이름」
-    줄로 모두 그린다. 질문 의도·근거 같은 나머지 칸은 그 항목을 한 건씩 물을 때 그린다."""
+    """큰 답 파일 remaining[] 의 (행 목록, 개별 확인 항목 줄). 항목마다 key·제목 줄 아래에 한 건씩 물을 때와 같은 물음 줄
+    (question_lines: 질문, 질문 의도, 용어 풀이, 선택지마다 (추천)·영향·선택지 근거·장점·리스크·받는 형식, 추천, 추천 까닭)을
+    모두 그리고, 「남은 항목 추천대로」로 정하지 않는 항목(rest_held)에는 그 사실을 한 줄 더 적는다(작업목록 33-19)."""
     items = [r for r in as_list(stop.get("remaining")) if isinstance(r, dict)]
+    held = set(rest_held(stop))
     out = ["%s %d건" % (ITEM_LIST, len(items))]
     for r in items:
         out.append("  %s  %s" % (plain(r.get("key")), plain(r.get("title"))))
-        for c in (c for c in as_list(r.get("choices")) if isinstance(c, dict)):
-            out.append("    %s. %s" % (plain(c.get("id")), plain(c.get("label"))))
-            if c.get("label") == FREE_INPUT and hop_item(stop, r):     # 결정 291 (가)
-                out.append("      받는 형식: %s" % HOP_FREE_HINT)
+        out += ["    " + ln for ln in question_lines(stop, r)]
+        if key_text(r.get("key")) in held:
+            out.append("    " + HELD_ROW)
     return items, out
 
 
@@ -3442,7 +3531,7 @@ def optional_pathless_lines(rep):
 
 
 def stage6_summary(rep, stop):
-    """⑥ 요약. 설계 리포트(경로·2절·6.1절·7절·8절·9.1절·9.2절·11절·12절과 회차 사본)와 큰 답 파일의 remaining[](key·제목·
+    """⑥ 요약. 설계 리포트(파일 이름·2절·6.1절·7절·8절·9.1절·9.2절·11절·12절과 회차 사본)와 큰 답 파일의 remaining[](key·제목·
     선택지)에서 그린다. '목록으로 확인할 항목'은 2절 행 아래에 목록마다 항목을 모두 그리고 건수로 접지 않는다.
     '이번에 바뀐 것'에 12절 증분 반영 행(increment_row)이 있으면(증분 반영 바로 뒤 다시 보인 ⑥) 머리 첫 줄이
     INCREMENT_HEAD 다. 그 뒤 답 '다'로 다시 보인 ⑥에는 그리지 않는다. 첫머리 '이번에 바뀐 것'과 대상이 사라진 지난 답은
@@ -3461,9 +3550,9 @@ def stage6_summary(rep, stop):
                                                       if dri.clean(dri.pick(r, "적용 상태")).startswith(LOST)]),
              ("경로가 없는 필수 아닌 CQ", optional_pathless_lines(rep)))
     head = [INCREMENT_HEAD] if any(increment_row(r) for _, r in moved) else []
-    head += [rep.path, said("설계안 확인: %s" % rep.summary_value("설계안 확인"))]
+    head += [file_name(rep.path), said("설계안 확인: %s" % rep.summary_value("설계안 확인"))]
     body = ["이번에 바뀐 것 %d건" % len(changed)] + changed if changed else []
-    body += ["다음에 쓸 정의 문서: %s" % plain(rep.info_path("정의 문서"))] + lines
+    body += ["다음에 쓸 정의 문서: %s" % file_name(rep.info_path("정의 문서"))] + lines
     body += ["목록으로 확인할 항목"] + ["  %s: %s" % (name, said(dri.clean(rep.summary_value(name))))
                                        for name in SUMMARY_ROWS if rep.summary_has(name)]
     for title, rows in lists + tuple(og.six_lists(rep)):
@@ -3471,9 +3560,11 @@ def stage6_summary(rep, stop):
     return laid(head + body)
 
 
-def role_line(row):
-    """설계 리포트 3절 역할 판정 표 한 행. 비고가 「-」·「해당 없음」이면 비고를 싣지 않는다."""
-    role, doc, basis, note = (said(dri.clean(dri.pick(row, name))) for name in ("역할", "문서", "판정 근거", "비고"))
+def role_line(row, shown):
+    """설계 리포트 3절 역할 판정 표 한 행. 문서 칸 경로는 shown 글자(자리 함께)로 그린다. 비고가 「-」·「해당 없음」이면 비고를
+    싣지 않는다."""
+    role, basis, note = (said(dri.clean(dri.pick(row, name))) for name in ("역할", "판정 근거", "비고"))
+    doc = said(dri.clean(shown_cell(dri.pick(row, "문서"), shown, slot=True)))
     line = "    %s. %s  %s  근거: %s" % (dri.clean(row.get("no.", "")), role, doc, basis)
     return line if dri.is_none(note) else "%s  비고: %s" % (line, note)
 
@@ -3504,15 +3595,16 @@ def option_line(rep, name, requested):
 def stage1_summary(rep, stop):
     """① 요약. ⑥과 같은 두 묶음이다. 개별 확인 항목은 큰 답 파일의 remaining[](key·제목·선택지), 일괄 확인 항목은
     '받은 입력'(문서 정보 표의 입력 행과 산출물 행, 작업 폴더)과 설계 리포트 3절 역할 판정 표(판정 근거 칸이 있는 표)의
-    행이다. 머리 줄에는 설계 리포트 경로와 4절 필수 CQ 기준 줄을 모두 둔다(① 멈춤 검사가 한 줄인지 센다). --render-stage6
-    길은 ① 멈춤 검사를 거치지 않으므로 줄이 없으면 경로만 둔다. 목록을 건수로 접거나 줄 끝을 자르지 않는다."""
+    행이다. 머리 줄에는 설계 리포트 파일 이름과 4절 필수 CQ 기준 줄을 모두 둔다(① 멈춤 검사가 한 줄인지 센다). --render-stage6
+    길은 ① 멈춤 검사를 거치지 않으므로 줄이 없으면 파일 이름만 둔다. 목록을 건수로 접거나 줄 끝을 자르지 않는다."""
     _, lines = item_lines(stop)
     roles = [row for _, row in rep.rows("3", col="판정 근거")]
     body = lines + ["목록으로 확인할 항목", "  받은 입력"]
-    body += ["    %s: %s" % (name, said(dri.clean(rep.info[name]))) for name in RECEIVED_ROWS if name in rep.info]
+    shown = shown_path(rep)
+    body += ["    %s: %s" % (name, said(dri.clean(shown_cell(rep.info[name], shown)))) for name in RECEIVED_ROWS if name in rep.info]
     requested = og.requested_options(rep)
     body += ["    %s: %s" % (name, said(option_line(rep, name, requested))) for name in OPTION_ROWS if rep.summary_has(name)]
-    body += ["    작업 폴더: %s" % rep.folder, "  역할 판정 %d건" % len(roles)] + [role_line(r) for r in roles]
+    body += ["    작업 폴더: %s" % shown(rep.folder), "  역할 판정 %d건" % len(roles)] + [role_line(r, shown) for r in roles]
     unlisted = stage1_unlisted(rep)
     if unlisted:  # 사람이 물음마다 'CQ 아님'·'명세에 더함'·'이번 범위에서 제외된 CQ'를 정한다(결정 246, reading-input-documents.md 2장)
         answered = answered_unlisted(rep)   # 같은 CQ 문서에서 앞 회차 답이 있는 물음은 그 답을 붙인다(결정 333)
@@ -3525,29 +3617,31 @@ def stage1_summary(rep, stop):
         if answered:
             body.append("  앞 회차 답이 있는 물음은 그 답을 그대로 쓴다. 바꾸려면 큰 답 '다'에서 그 물음과 새 값을 밝힌다")
     found = dri.spec_lines(rep, dri.BASIS_HEAD)  # --render-stage6 길은 검사를 거치지 않아 줄이 없을 수 있음
-    return laid([rep.path] + [said(ln[2:]) for ln in found] + body)
+    return laid([file_name(rep.path)] + [said(ln[2:]) for ln in found] + body)
 
 
 SUMMARIES = {"s1": stage1_summary, "s6": stage6_summary}  # 큰 답 파일(upper[] 0건)에서 큰 답 물음 앞에 그리는 요약
-BOUNDARY_GO = "다음 걸음으로 감: %s 걸음을 엽니다"
+BOUNDARY_GO = "다음 단계로 감: %s 단계를 시작합니다"
 
 
 def boundary_lines(stop):
     """경계 멈춤 파일(stop bd)의 대화 글. 마친 걸음과 관문 결과, 멈춘 까닭, 미리 채움 기록(모두), 답하는 법을 그린다. 걸음
-    이름은 단계 계약 표 1.1절 문구에서 「 시작」 앞 글이다."""
+    이름은 단계 계약 표 1.1절 문구에서 「 시작」 앞 글이다. 사람에게 보이는 글은 dialog-output.md 1장 대응표의 업무 말(단계,
+    단계 끝 검사, 단계 사이 멈춤)로 쓴다(작업목록 33-18)."""
     names = {s.key: "%s %s" % (s.mark, s.phrase.split(" 시작")[0]) for s in sc.load().steps}
     marks = {s.key: s.mark for s in sc.load().steps}
     boundary = stop.get("boundary") if isinstance(stop.get("boundary"), dict) else {}
     gate = stop.get("gate") if isinstance(stop.get("gate"), dict) else {}
     after, nxt = boundary.get("after"), boundary.get("next")
-    lines = ["[경계 %s→%s] %s 걸음을 마쳤습니다. %s의 출구 관문(검사 %d건)을 지났습니다."
+    lines = ["[경계 %s→%s] %s 단계를 마쳤습니다. %s 단계 끝 검사(%d건)를 지났습니다."
              % (marks.get(after, after), marks.get(nxt, nxt), names.get(after, after), marks.get(after, after),
                 len(as_list(gate.get("checks")))),
-             "경계 멈춤 정책이나 다음 경계 멈춤 요청으로 %s 걸음을 열기 전에 멈췄습니다." % names.get(nxt, nxt)]
+             "단계 사이 멈춤 정책이나 다음 단계 사이 멈춤 요청으로 %s 단계를 시작하기 전에 멈췄습니다." % names.get(nxt, nxt)]
     prefilled = [p for p in as_list(gate.get("prefilled")) if isinstance(p, dict)]
     if prefilled:
-        lines.append("아직 열지 않은 걸음이 맡는 칸에 글이 있습니다(미리 채움 %d건). 판정은 바꾸지 않고 기록만 합니다." % len(prefilled))
-        lines += ["  %s절 %s 칸 '%s' 행(%s줄), 맡는 걸음 %s" % (p.get("절"), p.get("칸"), p.get("행"), p.get("줄"), p.get("걸음"))
+        lines.append("아직 시작하지 않은 단계가 맡는 칸에 글이 있습니다(미리 채움 %d건). 판정은 바꾸지 않고 기록만 합니다." % len(prefilled))
+        lines += ["  %s절 %s 칸 '%s' 행(%s줄), 맡는 단계 %s" % (p.get("절"), p.get("칸"), p.get("행"), p.get("줄"),
+                                                         names.get(p.get("걸음"), p.get("걸음")))
                   for p in prefilled]
     accept = [a for a in as_list(stop.get("accept")) if isinstance(a, str)]
     lines.append("답하는 법: 아래 가운데 하나로 답해 주세요")

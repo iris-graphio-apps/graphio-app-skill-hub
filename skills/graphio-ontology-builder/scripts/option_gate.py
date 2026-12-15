@@ -45,7 +45,7 @@ APPLIED_STATES = (APPLIED_STATE, "적용 안 됨(대상이 사라짐)", "적용 
 UNLISTED_STOP = "참고 문서 역할 가리기(①)"     # ① 명세에 없는 물음 행과 ① 홉 수 행의 멈춤 이름(결정 192·264·275)
 SOURCE_STOPS = ("원천 확인(③)", "원천 확인(④)", "원천 확인(⑤)")
 HOP_STOP = "홉 수 상한(⑤)"
-FROM_STOP = ("사람", "기본값(사람 확인 없음)")    # 새 멈춤 답의 정한 쪽 앞머리
+FROM_STOP = ("사람", "추천(사람 확인 없음)")    # 새 멈춤 답의 정한 쪽 앞머리
 # stops·chosen 이 None 이면 그 칸을 보지 않는다. '사람 수정'은 ⑥ 답 '다'와 --note 요청이라 멈춤과 고른 값이 정해져 있지 않다
 Mark = namedtuple("Mark", "name stops chosen decided")
 MARKS = (
@@ -56,7 +56,7 @@ MARKS = (
     Mark("원천 위치 정정", SOURCE_STOPS, "원천 위치 알려 줌", FROM_STOP),
     Mark("상한 예외", (HOP_STOP,), "상한 예외로 둠", FROM_STOP),
     Mark("지름길 관계", (HOP_STOP,), "지름길 관계 더함", FROM_STOP),
-    # 단계 끝 멈춤의 「직접 입력」 답. 사람이 쓴 글은 12절 원문 칸에 있고 사전 지시는 기본값만 쓰므로 정한 쪽은 '사람'뿐이다
+    # 단계 끝 멈춤의 「직접 입력」 답. 사람이 쓴 글은 12절 원문 칸에 있고 사전 지시는 추천만 쓰므로 정한 쪽은 '사람'뿐이다
     Mark("직접 입력", SOURCE_STOPS + (HOP_STOP,), "직접 입력", ("사람",)),
     # ⑥ 경로 없는 필수 CQ 항목에서 「고쳐서 경로를 만듦」을 받아 고친 요소(결정 206). 고친 요소 열쇠는 그 행의 연쇄 대상에 있다
     Mark("경로 만듦", ("설계안 확인",), "고쳐서 경로를 만듦", ("사람",)),
@@ -1264,9 +1264,8 @@ def _check_link_props(rep, res):
 
 # ── 단계 끝 멈춤 s3·s4·s5(결정 147·148·149) ───────────────────────────────────
 STAGE_STOPS = {"s3": ("개념",), "s4": ("속성",), "s5": ("관계", "연결 키")}
-SOURCE_CHOICES = ("뺌", "남김", "원천 위치 알려 줌")        # 끝에 「직접 입력」. 기본값 '가'(뺌)
+SOURCE_CHOICES = ("뺌", "남김", "원천 위치 알려 줌")        # 끝에 「직접 입력」
 HOP_CHOICES = (("지름길 관계 더함", "상한 예외로 둠"), ("상한 예외로 둠",))  # 지름길 후보가 있을 때와 없을 때
-HOP_DEFAULT = "상한 예외로 둠"
 NO_SOURCE_REASON = "원천 근거 없음"
 
 
@@ -1327,48 +1326,48 @@ def stage_keys(rep, mark):
     return pending_hops(rep)
 
 
-# 선택지를 고정한 개별 확인 항목. 종류 → (선택지 이름 차례 후보, 기본값 이름). 끝 「직접 입력」은 따로 센다
+# 선택지를 고정한 개별 확인 항목. 종류 → 선택지 이름 차례 후보. 끝 「직접 입력」은 따로 센다. 고정 기본값은 추천으로 합쳐
+# 없앴다(작업목록 33-19). 사람 없이 정하면 안 되는 선택지는 HUMAN_ONLY 가 「남은 항목 추천대로」와 사전 지시에서 막는다
 UNLISTED_CHOICES = ("CQ 아님", "명세에 더함", dri.EXCLUDED_CQ)   # ① 명세에 없는 물음(결정 192·246)
 UNLISTED_ANSWERS = UNLISTED_CHOICES + (DIRECT.chosen,)          # 그 행의 고른 값 닫힌 값. 선택지 이름 그대로다(결정 264)
 PATHLESS_CHOICES = ("경로 없음으로 둠", "고쳐서 경로를 만듦")      # ⑥ 경로 없는 필수 CQ(결정 194)
 COMPOSITE_CHOICES = ("합친 키로 잇는다", "관계를 뺀다")            # ⑥ 두 값을 합친 키로 잇는 관계(결정 267)
 TYPE_CHECK_CHOICES = ("이 유형으로 둔다", "관계유형을 바꾼다")       # ⑥ 관계유형 확인이 필요한 관계(관계 설정 가이드 3.4절)
-HUMAN_CHOICES = ("승인한다", "요청을 취소한다", "CQ 문서를 고친다")   # ⑥ 사람 관계 확인(관계 설정 가이드 4.5절). 기본값 '나'
-HUMAN_NO_DEFAULT = "이 항목은 기본값으로 정하지 않습니다"          # 그 항목 질문 글에 적는 문장(설계 문서 19 15.4.1절)
-SOURCE_USE_CHOICES = ("원천 참고 범위를 2로 낮춤", "그대로 진행")    # ① 원천 참고 범위 옵션 항목. 기본값 '가'(결정 274)
-HOP_PICK_CHOICES = (opt.HOP_PICK_CQ, opt.HOP_PICK_OPTION)          # ① 홉 수 조건 차이 항목. 기본값 '가'(결정 275)
+HUMAN_CHOICES = ("승인한다", "요청을 취소한다", "CQ 문서를 고친다")   # ⑥ 사람 관계 확인(관계 설정 가이드 4.5절)
+CONDITION_CHOICES = ("이대로 둔다", "개념에 묶는다", "값으로 둔다")   # ⑥ 조건 낱말이 가리키는 개념 확인(SKILL.md ③)
+HUMAN_NO_REST = "이 항목은 추천대로 정하지 않습니다"          # 그 항목 질문 글에 적는 문장(설계 문서 19 15.4.1절)
+SOURCE_USE_CHOICES = ("원천 참고 범위를 2로 낮춤", "그대로 진행")    # ① 원천 참고 범위 옵션 항목(결정 274)
+HOP_PICK_CHOICES = (opt.HOP_PICK_CQ, opt.HOP_PICK_OPTION)          # ① 홉 수 조건 차이 항목(결정 275)
 HOP_PICK_ANSWERS = HOP_PICK_CHOICES + (DIRECT.chosen,)              # 그 요청·12절 행의 고른 값 닫힌 값
-FIXED_CHOICES = {"원천 확인": ((SOURCE_CHOICES,), "뺌"), "홉 수 상한": (HOP_CHOICES, HOP_DEFAULT),
-                 "명세에 없는 물음": ((UNLISTED_CHOICES,), "CQ 아님"), "경로 없는 필수 CQ": ((PATHLESS_CHOICES,), "경로 없음으로 둠"),
-                 "합친 키 관계": ((COMPOSITE_CHOICES,), "합친 키로 잇는다"),
-                 "관계유형 확인": ((TYPE_CHECK_CHOICES,), "이 유형으로 둔다"),
-                 "사람 관계 확인": ((HUMAN_CHOICES,), HUMAN_CHOICES[1]),
-                 "원천 참고 범위 옵션": ((SOURCE_USE_CHOICES,), "원천 참고 범위를 2로 낮춤"),
-                 "홉 수 조건 차이": ((HOP_PICK_CHOICES,), opt.HOP_PICK_CQ)}
+FIXED_CHOICES = {"원천 확인": (SOURCE_CHOICES,), "홉 수 상한": HOP_CHOICES,
+                 "명세에 없는 물음": (UNLISTED_CHOICES,), "경로 없는 필수 CQ": (PATHLESS_CHOICES,),
+                 "합친 키 관계": (COMPOSITE_CHOICES,), "관계유형 확인": (TYPE_CHECK_CHOICES,),
+                 "사람 관계 확인": (HUMAN_CHOICES,), "조건 낱말 확인": (CONDITION_CHOICES,),
+                 "원천 참고 범위 옵션": (SOURCE_USE_CHOICES,), "홉 수 조건 차이": (HOP_PICK_CHOICES,)}
+# 정한 쪽이 '사람'이어야 관문이 받는 선택지(Mark.decided 가 ('사람',)인 표기). 「남은 항목 추천대로」와 사전 지시가 추천으로
+# 고르면 관문 2·4가 막으므로 그 항목은 한 건씩 다시 묻는다(작업목록 33-19, check_design_report.rest_pick)
+HUMAN_ONLY = tuple(m.chosen for m in MARKS + (OPTION_PICK, DIRECT_PICK) if m.decided == ("사람",))
 
 
-def labels_fault(item, kind, check_default=True):
-    """선택지를 고정한 항목(FIXED_CHOICES 의 kind)의 선택지 이름 차례와 기본값이 정한 것과 맞지 않으면 까닭, 맞으면 None.
-    check_default 가 거짓이면(큰 답 파일 remaining[] 행) 이름 차례만 본다."""
-    forms, default = FIXED_CHOICES[kind]
+def human_only(label):
+    """선택지 이름이 사람만 고를 수 있는 선택지(HUMAN_ONLY)인가. 이름 뒤에 덧붙인 글이 있어도 앞머리로 본다."""
+    return any(label.startswith(name) for name in HUMAN_ONLY)
+
+
+def labels_fault(item, kind):
+    """선택지를 고정한 항목(FIXED_CHOICES 의 kind)의 선택지 이름 차례가 정한 것과 맞지 않으면 까닭, 맞으면 None."""
+    forms = FIXED_CHOICES[kind]
     labels = [str(c.get("label", "")) for c in item.get("choices") or [] if isinstance(c, dict)][:-1]
-    for form in forms:
-        if len(labels) == len(form) and all(lab.startswith(name) for lab, name in zip(labels, form)):
-            want = "가나다"[form.index(default)]
-            if check_default and item.get("default") != want:
-                return "기본값은 '%s'(%s)이다" % (want, default)
-            return None
-    why = "%s 항목의 선택지는 %s 차례에 「직접 입력」을 붙인다" % (kind, " 또는 ".join("「%s」" % "·".join(f) for f in forms))
-    want = "가나다"[forms[0].index(default)]
-    if check_default and len(forms) == 1 and item.get("default") != want:  # 이름과 기본값이 함께 틀리면 함께 알린다(결정 214 마)
-        why += ". 기본값은 '%s'(%s)이다" % (want, default)
-    return why
+    if any(len(labels) == len(f) and all(lab.startswith(name) for lab, name in zip(labels, f)) for f in forms):
+        return None
+    return "%s 항목의 선택지는 %s 차례에 「직접 입력」을 붙인다" % (kind, " 또는 ".join("「%s」" % "·".join(f) for f in forms))
 
 
 # 고정 선택지 가운데 값이나 파일을 받는 것과 그 받는 값(takes). 나머지는 'none'(결정 287). 「관계유형을 바꾼다」가 받는 값은
-# 관계 설정 가이드 3.2 표의 관계유형 이름 하나이고, 「CQ 문서를 고친다」가 받는 파일은 고친 CQ 문서다(큰 답 '나'와 같은 증분 반영)
+# 관계 설정 가이드 3.2 표의 관계유형 이름 하나이고, 「CQ 문서를 고친다」가 받는 파일은 고친 CQ 문서다(큰 답 '나'와 같은 증분 반영).
+# 「개념에 묶는다」가 받는 값은 설계 리포트 6.1절 개념 이름 하나다(작업목록 33-16)
 TAKES = {("원천 확인", SOURCE_CHOICES[2]): "value", ("관계유형 확인", TYPE_CHECK_CHOICES[1]): "value",
-         ("사람 관계 확인", HUMAN_CHOICES[2]): "file"}
+         ("사람 관계 확인", HUMAN_CHOICES[2]): "file", ("조건 낱말 확인", CONDITION_CHOICES[1]): "value"}
 
 
 def takes_fault(item, kind):
@@ -1377,7 +1376,7 @@ def takes_fault(item, kind):
     선택지는 'none'이다(TAKES). 끝의 「직접 입력」은 choice_faults 가, value 선택지의 takes_hint 는 칸 검사가
     센다. takes 칸이 없는 선택지(큰 답 파일 remaining[] 행은 칸을 요구하지 않는다)와 이름 차례가 정한 것과 다른 항목은 세지
     않는다. 맞지 않으면 까닭, 맞으면 None. 수정 계획서 「결정할 것」 행에는 takes 칸이 없어 부르지 않는다."""
-    forms, _ = FIXED_CHOICES[kind]
+    forms = FIXED_CHOICES[kind]
     choices = [c for c in item.get("choices") or [] if isinstance(c, dict)][:-1]
     labels = [str(c.get("label", "")) for c in choices]
     form = next((f for f in forms if len(labels) == len(f) and all(lab.startswith(name) for lab, name in zip(labels, f))), None)

@@ -214,6 +214,58 @@ def c_bundles(rep, res, args):
             res.mismatch("5.4절 No.%s 실현" % row.no, real, cell)
 
 
+def _conditions(rep, res):
+    try:
+        return dri.conditions(rep)
+    except dri.ReportError as e:
+        if e.problem != dri.NO_PART:
+            raise
+        return None     # 5.4절을 읽지 못한 것은 V-CQ행이 센다
+
+
+BIND_RULE = ("조건이 다른 개념의 개체 하나를 부르면 그 조건 값을 그 개념에 묶고, 답이 그 개념 밖에 있으면 그 개념과 답 개념을 "
+             "잇는 값 항목을 둔다(SKILL.md ③, 관계 설정 가이드 1장)")
+
+
+def c_condition_binding(rep, res, args):
+    conds = _conditions(rep, res)
+    if conds is None:
+        return
+    marked = {}
+    for c in conds:
+        if c.unsure:
+            marked.setdefault(dri.word_key(c.word), c.row.no)
+    for c in conds:
+        bound = dri.clean(c.row.cells["묶은 개념"])
+        if c.unsure:
+            if c.how == "이름":
+                res.mismatches.append({"자리": "5.4절 No.%s 항목" % c.row.no,
+                                       "까닭": "조건 낱말 「%s」가 6.1절 개념 %s 의 이름이다. 이름이 같은 조건 낱말은 묻지 않고 그 "
+                                               "개념에 묶으므로 '%s' 표시를 지우고 묶은 개념을 %s 로 둔다. %s"
+                                               % (c.word, c.named, dri.CONDITION_UNSURE, c.named, BIND_RULE)})
+            elif c.how == "식별":     # 작업목록 33-19: 식별 신호로 알아보는 낱말도 묻지 않는다
+                res.mismatches.append({"자리": "5.4절 No.%s 항목" % c.row.no,
+                                       "까닭": "조건 낱말 「%s」는 조건 항목 No.%s 에서 개념 %s 의 식별 속성으로 실현했다. 관문이 그 "
+                                               "개념을 부른 것으로 알아보므로 묻지 않고 '%s' 표시를 지우고 묶은 개념을 %s 로 둔다. %s"
+                                               % (c.word, c.by, c.named, dri.CONDITION_UNSURE, c.named, BIND_RULE)})
+            continue
+        if dri.word_key(c.word) in marked:
+            res.mismatches.append({"자리": "5.4절 No.%s 항목" % c.row.no,
+                                   "까닭": "같은 조건 낱말 「%s」의 조건 항목 No.%s 에 '%s' 표시가 있다. 같은 낱말은 ⑥ 개별 확인 항목 "
+                                           "'%s:%s' 하나로 묻으므로 이 행 항목 칸 끝에도 표시를 단다"
+                                           % (c.word, marked[dri.word_key(c.word)], dri.CONDITION_UNSURE,
+                                              dri.CONDITION_HEAD, c.word)})
+            continue
+        if c.named is None or dri.word_key(bound) == dri.word_key(c.named):
+            continue
+        why = ("6.1절 개념 %s 의 이름이다" % c.named if c.how == "이름"
+               else "조건 항목 No.%s 에서 개념 %s 의 식별 속성으로 묶은 낱말이다" % (c.by, c.named))
+        res.mismatches.append({"자리": "5.4절 No.%s 묶은 개념" % c.row.no,
+                               "까닭": "조건 낱말 「%s」는 %s. 이 행은 그 조건 값을 %s 에 묶었다. %s. 같은 조건 낱말이 어느 개념의 "
+                                       "개체인지 정하지 못하면 그 낱말의 조건 항목 모두에 '%s' 표시를 달아 ⑥에서 묻는다"
+                                       % (c.word, why, bound, BIND_RULE, dri.CONDITION_UNSURE)})
+
+
 def c_concept_cqs(rep, res, args):
     if cdr.has_cq_spec(rep):
         cdr.check_cq_refs(rep, res, sections=("6.1",))
@@ -273,6 +325,61 @@ def l_realized(rep, res, args):
         if lost:
             res.mismatches.append({"자리": "5.4절 No.%s 실현" % row.no,
                                    "까닭": "7절에 없는 관계다: %s" % ", ".join(lost)})
+
+
+def _reach(start, edges):
+    """edges(대조 글자 짝)를 따라 start 에서 닿는 개념 대조 글자 집합."""
+    seen, todo = {start}, [start]
+    while todo:
+        here = todo.pop()
+        for a, b in edges:
+            for x, y in ((a, b), (b, a)):
+                if x == here and y not in seen:
+                    seen.add(y)
+                    todo.append(y)
+    return seen
+
+
+def l_condition_paths(rep, res, args):
+    conds, items = _conditions(rep, res), _items(rep, res)
+    if conds is None or items is None:
+        return
+    key = dri.word_key
+    pathless = {dri.cq_number(dri.pick(r, "CQ")) for _, r in rep.rows("5.1")
+                if dri.clean(dri.pick(r, "응답 경로")).startswith(dri.NO_PATH)}
+    ends = {key(dri.clean(dri.pick(r, "관계"))): (key(dri.clean(r.get("출발", ""))), key(dri.clean(r.get("도착", ""))))
+            for _, r in rep.rows("7")}
+    by_cq = {}
+    for row in items:
+        by_cq.setdefault(row.cq, []).append(row)
+    for c in conds:
+        bound = dri.clean(c.row.cells["묶은 개념"])
+        if not (c.unsure or c.named) or c.row.cq in pathless:
+            continue
+        if not c.unsure and key(bound) != key(c.named):
+            continue    # 다른 개념에 접은 조건은 C-조건묶음이 짚는다
+        edges, answers = [], {}
+        for row in by_cq.get(c.row.cq, []):
+            cell = dri.clean(row.cells["묶은 개념"])
+            if not cell or cell.startswith(dri.BOUND_OUT):
+                continue
+            if row.cells["요소 종류"] == "잇는 값":
+                pair = BUNDLE_PAIR.match(cell)
+                if pair:
+                    edges.append((key(pair.group(1)), key(pair.group(2))))
+                for piece in PATH_SPLIT.split(row.cells["실현"]):
+                    m = LINK_PIECE.match(piece.strip())
+                    if m and key(m.group(1)) in ends:
+                        edges.append(ends[key(m.group(1))])
+            elif row.cells["쓰임"] == "답":
+                answers.setdefault(key(cell), cell)
+        lost = [name for k, name in answers.items() if k not in _reach(key(bound), edges)]
+        if lost:
+            res.mismatches.append({"자리": "5.4절 No.%s(%s 조건 항목)" % (c.row.no, c.row.cq),
+                                   "까닭": "조건 낱말 「%s」를 묶은 %s 와 답 개념 %s 를 잇는 값 항목이 %s 에 없다. 그 CQ에 '%s ↔ <답 개념>' "
+                                           "잇는 값 항목을 두고 관계 설정 가이드 1장대로 관계를 만들거나 실현 칸과 5.1절 응답 경로에 "
+                                           "'%s(사유: <미응답 사유>)'를 적는다. %s"
+                                           % (c.word, bound, ", ".join(lost), c.row.cq, bound, dri.NO_PATH, BIND_RULE)})
 
 
 def l_relations(rep, res, args):
@@ -345,13 +452,17 @@ def d_sentences(rep, res, args):
         return   # 없는 정의 문서는 D-정의문서가 센다
     idx = di.DefinitionIndex(di.read_text(path).splitlines())
     for f in pg.sentence_faults(rep, idx):
-        side = "정방향" if f.direct == dri.REPORT_DIRECTS[0] else "역방향"
+        side, other = ("정방향", "역방향") if f.direct == dri.REPORT_DIRECTS[0] else ("역방향", "정방향")
+        hidden = "".join(" 첫 문장에서 표지 '%s' 글자는 %s 틀 표지 '%s' 안에만 있다." % (m, other, o)
+                         for m, o in dict.fromkeys(f.hidden))
+        lack = "가운데 표지로 센 것이 없다." + hidden + " 다른 방향 표지 구간 안의 글자는 표지로 세지 않았다." if hidden \
+            else "가운데 하나가 없다."
         res.mismatches.append({"자리": "%s 설명 첫 문장" % f.relation.location(),
-                               "까닭": "첫 문장('%s')에 관계유형 '%s'의 %s 틀 표지(%s) 가운데 하나가 없다. 첫 문장을 그 관계유형의 "
+                               "까닭": "첫 문장('%s')에 관계유형 '%s'의 %s 틀 표지(%s) %s 첫 문장을 그 관계유형의 "
                                        "%s 틀로 쓴다. 정방향 관계는 정방향 틀의 A에 출발 개념, B에 도착 개념을 넣은 문장이고, 역방향 "
                                        "관계는 '{도착 개념}에서 {역방향 틀}을(를) 찾는다.'다. 관계 이름에 역할 말을 썼으면 그 자리에 역할 "
                                        "말을 넣는다(관계 설정 가이드 3.2 표·6장)"
-                                       % (f.sentence, f.kind, side, ", ".join("'%s'" % m for m in f.marks), side)})
+                                       % (f.sentence, f.kind, side, ", ".join("'%s'" % m for m in f.marks), lack, side)})
 
 
 def d_filled(rep, res, args):
@@ -454,6 +565,11 @@ CHECKS = (
     Check("concepts", "verify", "C-묶음보존", "5.4절 묶은 개념, 대상·뺀 항목의 실현",
           "모든 행이 6.1절 개념 이름, `<개념> ↔ <개념>`, `제외(9.1절 No.<n>)` 가운데 하나이고 가리키는 대상이 있다. "
           "대상 항목의 실현은 묶은 개념과 같고 뺀 항목의 실현은 '해당 없음'이다", c_bundles),
+    Check("concepts", "verify", "C-조건묶음", "5.4절 `조건` 항목의 조건 낱말(항목 칸 첫 괄호 앞 글)과 묶은 개념, 끝 표시 "
+          "`가리키는 개념 확인 필요`",
+          "조건 낱말이나 그 끝 낱말들이 6.1절 개념 이름이면, 또는 같은 조건 낱말의 다른 조건 항목을 한 개념의 식별 속성으로 "
+          "실현했으면 묶은 개념이 그 개념이다. 표시한 행의 조건 낱말은 개념 이름도 아니고 한 개념의 식별 속성으로 실현한 "
+          "낱말도 아니며, 같은 조건 낱말의 조건 항목은 모두 표시를 달거나 모두 달지 않는다", c_condition_binding),
     Check("concepts", "verify", "C-근거CQ", "6.1절 근거 CQ", "4절 번호를 가리킨다", c_concept_cqs),
     Check("concepts", "verify", "C-정의근거", "6.1절 정의 근거", "칸이 차고 정한 표기를 따른다",
           _plain(pg.check_concept_basis)),
@@ -478,6 +594,10 @@ CHECKS = (
     Check("relations", "verify", "L-실현", "5.4절 `잇는 값` 항목의 실현",
           "`관계:<이름>` 이나 `→` 로 이은 `관계:<A> → 관계:<B>` 이고 각 관계가 7절에 있거나, "
           "`경로 없음(사유: …)` 이다. 관계의 차례가 5.1절 응답 경로와 같은지는 보지 않는다", l_realized),
+    Check("relations", "verify", "L-조건경로", "5.4절에서 개념을 부른 `조건` 항목과 표시한 `조건` 항목, 같은 CQ의 `잇는 값` "
+          "항목과 그 실현 관계",
+          "묶은 개념에서 그 CQ의 답 개념(`답` 항목 가운데 대상·값의 묶은 개념)까지 `잇는 값` 항목의 두 개념과 실현 관계의 "
+          "출발·도착으로 이어진다. 5.1절 응답 경로가 `경로 없음`인 CQ는 보지 않는다", l_condition_paths),
     Check("relations", "verify", "L-관계", "7절 관계유형·뜻 근거·근거 CQ",
           "`_check_relations` 와 같고, 7절 근거 CQ가 4절 번호를 가리킨다", l_relations),
     Check("relations", "verify", "L-방향", "7절 방향과 5.1절 응답 경로", "`_check_directions` 와 같다",
@@ -509,7 +629,9 @@ CHECKS = (
           "다른 곳이 0건이다. '검증 뒤'와 검증 리포트는 요구하지 않는다", d_match),
     Check("describe", "verify", "D-관계문장", "정의 문서 관계 설명의 첫 문장",
           "7절에서 공백을 뺀 이름이 같은 행의 관계유형·방향으로 고른 틀 표지(관계 설정 가이드 3.2 표) 가운데 하나가 첫 문장(첫 마침 "
-          "부호까지)에 있다. 빈칸 차이는 무시한다. 7절에 없는 관계, 관계유형이 쓰는 유형 밖이거나 방향이 두 값 밖인 관계, 12절에 "
+          "부호까지)에 있다. 빈칸 차이는 무시한다. 같은 관계유형의 다른 방향 표지가 낱말 끝까지 나온 글자 구간 안에 든 표지는 "
+          "세지 않고, 걸린 까닭에 그 사실을 적는다. 다른 방향 표지 바로 뒤 글자가 낱말을 이루는 글자면(「구현한 다른 물품」처럼) 그 "
+          "구간으로 보지 않는다. 7절에 없는 관계, 관계유형이 쓰는 유형 밖이거나 방향이 두 값 밖인 관계, 12절에 "
           "`관계유형:<관계 이름>` 「직접 입력」 답 행이 있는 관계는 보지 않는다. 표지는 형식만 본다", d_sentences),
     Check("describe", "verify", "D-채움", "6.1절 대표 표시 속성, 10절", "'정의 문서 작성 뒤 기재'가 남지 않았다", d_filled),
     Check("verify", "verify", "X-검증뒤", "관문 4 전체", "관문 4와 같은 판정이다", x_after_verify),

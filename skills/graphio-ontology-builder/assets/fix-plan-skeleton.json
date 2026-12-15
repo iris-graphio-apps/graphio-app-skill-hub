@@ -17,5 +17,6 @@
   "plans": [],
   "no_change": [],
   "decisions": [],
-  "past_plans": []
+  "past_plans": [],
+  "apply_block": {"code": "PLAN_STALE", "message_ko": "수정 계획이 기록되지 않아 계획대로 고칠 수 없다. 고칠 것을 다시 요청해 계획을 세운다", "rows": []}
 }
