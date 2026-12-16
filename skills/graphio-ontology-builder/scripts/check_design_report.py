@@ -548,26 +548,19 @@ def check_new_inputs(rep, res):
                                % (no, n - 1, spelled, rows[no]))
 
 
-_BUILDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_CONVERTER = os.path.join(os.path.dirname(_BUILDER), "graphio-ontology-converter")
-# 결정 316. 3절 가이드 행이 스킬 폴더 안을 가리키면 그 역할의 기본 문서여야 한다
-DEFAULT_GUIDES = {"서식 가이드": os.path.join(_CONVERTER, "assets", "서식-작성-가이드.md"),
-                  "스타일 가이드": os.path.join(_BUILDER, "references", "naming-and-description-guide.md")}
-
-
 def check_guide_rows(rep, res):
     """3절 '서식 가이드'·'스타일 가이드' 행의 경로가 스킬 폴더 둘 가운데 하나 안이면 그 역할의 기본 문서와 같은 파일인지 본다(결정 316).
     사람이 --style·--format 으로 스킬 폴더 안의 다른 문서를 일부러 준 경우도 막는다. 관문은 그 값이 사람이 준 것인지 모른다.
     스킬 폴더 안인지는 글자 앞부분이 아니라 파일 위 폴더를 뿌리까지 늘어놓고 same_file 로 견주어 가린다. 대소문자만 다른 경로도
     같은 폴더로 본다(결정 316 보강, 결정 기록 172번)."""
     for no, raw, role in rep.input_rows():
-        want = DEFAULT_GUIDES.get(role)
+        want = dri.DEFAULT_GUIDES.get(role)
         if want is None:
             continue
         ups = [os.path.dirname(os.path.realpath(rep.resolve(raw)))]      # 파일의 위 폴더부터 파일 시스템 뿌리까지
         while os.path.dirname(ups[-1]) != ups[-1]:
             ups.append(os.path.dirname(ups[-1]))
-        inside = any(same_file(up, d) for up in ups for d in (_BUILDER, _CONVERTER))
+        inside = any(same_file(up, d) for up in ups for d in (dri.BUILDER_DIR, dri.CONVERTER_DIR))
         if inside and not same_file(rep.resolve(raw), want):
             res.mismatches.append({"자리": "3절 No.%s '%s' 행" % (no, role),
                                    "까닭": "경로가 스킬 폴더 안의 다른 문서 '%s'를 가리킨다. 기본 %s는 '%s'다" % (raw, role, want)})
@@ -648,15 +641,16 @@ def check_input_hashes(rep, res, skip=(), allow=()):
 
 
 def skill_default_nos(rep):
-    """3절에서 역할이 스타일 가이드나 서식 가이드이고 판정 근거가 '스킬 기본'인 행의 입력 No. 글자 집합(AI 결정 8)."""
-    return {str(no) for no, _, r in rep._input_table()
-            if dri.clean(dri.pick(r, "역할")) in DEFAULT_GUIDES and dri.clean(dri.pick(r, "판정 근거")).startswith(SKILL_DEFAULT)}
+    """3절에서 역할이 스타일 가이드나 서식 가이드이고 문서 칸이나 판정 근거가 '스킬 기본'인 행의 입력 No. 글자 집합(AI 결정 8).
+    이 가이드는 입력이 아니라 스킬의 일부라 입력 해시 대조에서 뺀다."""
+    return {str(no) for no, _, r in rep._input_table() if dri.clean(dri.pick(r, "역할")) in dri.DEFAULT_GUIDES
+            and any(dri.clean(dri.pick(r, col)).startswith(dri.SKILL_DEFAULT) for col in ("문서", "판정 근거"))}
 
 
 def skill_default_labels(rep):
     """문서 정보 표 가이드 행 가운데 경로가 모두 스킬 기본 가이드 3절 행을 가리키는 행 이름. 입력 해시를 견주지 않는다."""
     nos = skill_default_nos(rep)
-    return tuple(label for label in DEFAULT_GUIDES if rep.info_paths(label)
+    return tuple(label for label in dri.DEFAULT_GUIDES if rep.info_paths(label)
                  and all(rep.input_no_of(p) in nos for p in rep.info_paths(label)))
 
 
@@ -1058,6 +1052,20 @@ def check_cq_refs(rep, res, sections=("6.1", "7")):
                 res.mismatch("%s절 No.%s 근거 CQ" % (sec, no), cq, "4절 CQ 명세에 있는 CQ 번호")
 
 
+def check_row_numbers(rep, res, *sections):
+    """출구 관문. sections 절 표의 No. 칸이 행 차례대로 1부터 빈 번호 없이 이어지는지 본다. 다른 절이 「5.4절 No.51」처럼 이 번호로
+    행을 가리키고, 번호가 비면 읽는 사람이 빠진 행이 있는 것으로 본다(작업목록 47-5-7). 표가 없는 절은 보지 않는다."""
+    for sec in sections:
+        rows = [dri.clean(r.get("no.", "")) for _, r in rep.rows(sec)]
+        wrong = [k for k, no in enumerate(rows, 1) if no != str(k)]
+        if wrong:
+            first = wrong[0]
+            res.mismatches.append({"자리": "%s절 표의 No. 칸" % sec,
+                                   "까닭": "행 %d건의 번호가 1부터 빈 번호 없이 이어지지 않는다. 처음 어긋난 %d번째 행은 No.%s인데 "
+                                           "No.%d이어야 한다. 그 행부터 표 차례대로 번호를 다시 매기고, 이 리포트에서 옛 번호로 그 행을 "
+                                           "가리킨 글도 새 번호로 고친다" % (len(rows), first, rows[first - 1] or "(빈칸)", first)})
+
+
 def check_join_sources(rep, res):
     """관문 1·4. 3절에서 원천 역할(원천(참고)·정형 원천·비정형 원천) 하나만 맡은 문서를 7절 관계 행의 연결 근거 칸이
     가리키면 어긋남이다. 겸한 역할이 있는 문서는 설계 재료로 쓸 수 있어 보지 않는다. 가리키는지는 파일 이름이나 확장자를 뗀
@@ -1178,7 +1186,6 @@ ACCEPT_TABLE = {"s1": ("가", "나", "다", "질문", "중단"),
 BOUNDARY = "bd"   # 경계 멈춤. progress.py start 가 쓰고 물을 항목이 없다(18 설계 문서 5.4절)
 # 답 대조가 입력 파일 해시를 다시 계산해 견주는 멈춤(AI 결정 8). s1 은 입력 확인 값 묶음을 쓰기 전에 멈춘다
 HASHED_STOPS = (BOUNDARY, "s3", "s4", "s5", "s6")
-SKILL_DEFAULT = "스킬 기본"   # 3절 가이드 행 판정 근거. 그 가이드는 입력이 아니라 스킬의 일부라 입력 해시 대조에서 뺀다
 assert {w for ws in ACCEPT_TABLE.values() for w in ws} | {REST} <= set(ACCEPT_WORDS)  # 채우는 낱말은 닫힌 낱말 목록 안
 LEDGER = "inputs.json"  # 실행 폴더의 입력 목록 파일(SKILL.md 입력 목록 파일 문단)
 LEDGER_KEY = "inputs"  # 입력 목록 파일(inputs.json)에서 파일 행 목록을 담는 최상위 열쇠(SKILL.md 입력 목록 파일 문단)
@@ -3254,9 +3261,9 @@ def file_name(path):
 
 def shown_path(rep):
     """① 요약 「받은 입력」·역할 판정 행에 보이는 경로 글자를 정하는 함수 shown(raw, slot=False)를 돌려준다. 서버 절대 경로는
-    보이지 않는다(작업목록 33-18). 스킬 기본 가이드(3절 판정 근거 '스킬 기본')는 「스킬 기본」, 실행 폴더(작업 폴더의 위 폴더)
+    보이지 않는다(작업목록 33-18). 스킬 기본 가이드(3절 문서 칸이나 판정 근거 '스킬 기본')는 「스킬 기본」, 실행 폴더(작업 폴더의 위 폴더)
     안이면 그 폴더 기준 상대 경로, 밖이면 파일 이름이고 slot 이면 문서 정보 표 입력 행 이름(자리)을 괄호로 붙인다. 이름이 같은
-    다른 폴더의 문서는 상대 경로나 자리로 가린다. 문서 정보 표 칸의 경로는 스크립트가 읽으므로 그대로 둔다."""
+    다른 폴더의 문서는 상대 경로나 자리로 가린다. 사용자가 준 문서의 문서 정보 표 칸 경로는 스크립트가 읽으므로 그대로 둔다."""
     real = lambda raw: dri.nfc(os.path.realpath(rep.resolve(raw)))
     nos = skill_default_nos(rep)
     defaults = {real(raw) for no, raw, _ in rep.input_rows() if str(no) in nos}
@@ -3265,8 +3272,8 @@ def shown_path(rep):
 
     def shown(raw, slot=False):
         full = real(raw)
-        if full in defaults:
-            return SKILL_DEFAULT
+        if raw == dri.SKILL_DEFAULT or full in defaults:
+            return dri.SKILL_DEFAULT
         rel = os.path.relpath(full, root)
         if rel != os.pardir and not rel.startswith(os.pardir + os.sep):
             return rel.replace(os.sep, "/")
@@ -3276,7 +3283,7 @@ def shown_path(rep):
 
 def shown_cell(text, shown, slot=False):
     """설계 리포트 칸 글자의 경로를 shown 글자로 바꾼 글. 경로는 info_paths 처럼 백틱 안 글자(옵션 이름·자리 표시 빼고), 백틱이
-    없으면 쉼표 앞 글자다. 스킬 기본 가이드 칸 「`경로`, 스킬 기본」은 「스킬 기본」 한 번만 적는다."""
+    없으면 쉼표 앞 글자다. 옛 리포트의 스킬 기본 가이드 칸 「`경로`, 스킬 기본」도 「스킬 기본」 한 번만 적는다."""
     text = text or ""
     if "`" in text:
         out = re.sub(r"`([^`]+)`", lambda m: m.group(0) if re.fullmatch(r"\s*(?:-.*|<[^<>]+>)\s*", m.group(1))
@@ -3284,7 +3291,7 @@ def shown_cell(text, shown, slot=False):
     else:
         head, comma, tail = text.partition(",")
         out = text if dri.is_none(head) else shown(head.strip(), slot) + comma + tail
-    return out.replace("%s, %s" % (SKILL_DEFAULT, SKILL_DEFAULT), SKILL_DEFAULT)
+    return out.replace("%s, %s" % (dri.SKILL_DEFAULT, dri.SKILL_DEFAULT), dri.SKILL_DEFAULT)
 
 
 FREE_HINT = "선택지로 풀리지 않으면 바라는 처리를 문장으로 적습니다"  # 「직접 입력」 받는 형식 안내는 칸이 아니라 이 한 줄
@@ -3573,9 +3580,10 @@ OPTION_ROWS = (og.opt.SOURCE_ROW, og.opt.HOPS_ROW)  # ① 요약 '받은 입력'
 
 
 def option_line(rep, name, requested):
-    """① 요약 '받은 입력'의 2절 옵션 한 줄. 승인 요청으로 정한 옵션(og.requested_options)이면 ①에서 바꾸지 않는 까닭과 바꾸는
-    길을 붙이고, 원천 참고 범위인데 원천 역할 문서가 없으면 그 사실도 알린다. 그 옵션에는 OPTION_ITEM 을 두지 않는다(결정 252)."""
-    value = dri.clean(rep.summary_value(name))
+    """① 요약 '받은 입력'의 2절 옵션 한 줄. 출처는 업무 말로 바꿔 그린다(작업목록 47-5-3). 승인 요청으로 정한 옵션
+    (og.requested_options)이면 ①에서 바꾸지 않는 까닭과 바꾸는 길을 붙이고, 원천 참고 범위인데 원천 역할 문서가 없으면 그
+    사실도 알린다. 그 옵션에는 OPTION_ITEM 을 두지 않는다(결정 252)."""
+    value = og.opt.card_text(dri.clean(rep.summary_value(name)))
     key = og.opt.KEY_OF_ROW[name]
     if key in requested:
         asked, rid = requested[key]

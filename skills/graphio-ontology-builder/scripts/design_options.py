@@ -61,6 +61,10 @@ REGEN_VALUES = (3, 4)       # --note 의 원천 참고 범위 변경에서 바�
 SOURCE_ROW, HOPS_ROW = "원천 참고 범위", "경로 홉 수 상한"     # 설계 리포트 2절 행 이름
 ORIGINS = ("기본값", "명령 인자", "inputs.json", "앞 차수", "① 정정")  # 2절 출처 닫힌 값. 그 밖에 '요청 <ID>'
 REQUEST_ORIGIN = re.compile(r"요청 [1-9]\d*")
+# ① 카드에 보일 출처 말(작업목록 47-5-3). 2절 값은 ORIGINS 그대로 두고 카드에서만 바꿔 그린다. 2절 풀이 줄이 이 대응을 적는다
+ORIGIN_ON_CARD = {"기본값": "따로 정하지 않아 스킬이 정한 값", "명령 인자": "실행할 때 정한 값", "inputs.json": "입력 목록에 정한 값",
+                  "앞 차수": "앞 차수에서 이어받은 값", "① 정정": "이 확인에서 바로잡은 값"}
+VALUE_WITH_ORIGIN = re.compile(r"(.*)\(([^()]*)\)")
 OPTION_KEYS = {"source_use": SOURCE_ROW, "max_hops": HOPS_ROW}   # inputs.json options 칸
 OBJECT_FORM = {"source_use": "원천 참고 범위를", "max_hops": "경로 홉 수 상한을"}
 CLI_NAMES = {"source_use": "--source-use", "max_hops": "--max-hops"}
@@ -72,6 +76,16 @@ COMMANDS = {"create": "--create", "answers": "--create --answers", "note": "--no
 OPTION_SOURCE = "옵션 변경"
 OPTION_CHANGE = re.compile(r"^(원천 참고 범위|경로 홉 수 상한) ([1-9]\d*) → ([1-9]\d*)$")
 KEY_OF_ROW = {SOURCE_ROW: "source_use", HOPS_ROW: "max_hops"}
+
+
+def card_text(value):
+    """2절 옵션 행 값(`3 참고(기본값)`, `3홉(요청 2)`)을 ① 카드에 보일 글로. 괄호 안 출처만 바꾸고 모르는 글은 그대로 둔다."""
+    m = VALUE_WITH_ORIGIN.fullmatch(value)
+    if not m:
+        return value
+    origin = m.group(2)
+    asked = "수정 %s로 정한 값" % origin if REQUEST_ORIGIN.fullmatch(origin) else origin
+    return "%s(%s)" % (m.group(1), ORIGIN_ON_CARD.get(origin, asked))
 
 
 def change_text(key, before, after):

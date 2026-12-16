@@ -57,6 +57,19 @@ ITEM_COLUMNS = ("CQ", "항목", "쓰임", "요소 종류", "관계 표현", "묶
 GUIDE_SECTION = "9.3"                  # 가이드 위반 후보 표가 있는 절
 GUIDE_COLUMNS = ("요소", "어긴 규칙", "알아차린 걸음", "근거")
 
+BUILDER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONVERTER_DIR = os.path.join(os.path.dirname(BUILDER_DIR), "graphio-ontology-converter")
+SKILL_DEFAULT = "스킬 기본"
+# 가이드 역할마다 스킬이 쓰는 기본 문서. 이 판 스킬의 문서다(결정 316, 작업목록 47-5-5)
+DEFAULT_GUIDES = {"서식 가이드": os.path.join(CONVERTER_DIR, "assets", "서식-작성-가이드.md"),
+                  "스타일 가이드": os.path.join(BUILDER_DIR, "references", "naming-and-description-guide.md")}
+
+
+def default_guide(role, written):
+    """가이드 행에 경로 대신 적힌 「스킬 기본」이면 그 역할의 기본 문서 경로, 아니면 적힌 경로 그대로. 경로를 적은 옛 리포트도
+    그대로 읽는다(작업목록 47-5-5, 결정 380)."""
+    return DEFAULT_GUIDES[role] if written == SKILL_DEFAULT and role in DEFAULT_GUIDES else written
+
 
 class ValueBlock:
     """표 아래 HTML 주석 묶음 한 종류. 스크립트만 쓰고 읽으며 렌더링한 문서에 보이지 않는다.
@@ -593,15 +606,15 @@ class Report:
 
     def info_paths(self, key):
         """문서 정보 표 key 행에 적힌 경로들. 백틱 안 글자, 없으면 쉼표 앞 글자. 채우지 않은 뼈대 자리 표시(`<경로>`)는
-        경로가 아니다(report-conventions.md 5장 부호 약속)."""
+        경로가 아니다(report-conventions.md 5장 부호 약속). 가이드 행의 「스킬 기본」은 default_guide 가 기본 문서 경로로 푼다."""
         value = self.info.get(key, "")
         if is_none(value):
             return []
         quoted = [q.strip() for q in re.findall(r"`([^`]+)`", value) if not q.strip().startswith("-")]
         if quoted:
-            return [q for q in quoted if not re.fullmatch(r"<[^<>]+>", q)]
+            return [default_guide(key, q) for q in quoted if not re.fullmatch(r"<[^<>]+>", q)]
         head = value.split(",")[0].strip()
-        return [] if is_none(head) else [head]
+        return [] if is_none(head) else [default_guide(key, head)]
 
     def info_path(self, key):
         found = self.info_paths(key)
@@ -648,14 +661,15 @@ class Report:
 
     def _input_table(self):
         """3절 입력 표('문서' 칸이 있는 첫 표)에서 경로가 있는 행의 [(입력 No., 적힌 경로, 행)]. 경로는 문서 칸의 첫 백틱
-        글자이고 백틱이 없으면 첫 토막이다. 경로가 비었거나 '해당 없음'인 행은 뺀다."""
+        글자이고 백틱이 없으면 첫 토막이다. 가이드 행의 「스킬 기본」은 default_guide 가 기본 문서 경로로 푼다. 경로가 비었거나
+        '해당 없음'인 행은 뺀다."""
         out = []
         for no, r in self.rows("3", "문서"):
             cell = pick(r, "문서")
             quoted = re.findall(r"`([^`]+)`", cell)
             raw = quoted[0] if quoted else re.split(r",\s|\s\(", clean(cell))[0]
             if raw and not is_none(raw):
-                out.append((no, raw, r))
+                out.append((no, default_guide(clean(pick(r, "역할")), raw), r))
         return out
 
     def input_rows(self):

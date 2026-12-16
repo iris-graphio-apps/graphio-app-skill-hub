@@ -7,7 +7,7 @@
     python3 scripts/publish_outputs.py copy <작업 폴더> <출력 폴더> --name <이름>
     python3 scripts/publish_outputs.py check <작업 폴더> --name <이름>
     python3 scripts/publish_outputs.py result <작업 폴더> --name <이름> --mode <create|note|apply|verify> --status <상태>
-    python3 scripts/publish_outputs.py result-check <실행 결과 파일>
+    python3 scripts/publish_outputs.py result-check <실행 결과 파일> [--id <ID> ...] [--plan <P-n> ...]
 
 작업 폴더는 모든 차수의 문서와 작업 파일(회차 사본, 멈춤 질문 파일, 진행 상태 파일, 수정 요청서·계획서, 실행 결과
 파일, 입력 사본, 이름 대응표, 출력 기록 파일)을 담는 원본이다. 출력 폴더는 작업 폴더와 같은 위 폴더 아래에 있고,
@@ -92,15 +92,30 @@ result: 실행 결과 파일 <이름>-실행결과-<N>차.json 의 경로를 정
 (없으면 1)이다. 완료가 아닌 --apply·--verify 는 설계 리포트나 정의 문서의 가장 높은 차수가 검증 분석 결과보다 높으면 그 차수,
 출력 기록의 round 가 검증 분석 결과보다 낮으면(검증 분석 결과를 쓰고 출력하지 못함) 검증 분석 결과 차수, 둘 다 아니면 검증 분석
 결과 차수에 1을 더한 값이다. 결과 JSON 은 file·round·mode·status·까닭이다.
-result-check: 끝 검사. 쓴 실행 결과 파일의 mode·status 와 그 파일의 폴더로 result 와 같이 번호를 다시 정해 견준다. 파일 이름이
-'<이름>-실행결과-<N>차.json' 이 아니거나, JSON 객체로 읽지 못하거나, mode·status 가 네 명령과 여섯 상태의 값이 아니거나(안내
-호출의 빈 mode 포함), 번호가 다르면 종료 코드 1, GATE_FAILED 로 막고 detail 에 맞는 이름을 낸다.
+result-check: 끝 검사. 쓴 실행 결과 파일의 칸이 references/run-result-format.md 3장 계약과 같은지 보고(result_faults), mode·status 와
+그 파일의 폴더로 result 와 같이 번호를 다시 정해 견준다. 파일 이름이 '<이름>-실행결과-<N>차.json' 이 아니거나, JSON 객체로 읽지
+못하거나, mode·status 가 네 명령과 여섯 상태의 값이 아니거나(안내 호출의 빈 mode 포함), 칸이 계약과 다르거나, 번호가 다르면 종료
+코드 1, GATE_FAILED 로 막는다. 칸이 다르면 다른 곳을 모두 detail 「고칠 칸」에 칸·적힌 값·맞는 값으로 내고, 번호가 다르면 detail 에
+맞는 이름을 낸다. 칸은 3장 표의 모든 칸이 있고 표에 없는 맨 위 칸이 없는지, stop_reason·next[]·leftovers[] 따위의 중첩 칸,
+next[].action 이 2장 표의 코드인지, 완료의 message_ko 가 명령마다 정한 한 줄인지, 경로가 절대 경로인지, 사람에게 보이는 칸
+(next[].label·condition, stop_reason.message_ko)에 가나나 따로 쓴 한자 한 글자가 없는지를 본다(작업목록 47-5-2·47-5-9). 3장 표가
+모드나 끝난 상태마다 정한 값(--note 의 reached 빈 글자, 완료가 아닌 끝의 moved 빈 목록, --verify 가 아닌 모드의 ignored_sections 빈
+목록), hold_results[] 의 결과 낱말과 호출 뒤 상태의 짝(「풀림」 '일반', 「승인」 '보류(재생성 승인 필요)', 「지움」 '삭제'), 「틀린 번호가
+섞여 호출 전체를 받지 않았다」 까닭이 있는 호출이 받은 번호를 모두 못 한 결과로 적고 완료가 아닌지도 본다(관문 48 야간 대리 결정 21).
+받은 번호를 하나도 처리하지 못한 해결·삭제 표기는 완료·멈춤 대기가 아니고, '입력 필요'면 stop_reason.code 가 UNDONE_CODES 가운데
+하나인지(hold_results[].reason 이 REFUSED_HEAD 의 한 표기 머리글로 시작하면 그 표기의 거절 코드인지, 관문 48 2차 결함 3),
+거절 코드(DROP_REFUSED·RESOLVE_REFUSED)를 적은 호출은 --note 이고 '입력 필요'이며 받은 번호를 모두 못 한 결과로 적었는지도
+본다(undone_pair, 작업목록 48-3, 야간 대리 결정 25). 그런 호출의 stop_reason.message_ko 가 완료 글(DONE_MESSAGES, 끝 마침표는 떼고
+견줌)이면 막고 멈춘 스크립트의 글을 옮기라고 짚는다(UNDONE_MESSAGE, 작업목록 48-4, 야간 대리 결정 26).
+「고칠 칸」의 맞는 값은 그 자리에 적을 값을 짚는다. 해결·삭제 표기가 받은 번호는 --id(요청
+ID)와 --plan(계획 No.)으로 받아 hold_results·plan_results 에 빠짐없이 있는지 견준다. 두 칸 가운데 하나라도 비지 않았는데 번호를 받지
+않았거나, 받은 번호와 적힌 번호가 다르면 「고칠 칸」에 넣는다(작업목록 47-4-3).
 
 출력: 표준 출력에 JSON 하나. 통과하면 code null, message_ko 와 결과 칸이고, 거절·멈춤이면 code·message_ko·
 model_hint·detail 이다. where 가 폴더를 정한 뒤 EXTERNAL_DESIGN_CHANGE 로 멈추면 통과 결과와 같은 work_dir·output_dir·
 started_at·outputs 도 담는다(결정 283). 거절·멈춤은 표준 오류에도 사람용 한 줄을 낸다. 글을 자르거나 목록을 접지 않는다.
 
-종료 코드: 0 통과, 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED)이나 실행 결과 파일 번호·형식이 규칙과 다름
+종료 코드: 0 통과, 1 출력 사본이 마지막 차수와 맞지 않음(OUTPUT_NOT_COPIED)이나 실행 결과 파일 번호·칸이 규칙과 다름
 (GATE_FAILED, result-check), 2 두 폴더를 정하지 못함(FOLDER_INPUT, 인자 잘못 포함)이나
 옛 차수를 바탕으로 고친 정의 문서를 받음(EXTERNAL_DESIGN_CHANGE), 3 처리하지 못한 예외(SKILL_UNEXPECTED), 4 출력 쓰기 실패(OUTPUT_WRITE_FAILED).
 """
@@ -115,6 +130,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import typing
 import unicodedata
 
 import check_design_doc as cdd     # 정의 문서 규모 표의 차수 표지(round_mark, 결정 278)
@@ -213,6 +229,337 @@ class ResultMisnamed(Stop):
     """끝 검사(result-check)에서 실행 결과 파일의 이름·번호·mode·status 가 규칙과 다르다."""
     exit, code = 1, "GATE_FAILED"
     hint = RESULT_HINT
+
+
+class ResultCellsWrong(Stop):
+    """끝 검사(result-check)에서 실행 결과 파일의 칸이 실행 결과 서식(references/run-result-format.md 3장)과 다르다(작업목록 47-5-9)."""
+    exit, code = 1, "GATE_FAILED"
+    hint = ("detail 「고칠 칸」의 칸마다 「맞는 값」대로 고쳐 같은 파일에 다시 쓰고 'result-check'를 다시 부른다. 칸의 뜻은 "
+            "references/run-result-format.md 3장 표에 있다. outputs·output_record·moved 는 'publish_outputs.py copy'나 'where'가 낸 "
+            "값을, 해결·삭제 표기를 받은 --note 의 hold_results 는 'fix_plan.py resolve'·'drop' detail 「보류 처리 결과」를, plan_results 는 "
+            "'drop' detail 「계획 취소 결과」를 그대로 옮긴다. 그 호출의 'result-check'에는 표기가 받은 번호를 '--id'와 '--plan'으로 함께 준다")
+
+
+RESULT_DOC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "references", "run-result-format.md")
+STOP_DOC = os.path.join(os.path.dirname(RESULT_DOC), "stop-catalog.md")
+# 완료로 끝난 실행의 stop_reason.message_ko 는 명령마다 이 한 줄이다(결정 201)
+DONE_MESSAGES = {"--create": "생성을 마쳤다", "--note": "수정 계획을 세웠다", "--apply": "수정 계획대로 고쳐 다음 차수를 냈다",
+                 "--verify": "고친 정의 문서를 다시 검증했다"}
+ANSWER_WAIT = "ANSWER_WAIT"         # 멈춤 대기로 끝난 실행의 stop_reason.code
+NEXT_CELLS = ("action", "label", "condition", "command", "args")
+LEFTOVER_CELLS = ("role", "path", "edition", "usable")
+MOVED_CELLS = ("role", "output", "to", "sha256", "recorded_sha256", "round", "base_round", "how")
+COUNT_CELLS = ("error", "warning", "no_human_check")
+REASON_CELLS = ("code", "message_ko", "detail")
+WORK_ROLES = tuple(r for r, _ in ROLES) + ("수정 요청서", "수정 요청서 보기", "수정 계획서", "수정 계획서 보기", "누적 이름 대응표")
+PLAN_NO = re.compile(r"P-[1-9]\d*")
+
+
+class NumberCell(typing.NamedTuple):
+    """해결·삭제 표기가 받은 번호마다의 결과를 적는 칸의 규칙(작업목록 47-4·47-4-3)."""
+    keys: tuple[str, ...]      # 원소 칸. 첫 칸이 번호다
+    words: tuple[str, ...]     # 결과 낱말
+    undone: str                # 못 한 결과. 이때만 reason 을 적는다
+    form: str                  # 번호 형식 글
+    is_number: typing.Callable[[object], bool]
+    order: typing.Callable[[typing.Any], int]
+    status_of: dict            # 결과 낱말 → 호출 뒤 요청 상태(run-result-format.md 3장 hold_results[] 줄). 없는 낱말은 상태를 정하지 않는다
+
+
+NUMBER_CELLS = {
+    "hold_results": NumberCell(("id", "result", "status", "reason"), ("풀림", "승인", "지움", "못 풂"), "못 풂", "요청 ID(정수)",
+                               lambda v: type(v) is int, lambda v: v,
+                               {"풀림": "일반", "승인": "보류(재생성 승인 필요)", "지움": "삭제"}),
+    "plan_results": NumberCell(("plan_no", "result", "reason"), ("취소", "못 지움"), "못 지움", "계획 No.(P-<숫자> 글자)",
+                               lambda v: isinstance(v, str) and PLAN_NO.fullmatch(v) is not None, lambda v: int(v[2:]), {}),
+}
+NOT_RUN = "틀린 번호가 섞여 호출 전체를 받지 않았다"   # 호출 전체를 받지 않아 멈춘 호출의 틀리지 않은 번호 까닭(3장 plan_results[] 줄)
+INPUT_NEEDED, WAITING = "입력 필요", "멈춤 대기"
+# 받을 수 없는 번호로 해결·삭제 표기 호출 전체를 거절한 멈춤(stop-catalog.md 1장). 종료 코드 2라 status 는 '입력 필요'다
+REFUSED = {"DROP_REFUSED": "삭제 표기", "RESOLVE_REFUSED": "해결 표기"}
+# 그 멈춤에서 받을 수 없는 번호의 까닭 글 머리. fix_plan.py 가 이 상수로 까닭을 쓰고, 결과 파일에 표기를 가를 칸이 없어 끝 검사는
+# hold_results[].reason 이 어느 머리로 시작하는지로 표기를 가린다(관문 48 2차 결함 3)
+REFUSED_HEAD = {"DROP_REFUSED": "삭제 표기는 보류 요청과 반영 전 계획만 받는다", "RESOLVE_REFUSED": "해결 표기를 받을 수 없는 요청이다"}
+# 받은 번호를 하나도 처리하지 못하고 '입력 필요'로 끝난 해결·삭제 표기의 stop_reason.code(run-result-format.md 3장, 작업목록 48-3).
+# plan_results 에 원소가 있으면 삭제 표기다
+UNDONE_CODES = {"hold_results": ("DROP_REFUSED", "RESOLVE_REFUSED", "PLAN_INPUT", "OLD_OUTPUT_REGENERATE"),
+                "plan_results": ("DROP_REFUSED", "PLAN_INPUT")}
+UNDONE_SAYS = {"DROP_REFUSED": "삭제 표기가 받을 수 없는 번호로 호출 전체를 거절함",
+               "RESOLVE_REFUSED": "해결 표기가 받을 수 없는 번호로 호출 전체를 거절했거나 하나도 풀지 못함",
+               "PLAN_INPUT": "수정 요청서·수정 계획서·설계 리포트·바꿀 입력 대응표를 읽지 못함",
+               "OLD_OUTPUT_REGENERATE": "해결 표기가 0.5.5보다 앞 판본 설계 리포트를 받음"}
+# 그런 호출의 stop_reason.message_ko 에 완료 글이 남았을 때의 맞는 값(작업목록 48-4, 야간 대리 결정 26)
+UNDONE_MESSAGE = ("멈춘 스크립트가 JSON message_ko 로 낸 사람용 한 줄(삭제 표기는 'fix_plan.py drop', 해결 표기는 'fix_plan.py resolve'의 "
+                  "멈춤 글)을 고치지 않고 옮긴다. 받은 번호를 하나도 처리하지 못한 호출이라 완료 글(「%s」)은 적지 않는다")
+# 모드나 끝난 상태마다 3장 표가 값을 정한 칸. (칸, 값을 정하는 조건, 정한 값, 맞는 값 글)
+FIXED_CELLS = (("reached", lambda body: body["mode"] == "--note", "", "빈 글자. --note 는 걸음을 열지 않는다(3장 reached 줄)"),
+               ("moved", lambda body: body["status"] != DONE, [], "빈 목록. 완료가 아닌 끝은 빈 목록이다(3장 moved[] 줄)"),
+               ("ignored_sections", lambda body: body["mode"] != "--verify", [],
+                "빈 목록. 범위 밖 절을 무시하는 것은 검증만 모드(--verify)다(3장 ignored_sections 줄)"))
+KANA = re.compile(r"[ぁ-ゟァ-ヺー-ヿｦ-ﾟ]")
+HAN = "々㐀-䶿一-鿿豈-﫿"
+LONE_HAN = re.compile(r"(?<!\w)[%s](?!\w)" % HAN)      # 앞뒤에 붙은 글자가 없는 한자 한 글자
+QUOTED = re.compile(r"「[^「」]*」|`[^`]*`")               # 사람이 준 문서의 이름과 글을 옮긴 부분
+
+
+def doc_column(path, head):
+    """Markdown 문서 path 에서 머리글 첫 칸이 head 인 표의 첫 칸 값들. 실행 결과 칸과 행동 코드를 문서에서 읽어 코드에 목록을 또 두지
+    않는다. 표를 찾지 못하면 RuntimeError(스킬 쪽 결함)."""
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("| %s |" % head):
+            out = []
+            for row in lines[i + 2:]:
+                if not row.startswith("|"):
+                    break
+                out.append(row.split("|")[1].strip().strip("`"))
+            return out
+    raise RuntimeError("%s 에서 머리글이 '%s'인 표를 찾지 못했다" % (path, head))
+
+
+def foreign_letters(text):
+    """사람에게 보이는 칸 글의 가나와, 앞뒤에 붙은 글자가 없는 한자 한 글자. 「」와 백틱 안의 한자는 사람이 준 문서의 이름일 수 있어
+    세지 않는다. 둘 이상 이어진 한자와 한글에 붙은 한자(「新사업」)도 사람이 준 이름으로 보고 세지 않는다(작업목록 47-5-2)."""
+    return KANA.findall(text) + LONE_HAN.findall(QUOTED.sub(" ", text))
+
+
+def result_faults(body):
+    """실행 결과 파일 내용 body 가 run-result-format.md 3장 계약과 다른 곳 [{칸, 적힌 값, 맞는 값}]. 다른 곳을 모두 모은다.
+    mode·status 는 부르는 쪽이 먼저 본다."""
+    faults = []
+
+    def bad(cell, got, want):
+        faults.append({"칸": cell, "적힌 값": got, "맞는 값": want})
+
+    def text(cell, got, want="글자"):
+        if not isinstance(got, str):
+            bad(cell, got, want)
+        return isinstance(got, str)
+
+    def cells(cell, got, names):
+        """got 이 names 칸만 모두 가진 객체인가."""
+        if isinstance(got, dict) and set(got) == set(names):
+            return True
+        bad(cell, got, "칸이 %s 인 객체" % "·".join(names))
+        return False
+
+    def absolute(cell, got, null="null"):
+        if not (got is None or (isinstance(got, str) and os.path.isabs(got))):
+            bad(cell, got, "/로 시작하는 절대 경로나 %s" % null)
+
+    def shown(cell, got):
+        """사람에게 보이는 칸. 비지 않은 글자이고 가나와 따로 쓴 한자 한 글자가 없다."""
+        found = foreign_letters(got)
+        if found:
+            bad(cell, got, "한국어로 쓴 글. 가나와 따로 쓴 한자(%s)를 한국어로 고친다" % ", ".join(found))
+
+    def items(cell):
+        """목록 칸의 [(원소 이름, 원소)]. 목록이 아니면 []."""
+        got = body[cell]
+        if not isinstance(got, list):
+            bad(cell, got, "목록")
+            return []
+        return [("%s 의 %d번째 원소" % (cell, i), x) for i, x in enumerate(got, 1)]
+
+    table = [re.sub(r"\[\]$", "", c) for c in doc_column(RESULT_DOC, "칸")]
+    for c in table:
+        if c not in body:
+            bad(c, "(칸 없음)", "run-result-format.md 3장 표의 %s 줄대로 적은 값" % c)
+    for c in body:
+        if c not in table:
+            bad(c, body[c], "(칸 없음). run-result-format.md 3장 표에 없는 칸이라 뺀다")
+    have = [c for c in table if c in body]
+    for c, when, want, said in FIXED_CELLS:
+        if c in have and when(body) and body[c] != want:
+            bad(c, body[c], said)
+    if "reached" in have:
+        text("reached", body["reached"], "글자. 걸음을 열지 않는 실행은 빈 글자")
+    pair = undone_pair(body, have)
+    if "stop_reason" in have and cells("stop_reason", body["stop_reason"], REASON_CELLS):
+        reason = body["stop_reason"]
+        done, waits = (body["status"] == s and pair is None for s in (DONE, WAITING))
+        codes = doc_column(STOP_DOC, "코드")
+        if done:
+            for c, want in (("code", None), ("message_ko", DONE_MESSAGES[body["mode"]]), ("detail", "")):
+                if reason[c] != want:
+                    bad("stop_reason.%s" % c, reason[c], want)
+        elif waits and reason["code"] != ANSWER_WAIT:
+            bad("stop_reason.code", reason["code"], ANSWER_WAIT)
+        elif pair and pair.codes:
+            if reason["code"] not in pair.codes:
+                bad("stop_reason.code", reason["code"], pair.code_want)
+        elif reason["code"] not in codes:
+            bad("stop_reason.code", reason["code"], "stop-catalog.md 1장 표의 코드 가운데 하나. %s" % ", ".join(codes))
+        if not done and text("stop_reason.detail", reason["detail"]) and waits and not reason["detail"].endswith(".json"):
+            bad("stop_reason.detail", reason["detail"], "기다리는 멈춤 질문 파일 이름(<이름>-멈춤-<표지>-<회차>.json)")
+        if not done and text("stop_reason.message_ko", reason["message_ko"], "사람용 한 줄"):
+            if not reason["message_ko"].strip():
+                bad("stop_reason.message_ko", reason["message_ko"], "사람용 한 줄")
+            elif pair and reason["message_ko"].strip().rstrip(".") in DONE_MESSAGES.values():
+                bad("stop_reason.message_ko", reason["message_ko"], UNDONE_MESSAGE % reason["message_ko"].strip().rstrip("."))
+            shown("stop_reason.message_ko", reason["message_ko"])
+    if "ignored_sections" in have:
+        for where, x in items("ignored_sections"):
+            text(where, x, "절 이름 글자")
+    for c, roles in (("outputs", [r for r, _ in ROLES]), ("work_outputs", WORK_ROLES)):
+        if c in have and cells(c, body[c], roles):
+            for role in roles:
+                absolute("%s.%s" % (c, role), body[c][role])
+    if "output_record" in have:
+        absolute("output_record", body["output_record"])
+    if "moved" in have:
+        for where, x in items("moved"):
+            cells(where, x, MOVED_CELLS)
+    if "counts" in have and cells("counts", body["counts"], COUNT_CELLS):
+        for c in COUNT_CELLS:
+            if type(body["counts"][c]) is not int:
+                bad("counts.%s" % c, body["counts"][c], "정수")
+    if "next" in have:
+        codes = doc_column(RESULT_DOC, "코드")
+        for where, x in items("next"):
+            if not cells(where, x, NEXT_CELLS):
+                continue
+            if x["action"] not in codes:
+                bad(where + " action", x["action"], "run-result-format.md 2장 행동 코드 가운데 하나. %s" % ", ".join(codes))
+            for c in ("label", "condition", "command"):
+                if text("%s %s" % (where, c), x[c]) and c != "command":
+                    shown("%s %s" % (where, c), x[c])
+            if x["label"] == "":
+                bad(where + " label", "", "사람에게 보일 한 줄")
+            if not isinstance(x["args"], dict):
+                bad(where + " args", x["args"], "행동에 넘길 인자 객체. 없으면 {}")
+    if "leftovers" in have:
+        for where, x in items("leftovers"):
+            if cells(where, x, LEFTOVER_CELLS):
+                text(where + " role", x["role"])
+                if not (isinstance(x["path"], str) and os.path.isabs(x["path"])):
+                    bad(where + " path", x["path"], "/로 시작하는 작업 폴더 절대 경로")
+                text(where + " edition", x["edition"], "'1차'처럼 적은 글자")
+                if type(x["usable"]) is not bool:
+                    bad(where + " usable", x["usable"], "true 나 false")
+    for c in NUMBER_CELLS:
+        for fault in number_cell_faults(c, body[c], body["mode"]) if c in have else ():
+            bad(*fault)
+    for fault in pair.faults if pair else ():
+        bad(*fault)
+    if "resume_from" in have and not isinstance(body["resume_from"], (str, type(None))):
+        bad("resume_from", body["resume_from"], "글자나 null")
+    if "self_repairs" in have:
+        items("self_repairs")
+    if "elapsed" in have and (type(body["elapsed"]) is not int or body["elapsed"] < 0):
+        bad("elapsed", body["elapsed"], "초 단위 정수")
+    return faults
+
+
+class UndonePair(typing.NamedTuple):
+    """해결·삭제 표기가 멈춘 호출의 결과와 끝난 상태의 짝을 어긴 곳."""
+    faults: list        # [(칸, 적힌 값, 맞는 값)]. 번호마다의 결과, 빈 두 칸, status
+    codes: tuple        # 맞는 stop_reason.code 들. 비었으면 짝으로 보지 않고 멈춤 목록의 코드인지만 본다
+    code_want: str      # stop_reason.code 의 맞는 값 글
+
+
+def undone_pair(body, have):
+    """받은 번호를 하나도 처리하지 못한 해결·삭제 표기(두 칸의 원소가 모두 「못 풂」·「못 지움」)와 받을 수 없는 번호로 거절한 멈춤
+    코드(DROP_REFUSED·RESOLVE_REFUSED)의 짝(run-result-format.md 3장, 작업목록 48-1·48-3). 그런 호출이 아니면 None 이다.
+    번호를 하나도 처리하지 못한 호출은 스크립트가 멈춘 호출이라 완료·멈춤 대기가 아니고, '입력 필요'면 코드는 UNDONE_CODES 가운데
+    하나다. 「틀린 번호가 섞여 …」 까닭이 있거나 거절 코드를 적은 호출은 거절한 호출이라 '입력 필요'이고 번호를 모두 못 한 결과로
+    적는다."""
+    reason = body["stop_reason"] if isinstance(body.get("stop_reason"), dict) else {}
+    code, status = reason.get("code"), body["status"]
+    if body["mode"] != "--note":    # 두 칸에 원소가 있으면 number_cell_faults 가 빈 목록으로 고치라고 한다
+        return UndonePair([("stop_reason.code", code, "멈춘 까닭의 코드. %s 는 해결·삭제 표기를 받는 --note 만 낸다" % code)], (), "") \
+            if code in REFUSED and status != DONE else None
+    items = [(c, i, x) for c in NUMBER_CELLS if c in have and isinstance(body[c], list)
+             for i, x in enumerate(body[c], 1) if isinstance(x, dict)]
+    not_run = any(x.get("reason") == NOT_RUN for _, _, x in items)
+    stopped = bool(items) and all(x.get("result") == NUMBER_CELLS[c].undone for c, _, x in items)
+    refused = code in REFUSED and status != DONE      # 완료면 code 를 null 로 고치라는 완료 글 검사가 먼저다
+    if not (stopped or not_run or refused):
+        return None
+    faults = []
+    if not_run or refused:
+        why = "「%s」 까닭이 있는 호출은" % NOT_RUN if not_run else "멈춤 코드가 %s 인 호출은" % code
+        for c, i, x in items:
+            undone = NUMBER_CELLS[c].undone
+            if x.get("result") != undone:
+                faults.append(("%s 의 %d번째 원소 result" % (c, i), x.get("result"),
+                               "「%s」. %s 받은 번호를 모두 「%s」으로 적는다" % (undone, why, undone)))
+        if not items:
+            faults.append(("hold_results", body.get("hold_results"), "받은 번호를 모두 「못 풂」으로 적은 목록(계획 No.는 plan_results 에 "
+                           "「못 지움」으로 적는다). %s 는 %s가 받은 번호를 거절한 멈춤이다. 스크립트 detail 「보류 처리 결과」·「계획 취소 결과」를 "
+                           "옮긴다" % (code, REFUSED[code])))
+    if (not_run or refused) and status != INPUT_NEEDED:
+        faults.append(("status", status, "'%s'. %s 받을 수 없는 번호로 호출 전체를 거절한 입력 쪽 멈춤이다(stop-catalog.md 3장 종료 코드 "
+                       "2)" % (INPUT_NEEDED, code + " 는" if refused else "「%s」 까닭이 있는 호출은" % NOT_RUN)))
+    elif stopped and status in (DONE, WAITING):
+        faults.append(("status", status, "'%s'. 받은 번호를 모두 「못 풂」·「못 지움」으로 적은 호출은 해결·삭제 표기가 멈춘 호출이라 완료나 "
+                       "멈춤 대기가 아니다. 받을 수 없는 번호로 거절했거나 파일을 읽지 못했으면 '%s'이고, 형식 어긋남이 두 번 걸렸으면 "
+                       "'실패(스킬 쪽)'다" % (INPUT_NEEDED, INPUT_NEEDED)))
+    codes, headed = (), None
+    if (stopped or not_run) and status in (INPUT_NEEDED, DONE, WAITING):   # 실패·중단으로 끝난 멈춤은 그 까닭의 코드를 적는다
+        codes = UNDONE_CODES["plan_results" if any(c == "plan_results" for c, _, _ in items) else "hold_results"]
+        codes = tuple(c for c in codes if c in REFUSED or not not_run)
+        heads = {c for c, head in REFUSED_HEAD.items() for _, _, x in items if str(x.get("reason") or "").startswith(head)}
+        if len(heads) == 1 and heads <= set(codes):
+            codes = tuple(heads)
+            headed = "까닭 글이 「%s」로 시작해 %s가 받은 번호를 거절한 호출이다" % (REFUSED_HEAD[codes[0]], REFUSED[codes[0]])
+    said = "; ".join("%s 는 %s" % (c, UNDONE_SAYS[c]) for c in codes)
+    want = ("'%s'. %s" % (codes[0], headed or "「%s」 까닭이 있어 받은 번호를 거절한 호출이다" % NOT_RUN if not_run else headed or said)
+            if len(codes) == 1 else
+            "%s 가운데 하나. 받은 번호를 하나도 처리하지 못하고 '%s'로 끝난 해결·삭제 표기의 코드다(%s)"
+            % ("·".join("'%s'" % c for c in codes), INPUT_NEEDED, said))
+    return UndonePair(faults, codes, want)
+
+
+def number_cell_faults(cell, items, mode):
+    """번호마다의 결과 칸 cell 이 규칙과 다른 곳 [(칸, 적힌 값, 맞는 값)]. 맞는 값 글은 그 자리에 적을 값을 짚는다."""
+    rule = NUMBER_CELLS[cell]
+    no = rule.keys[0]
+    if not isinstance(items, list):
+        return [(cell, items, "목록. 해결·삭제 표기가 없는 호출은 빈 목록")]
+    if items and mode != "--note":
+        return [(cell, items, "빈 목록. 원소는 해결·삭제 표기를 받는 --note 에만 둔다")]
+    out = []
+    for i, x in enumerate(items, 1):
+        where = "%s 의 %d번째 원소" % (cell, i)
+        if not isinstance(x, dict) or set(x) != set(rule.keys):
+            out.append((where, x, "칸이 %s 인 객체" % "·".join(rule.keys)))
+            continue
+        if not rule.is_number(x[no]):
+            out.append(("%s %s" % (where, no), x[no], rule.form))
+        if "status" in x and not (x["status"] is None or isinstance(x["status"], str)):
+            out.append(("%s status" % where, x["status"], "호출 뒤 요청 상태 글자. 요청서에 없는 번호면 null"))
+        if x["result"] not in rule.words:
+            out.append(("%s result" % where, x["result"], "「%s」 가운데 하나" % "」·「".join(rule.words)))
+        elif x["result"] in rule.status_of and x["status"] != rule.status_of[x["result"]]:
+            out.append(("%s status" % where, x["status"], "'%s'. 결과가 「%s」인 번호의 호출 뒤 요청 상태다" % (
+                rule.status_of[x["result"]], x["result"])))
+        told = isinstance(x["reason"], str) and x["reason"] != ""
+        if x["result"] == rule.undone and not told:
+            out.append(("%s reason" % where, x["reason"], "못 한 까닭 한 줄. 결과가 「%s」이다" % rule.undone))
+        elif x["result"] != rule.undone and x["reason"] is not None:
+            out.append(("%s reason" % where, x["reason"], "null. 결과가 「%s」이 아니다" % rule.undone))
+    numbers = [x[no] for x in items if isinstance(x, dict) and no in x]
+    if not out and numbers != sorted(set(numbers), key=rule.order):
+        want = sorted(set(numbers), key=rule.order)
+        out.append((cell, numbers, "번호가 %s 인 목록. %s 차례로 놓고 같은 번호를 겹쳐 적지 않는다" % (
+            json.dumps(want, ensure_ascii=False), rule.form.split("(")[0])))
+    return out
+
+
+def received_faults(body, received):
+    """해결·삭제 표기가 받은 번호 received({칸: 번호 목록})와 두 칸에 적힌 번호가 다른 곳(작업목록 47-4-3). 번호를 하나도 받지 않았으면 두
+    칸이 모두 비어 있어야 한다."""
+    faults = []
+    for cell, rule in NUMBER_CELLS.items():
+        written, want = [x[rule.keys[0]] for x in body.get(cell) or []], sorted(set(received[cell]), key=rule.order)
+        if written != want:
+            said = ("번호가 %s 인 목록. 이 호출의 해결·삭제 표기가 받은 번호를 빠짐없이 차례대로 적는다" % json.dumps(want, ensure_ascii=False)
+                    if want else "빈 목록. 'result-check'에 받은 번호를 주지 않았다")
+            faults.append({"칸": cell, "적힌 값": written, "맞는 값": said + ". 받은 번호가 다르면 'result-check'에 '--id'와 '--plan'으로 "
+                                                                      "다시 준다"})
+    return faults
 
 
 class Parser(argparse.ArgumentParser):
@@ -1187,8 +1534,9 @@ def result_round(work, name, mode, status):
     return last + 1, "산출물을 내기 전에 끝나 작업 폴더의 마지막 차수에 1을 더한 차수"
 
 
-def check_result(path):
-    """끝 검사. 쓴 실행 결과 파일의 mode·status 와 그 폴더로 번호를 다시 정해 파일 이름의 번호와 견준다."""
+def check_result(path, ids=(), plans=()):
+    """끝 검사. 쓴 실행 결과 파일의 칸이 실행 결과 서식과 같은지, 해결·삭제 표기가 받은 번호(ids·plans)가 빠짐없이 적혔는지 보고,
+    mode·status 와 그 폴더로 번호를 다시 정해 파일 이름의 번호와 견준다."""
     path = os.path.abspath(path)
     m = RESULT_NAME.fullmatch(nfc(os.path.basename(path)))
     if m is None:
@@ -1203,13 +1551,20 @@ def check_result(path):
         raise ResultMisnamed("실행 결과 파일의 mode·status 가 네 명령과 여섯 상태의 값이 아니다. 안내 호출과 FOLDER_INPUT 으로 "
                              "거절한 실행의 실행 결과 파일은 이 검사가 받지 않는다",
                              {"실행 결과 파일": path, "mode": mode, "status": status})
+    faults = result_faults(body)
+    if not any(x["칸"].split(" ")[0] in NUMBER_CELLS for x in faults):
+        faults += received_faults(body, {"hold_results": ids, "plan_results": plans})
+    if faults:
+        raise ResultCellsWrong("실행 결과 파일에서 칸 %d곳이 실행 결과 서식과 다르다. %s" % (len(faults), " / ".join(
+            "%d) %s 칸의 맞는 값은 %s" % (i, x["칸"], "빈 글자" if x["맞는 값"] == "" else "null" if x["맞는 값"] is None else x["맞는 값"])
+            for i, x in enumerate(faults, 1))), {"실행 결과 파일": path, "고칠 칸": faults})
     work, name, written = os.path.dirname(path), m.group(1), int(m.group(2))
     n, why = result_round(work, name, mode, status)
     if n != written:
         raise ResultMisnamed("실행 결과 파일 번호 %d차가 규칙의 %d차와 다르다" % (written, n),
                              {"실행 결과 파일": path, "mode": mode, "status": status, "적힌 차수": written, "맞는 차수": n,
                               "맞는 이름": result_file(work, name, n), "까닭": why})
-    return {"code": None, "passed": True, "message_ko": "실행 결과 파일 번호가 규칙과 맞다", "file": path, "round": n, "까닭": why}
+    return {"code": None, "passed": True, "message_ko": "실행 결과 파일의 번호와 칸이 규칙과 맞다", "file": path, "round": n, "까닭": why}
 
 
 # ── 명령줄 ─────────────────────────────────────────────────────────────────────
@@ -1237,6 +1592,8 @@ def build_parser():
     r.add_argument("--status", required=True, choices=RESULT_STATUSES)
     e = sub.add_parser("result-check", help="쓴 실행 결과 파일의 번호가 규칙과 맞는지 본다")
     e.add_argument("file", metavar="<실행 결과 파일>")
+    e.add_argument("--id", type=int, action="append", default=[], metavar="<ID>", help="해결·삭제 표기가 받은 요청 ID. 번호마다 거듭 쓴다")
+    e.add_argument("--plan", action="append", default=[], metavar="<P-n>", help="삭제 표기가 받은 계획 No. 번호마다 거듭 쓴다")
     return ap
 
 
@@ -1277,7 +1634,10 @@ def run(argv):
         return {"code": None, "message_ko": "실행 결과 파일 이름을 정했다", "file": result_file(work, name, n), "round": n,
                 "mode": mode, "status": args.status, "까닭": why}
     if args.cmd == "result-check":
-        return check_result(args.file)
+        bad = [x for x in args.plan if not PLAN_NO.fullmatch(x)]
+        if bad:
+            raise Stop("인자를 읽지 못했다: '--plan' 은 P-<숫자> 를 받는다(%s)" % ", ".join(bad))
+        return check_result(args.file, args.id, args.plan)
     work = os.path.abspath(args.work)
     rec = check_record(work, args.name)
     out = os.path.join(os.path.dirname(work), os.path.basename(os.path.normpath(os.path.join(work, rec["output_dir"]))))

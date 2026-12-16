@@ -1315,7 +1315,8 @@ def compare(prev, current, rules, skipped, basis, leave):
 
     분류는 네 걸음이다. ① 이번에 검사가 미수행인 규칙의 지적을 앞·이번 모두 빼고 앞 지적을 확인 불가로
     ② 남은 지적을 열쇠로 짝지어 유지(CQS 는 필수 여부가 바뀐 짝을 기준 변경으로) ③ 짝이 없는 지적에
-    판본·필수 CQ 기준 때문의 기준 변경 ④ 나머지를 해소·신규로. 같은 열쇠가 앞 m건·이번 n건이면 min(m, n)건을 짝짓는다.
+    판본 때문의 기준 변경과, 이번 지적에만 필수 CQ 기준 때문의 기준 변경 ④ 나머지를 해소·신규로. 앞 CQS-06 은 사람이 CQ 문서에
+    등급을 밝혀야만 없어지므로 필수 CQ 기준이 바뀐 차수에도 해소다(작업목록 47-5-10, 결정 385). 같은 열쇠가 앞 m건·이번 n건이면 min(m, n)건을 짝짓는다.
     {행: [(분류, 규칙, 위치, 앞 결과, 이번 결과, 비고)], 건수: {분류: n}, 주석: [줄]} 을 돌려준다.
     """
     current = list(current) + [("Info-%d" % k, f) for k, f in enumerate(leave, 1)]
@@ -1395,8 +1396,6 @@ def compare(prev, current, rules, skipped, basis, leave):
             kind, why = "기준 변경", "규칙을 쓰지 않게 됨"
         elif now["등급"] != f["등급"]:
             kind, why = "기준 변경", "등급이 바뀜(%s → %s)" % (f["등급"], now["등급"])
-        elif rule == "CQS-06" and basis_changed:
-            kind, why = "기준 변경", "필수 CQ 기준이 바뀜"
         else:
             kind, why = "해소", NONE
         rows.append((kind, rule, f["위치"], no, NONE, why))
@@ -1622,6 +1621,8 @@ def report(args, rules, critical, major, leave, unchecked, counted, info, cmp):
         if not value:
             print("경고: 검증 리포트 문서 정보 표에 '%s' 행이 없다" % key, file=sys.stderr)
             value = "확인 필요(검증 리포트 문서 정보 표에 없음)"
+        if key in dri.DEFAULT_GUIDES and value.endswith(dri.SKILL_DEFAULT):     # 옛 리포트의 「`<경로>`, 스킬 기본」
+            value = dri.SKILL_DEFAULT
         p.append("| %s | %s |" % (key, esc(value)))
     if args.design_report:      # --design-report 를 주지 않으면 표에 옮긴 경로뿐이다
         p += [""] + dri.INPUT_BLOCK.render([(DESIGN_REPORT_KEY, cf.file_hash(args.design_report))])

@@ -130,6 +130,7 @@ def r_cq_spec(rep, res, args):
 
 
 def v_cq_rows(rep, res, args):
+    cdr.check_row_numbers(rep, res, "5.1", "5.4")
     spec = _spec_rows(rep)
     items = _items(rep, res, count=True)
     if spec is None or items is None:
@@ -267,6 +268,7 @@ def c_condition_binding(rep, res, args):
 
 
 def c_concept_cqs(rep, res, args):
+    cdr.check_row_numbers(rep, res, "6.1")
     if cdr.has_cq_spec(rep):
         cdr.check_cq_refs(rep, res, sections=("6.1",))
     og.check_concept_cqs(rep, res)
@@ -383,9 +385,20 @@ def l_condition_paths(rep, res, args):
 
 
 def l_relations(rep, res, args):
+    cdr.check_row_numbers(rep, res, "7")
     pg.check_relation_types(rep, res)
     if cdr.has_cq_spec(rep):
         cdr.check_cq_refs(rep, res, sections=("7",))
+
+
+def p_properties(rep, res, args):
+    cdr.check_row_numbers(rep, res, "6.4")
+    pg.check_property_rows(rep, res)
+
+
+def l_record(rep, res, args):
+    cdr.check_row_numbers(rep, res, "6.5")
+    og.check_record(rep, res, ("관계", "연결 키"), shape=False)
 
 
 def l_link_props(rep, res, args):
@@ -553,7 +566,8 @@ CHECKS = (
           "상대 경로는 작업 폴더 기준으로 열린다",
           lambda rep, res, args: cdr.check_input_hashes(rep, res, skip=cdr.skill_default_labels(rep))),
     Check("values", "verify", "V-CQ행", "4절 CQ마다 5.1절 행과 5.4절 행",
-          "9.1절 '이번 범위에서 제외된 CQ' 밖의 4절 CQ가 5.1절과 5.4절에 빠짐없이 있다", v_cq_rows),
+          "9.1절 '이번 범위에서 제외된 CQ' 밖의 4절 CQ가 5.1절과 5.4절에 빠짐없이 있다. 두 절의 No.가 표 차례대로 1부터 빈 번호 "
+          "없이 이어진다", v_cq_rows),
     Check("values", "verify", "V-분해칸", "5.4절 쓰임·요소 종류",
           "쓰임은 `조건`·`답`, 요소 종류는 `대상`·`값`·`잇는 값` 가운데 하나다. CQ마다 `답` 항목이 하나 이상 있다. "
           "값 하나를 답으로 내는 항목은 `답`·`값` 이다", v_item_cells),
@@ -570,7 +584,8 @@ CHECKS = (
           "조건 낱말이나 그 끝 낱말들이 6.1절 개념 이름이면, 또는 같은 조건 낱말의 다른 조건 항목을 한 개념의 식별 속성으로 "
           "실현했으면 묶은 개념이 그 개념이다. 표시한 행의 조건 낱말은 개념 이름도 아니고 한 개념의 식별 속성으로 실현한 "
           "낱말도 아니며, 같은 조건 낱말의 조건 항목은 모두 표시를 달거나 모두 달지 않는다", c_condition_binding),
-    Check("concepts", "verify", "C-근거CQ", "6.1절 근거 CQ", "4절 번호를 가리킨다", c_concept_cqs),
+    Check("concepts", "verify", "C-근거CQ", "6.1절 근거 CQ와 No.",
+          "4절 번호를 가리킨다. No.가 표 차례대로 1부터 빈 번호 없이 이어진다", c_concept_cqs),
     Check("concepts", "verify", "C-정의근거", "6.1절 정의 근거", "칸이 차고 정한 표기를 따른다",
           _plain(pg.check_concept_basis)),
     Check("concepts", "verify", "C-원천기록", "6.5절 원천 참고 기록의 절 모양과 개념 행",
@@ -583,8 +598,8 @@ CHECKS = (
     Check("properties", "verify", "P-실현", "5.4절 `값` 항목의 실현", "`<개념> · <속성>` 이고 6.4절에 그 행이 있다",
           p_realized),
     Check("properties", "verify", "P-속성제약", "6.4절 칸과 닫힌 값, 밝힌 속성마다 6.4절 행",
-          "5.1 사용 속성, 6.1 식별 속성, 6.3절이 밝힌 속성까지 본다. 연결 속성은 `L-연결속성` 이 본다",
-          _plain(pg.check_property_rows)),
+          "5.1 사용 속성, 6.1 식별 속성, 6.3절이 밝힌 속성까지 본다. 연결 속성은 `L-연결속성` 이 본다. 6.4절 No.가 표 차례대로 "
+          "1부터 빈 번호 없이 이어진다", p_properties),
     Check("properties", "verify", "P-식별속성", "6.1절 식별 속성", "`_check_identifiers` 와 같다",
           _plain(og.check_identifiers)),
     Check("properties", "verify", "P-추가속성", "6.3절 요구 근거", "원천 역할 문서가 아니다", _plain(og.check_added_props)),
@@ -598,8 +613,9 @@ CHECKS = (
           "항목과 그 실현 관계",
           "묶은 개념에서 그 CQ의 답 개념(`답` 항목 가운데 대상·값의 묶은 개념)까지 `잇는 값` 항목의 두 개념과 실현 관계의 "
           "출발·도착으로 이어진다. 5.1절 응답 경로가 `경로 없음`인 CQ는 보지 않는다", l_condition_paths),
-    Check("relations", "verify", "L-관계", "7절 관계유형·뜻 근거·근거 CQ",
-          "`_check_relations` 와 같고, 7절 근거 CQ가 4절 번호를 가리킨다", l_relations),
+    Check("relations", "verify", "L-관계", "7절 No.·관계유형·뜻 근거·근거 CQ",
+          "`_check_relations` 와 같고, 7절 근거 CQ가 4절 번호를 가리킨다. No.가 표 차례대로 1부터 빈 번호 없이 이어진다",
+          l_relations),
     Check("relations", "verify", "L-방향", "7절 방향과 5.1절 응답 경로", "`_check_directions` 와 같다",
           _plain(pg.check_directions)),
     Check("relations", "verify", "L-짝", "7절에서 같은 연결(두 개념과 두 연결 속성)을 잇는 관계(짝 관계)",
@@ -614,9 +630,8 @@ CHECKS = (
     Check("relations", "verify", "L-홉수", "5.1절 홉 수 상한·상한 처리", "`_check_hops` 와 같다", l_hops),
     Check("relations", "verify", "L-연결근거", "7절 연결 키의 근거", "`check_join_sources` 와 같다",
           _cdr("check_join_sources")),
-    Check("relations", "verify", "L-원천기록", "6.5절 관계·연결 키 행",
-          "`_check_record` 가운데 관계·연결 키 행을 보는 부분과 같다",
-          lambda rep, res, args: og.check_record(rep, res, ("관계", "연결 키"), shape=False)),
+    Check("relations", "verify", "L-원천기록", "6.5절 관계·연결 키 행, 6.5절 No.",
+          "`_check_record` 가운데 관계·연결 키 행을 보는 부분과 같다. No.가 표 차례대로 1부터 빈 번호 없이 이어진다", l_record),
     Check("review", "verify", "W-건수", "2절 건수 행", "센 수와 같다", _cdr("check_summary_counts")),
     Check("review", "verify", "W-CQ확인값", "4절 CQ 확인 값 묶음",
           "쓰지 않고 다시 계산해 묶음과 견준다. 묶음이 없으면 견주지 않는다", w_cq_values),
