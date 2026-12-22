@@ -66,7 +66,7 @@ Contract = collections.namedtuple("Contract", "steps boundaries stop_marks cells
 
 Table = collections.namedtuple("Table", "heading head")
 STEPS = Table("### 1.1 걸음", ("원문자", "걸음 식별자", "쓰는 차수·모드", "done[] 비움", "문구", "읽는 것", "쓰는 것",
-                              "출구 관문", "경계 멈춤", "이어 갈 때 다시 읽는 것"))
+                              "단계 끝 검사", "단계 사이 멈춤", "이어 갈 때 다시 읽는 것"))
 STOPS = Table("### 1.3 멈춤 표지", ("표지", "뜻"))
 READS = Table("### 1.4 걸음마다 읽을 참고 문서", ("걸음·멈춤", "문서", "절", "읽는 때"))
 WHOLE, HEAD_ONLY = "전체", "(하위 절 앞까지)"   # 1.4절 「절」 칸의 문서 전체와, 머리글 아래 첫 하위 머리글 앞까지
@@ -76,7 +76,7 @@ CELLS = Table("### 2.1 칸마다 소유 걸음", ("절", "칸", "소유 걸음",
 SECTIONS = Table("### 2.2 절마다 채우는 단계", ("절", "설계 단계 판(⑥에서 보임)", "채우는 단계", "검증 뒤 판에서 하는 일"))
 
 Region = collections.namedtuple("Region", "name doc table columns")
-CHECKS = Region("출구 관문 검사 목록", DOC, None, None)   # 표가 아니라 stage_gate.py 의 검사 목록에서 그린다
+CHECKS = Region("단계 끝 검사 목록", DOC, None, None)   # 표가 아니라 stage_gate.py 의 검사 목록에서 그린다
 REGIONS = (Region("진행 표지 표", os.path.join("references", "dialog-output.md"), STEPS, 5),
            Region("절별 채우는 단계 표", os.path.join("references", "design-report-format.md"), SECTIONS, 4),
            CHECKS)
@@ -139,9 +139,9 @@ def read_steps(rows):
         if clear not in (ALWAYS, NEVER, ON_NEW_ROUND):
             raise TableMismatch("걸음 표 'done[] 비움' 칸 값이 정한 셋 밖이다: %s" % clear)
         if gate not in (NO_GATE, GATE % key):
-            raise TableMismatch("걸음 표 '출구 관문' 칸이 '%s'이나 '%s'가 아니다: %s" % (NO_GATE, GATE % key, gate))
+            raise TableMismatch("걸음 표 '단계 끝 검사' 칸이 '%s'이나 '%s'가 아니다: %s" % (NO_GATE, GATE % key, gate))
         if pause not in (PAUSABLE, NOT_PAUSABLE):
-            raise TableMismatch("걸음 표 '경계 멈춤' 칸 값이 '%s'·'%s' 밖이다: %s" % (PAUSABLE, NOT_PAUSABLE, pause))
+            raise TableMismatch("걸음 표 '단계 사이 멈춤' 칸 값이 '%s'·'%s' 밖이다: %s" % (PAUSABLE, NOT_PAUSABLE, pause))
         seen.add(key)
         steps.append(Step(mark, key, modes, clear, phrase, reads, writes, None if gate == NO_GATE else gate,
                           pause == PAUSABLE, reread))
@@ -152,12 +152,12 @@ def read_boundaries(steps):
     """생성 걸음(출구 관문이 있는 걸음) 가운데 이웃한 두 걸음 사이의 경계."""
     made = [s for s in steps if s.gate]
     if "".join(s.mark for s in made) != MARKS:
-        raise TableMismatch("출구 관문이 있는 걸음(생성 걸음)의 원문자가 ①~⑧ 차례로 하나씩이 아니다: %s"
+        raise TableMismatch("단계 끝 검사가 있는 걸음(생성 걸음)의 원문자가 ①~⑧ 차례로 하나씩이 아니다: %s"
                             % " ".join("%s %s" % (s.mark, s.key) for s in made))
     after_first = {s.key for s in made[1:]}
     wrong = [s.key for s in steps if s.pausable != (s.key in after_first)]
     if wrong:
-        raise TableMismatch("걸음 표 '경계 멈춤' 칸이 경계와 맞지 않다. '%s'은 첫 생성 걸음을 뺀 생성 걸음에만 적는다: %s"
+        raise TableMismatch("걸음 표 '단계 사이 멈춤' 칸이 경계와 맞지 않다. '%s'은 첫 생성 걸음을 뺀 생성 걸음에만 적는다: %s"
                             % (PAUSABLE, ", ".join(wrong)))
     return tuple(Boundary(a.key, b.key, a.gate) for a, b in zip(made, made[1:]))
 

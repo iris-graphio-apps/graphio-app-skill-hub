@@ -110,6 +110,10 @@ next[].action 이 2장 표의 코드인지, 완료의 message_ko 가 명령마�
 「고칠 칸」의 맞는 값은 그 자리에 적을 값을 짚는다. 해결·삭제 표기가 받은 번호는 --id(요청
 ID)와 --plan(계획 No.)으로 받아 hold_results·plan_results 에 빠짐없이 있는지 견준다. 두 칸 가운데 하나라도 비지 않았는데 번호를 받지
 않았거나, 받은 번호와 적힌 번호가 다르면 「고칠 칸」에 넣는다(작업목록 47-4-3).
+통과하면 결과 보고 차례 1 의 산출물 표를 그려 「산출물 표」(줄 목록)와 「산출물 표 종류」로 낸다(output_table, 작업목록 47-5-4-1).
+작업 폴더를 정한 inputs.json 의 env 가 app 이면 「앱 실행」 표(문서 이름과 차수만, 경로 없음)이고, 아니면 「대화 실행」 표(작업
+폴더 원본 경로, 완료면 출력 폴더 사본과 두 폴더 경로)다. 문서는 work_outputs 에서 명령마다 정한 차례(MAIN_ORDER·VERIFY_ORDER·
+FIX_ORDER, --note 는 수정 요청서·계획서와 두 보기)로 고르고, 차수는 파일 이름의 -<N>차(없으면 1차)다. 모델은 이 줄을 고치지 않고 옮긴다.
 
 출력: 표준 출력에 JSON 하나. 통과하면 code null, message_ko 와 결과 칸이고, 거절·멈춤이면 code·message_ko·
 model_hint·detail 이다. where 가 폴더를 정한 뒤 EXTERNAL_DESIGN_CHANGE 로 멈추면 통과 결과와 같은 work_dir·output_dir·
@@ -235,8 +239,9 @@ class ResultCellsWrong(Stop):
     """끝 검사(result-check)에서 실행 결과 파일의 칸이 실행 결과 서식(references/run-result-format.md 3장)과 다르다(작업목록 47-5-9)."""
     exit, code = 1, "GATE_FAILED"
     hint = ("detail 「고칠 칸」의 칸마다 「맞는 값」대로 고쳐 같은 파일에 다시 쓰고 'result-check'를 다시 부른다. 칸의 뜻은 "
-            "references/run-result-format.md 3장 표에 있다. outputs·output_record·moved 는 'publish_outputs.py copy'나 'where'가 낸 "
-            "값을, 해결·삭제 표기를 받은 --note 의 hold_results 는 'fix_plan.py resolve'·'drop' detail 「보류 처리 결과」를, plan_results 는 "
+            "references/run-result-format.md 3장 표에 있다. outputs(출력 폴더 사본)·output_record(출력 기록 파일)·moved(옮긴 사람 수정 "
+            "파일) 는 'publish_outputs.py copy'나 'where'가 낸 값을, 해결·삭제 표기를 받은 --note 의 hold_results(보류 요청 처리 결과) 는 "
+            "'fix_plan.py resolve'·'drop' detail 「보류 처리 결과」를, plan_results(계획 처리 결과) 는 "
             "'drop' detail 「계획 취소 결과」를 그대로 옮긴다. 그 호출의 'result-check'에는 표기가 받은 번호를 '--id'와 '--plan'으로 함께 준다")
 
 
@@ -663,7 +668,12 @@ def _from_inputs(path):
         raise Stop("inputs.json 을 읽지 못했다", {"파일": path, "까닭": str(e)})
     if not isinstance(data, dict):
         raise Stop("inputs.json 이 JSON 객체가 아니다", {"파일": path})
-    base = os.path.dirname(os.path.abspath(path))
+    return _inputs_folders(data, os.path.dirname(os.path.abspath(path)))
+
+
+def _inputs_folders(data, base):
+    """inputs.json 칸(data)과 그 폴더(base)로 정한 (작업 폴더, 출력 폴더). work_dir 칸이 없으면 <output_dir>-작업 이다. 칸이 맞지
+    않으면 Stop. where·expected_out·run_env 가 같은 규칙으로 작업 폴더를 정한다(관문 51 결함 4)."""
     out = _relative(base, data.get("output_dir"), "output_dir")
     work = data.get("work_dir")
     work = _relative(base, work, "work_dir") if work is not None else out + WORK_SUFFIX
@@ -1534,6 +1544,104 @@ def result_round(work, name, mode, status):
     return last + 1, "산출물을 내기 전에 끝나 작업 폴더의 마지막 차수에 1을 더한 차수"
 
 
+# ── 거절 글의 칸 이름(작업목록 47-5-13) ─────────────────────────────────────────
+# 모델이 거절 글의 칸 이름(leftovers 등)을 진행 글에 그대로 옮겨 앱 사용자가 알아듣지 못했다(실행 232). 거절 글에서는 칸 이름
+# 뒤 괄호에 references/run-result-format.md 3장 표가 적은 뜻의 업무 이름을 붙인다. detail 「고칠 칸」의 칸 값은 그대로다
+RESULT_FIELD_NAMES = {"mode": "명령", "reached": "마친 단계", "status": "끝난 상태", "stop_reason": "멈춘 까닭",
+                      "ignored_sections": "무시한 절", "outputs": "출력 폴더 사본", "work_outputs": "작업 폴더 원본",
+                      "output_record": "출력 기록 파일", "moved": "옮긴 사람 수정 파일", "counts": "지적 건수", "next": "다음 할 일",
+                      "leftovers": "남은 산출물", "hold_results": "보류 요청 처리 결과", "plan_results": "계획 처리 결과",
+                      "resume_from": "다시 시작할 곳", "self_repairs": "스스로 고친 일", "elapsed": "걸린 시간"}
+
+
+# 3장 표의 줄 이름 「moved[]」처럼 [] 를 단 이름 뒤에 빈칸이나 글 끝이 오면 업무 이름을 [] 뒤에 붙인다(작업목록 51-4)
+BARE_FIELD = re.compile(r"(?<![A-Za-z_.(])(%s)(?:(\[\])(?=\s|$)|(?![A-Za-z_(]))"
+                        % "|".join(sorted(RESULT_FIELD_NAMES, key=len, reverse=True)))
+
+
+def cell_label(cell):
+    """「고칠 칸」의 칸 글 맨 앞 칸 이름 뒤에 업무 이름을 괄호로 붙인다(보기: 「leftovers 의 1번째 원소」 → 「leftovers(남은 산출물) 의
+    1번째 원소」). 표에 없는 칸 이름은 그대로다."""
+    m = re.match(r"([a-z_]+)", cell)
+    if not m or m.group(1) not in RESULT_FIELD_NAMES:
+        return cell
+    return "%s(%s)%s" % (m.group(1), RESULT_FIELD_NAMES[m.group(1)], cell[m.end():])
+
+
+def label_fields(text):
+    """사람용 글(message_ko)에 옮기는 맞는 값 글 안에 괄호 없이 나온 실행 결과 칸 이름 뒤에 업무 이름을 붙인다(관문 51 결함 6).
+    detail 「고칠 칸」의 「맞는 값」에는 붙이지 않는다(작업목록 51-3). 이미 괄호가 붙은 이름과 다른 낱말의
+    일부(work_outputs 의 outputs, stop_reason.code 의 code 같은 것)는 그대로다. 「(3장 moved[] 줄)」은 「(3장 moved[](옮긴 사람 수정
+    파일) 줄)」이 된다."""
+    if not isinstance(text, str):
+        return text
+    return BARE_FIELD.sub(lambda m: "%s%s(%s)" % (m.group(1), m.group(2) or "", RESULT_FIELD_NAMES[m.group(1)]), text)
+
+
+# ── 결과 보고 차례 1 의 산출물 표(작업목록 47-5-4-1) ──────────────────────────────
+# 실행 231 은 앱 실행의 마지막 말에 서버 경로 넷을 적은 산출물 표를 냈다. 규칙 문장만으로는 막지 못해, 끝 검사가 통과하면
+# 표를 그려 내고 모델은 그 줄을 고치지 않고 옮긴다. 문서 차례도 여기서 정한다
+MAIN_ORDER = ("설계 리포트", "정의 문서", "검증 리포트", "검증 분석 결과", "원천 대조 보고서")
+VERIFY_ORDER = ("정의 문서", "설계 리포트", "검증 리포트", "검증 분석 결과", "원천 대조 보고서")
+FIX_ORDER = ("수정 요청서", "수정 요청서 보기", "수정 계획서", "수정 계획서 보기", "누적 이름 대응표")
+FILE_ROUND = re.compile(r"-([1-9]\d*)차(?:-r[1-9]\d*|-외부수정)?\.(?:md|json)$")
+APP_TABLE, TALK_TABLE = "앱 실행", "대화 실행"
+TABLE_TODO = "결과 보고 첫머리의 산출물 표는 「산출물 표」의 줄을 차례대로 고치지 않고 옮긴다. 줄을 더하거나 경로를 덧붙이지 않는다"
+
+
+def run_env(work):
+    """작업 폴더를 정한 inputs.json 의 env 값. 위 폴더들 가운데 where 와 같은 규칙(work_dir 칸이 없으면 <output_dir>-작업,
+    _inputs_folders)으로 정한 작업 폴더가 이 작업 폴더인 inputs.json 의 env 이고, 그런 파일이 없거나 읽지 못하면 None 이다(대화
+    실행)."""
+    folder = os.path.dirname(os.path.abspath(work))
+    while True:
+        path = os.path.join(folder, "inputs.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = None
+        try:
+            got = _inputs_folders(data, folder)[0] if isinstance(data, dict) else None
+        except Stop:
+            got = None
+        if got is not None and same(got, work):
+            return data.get("env")
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            return None
+        folder = parent
+
+
+def file_round(path):
+    """문서 파일 이름의 차수. 이름에 '-<N>차'가 없으면 1차다(「2) 산출물」 절의 1차 이름)."""
+    m = FILE_ROUND.search(nfc(os.path.basename(path)))
+    return int(m.group(1)) if m else 1
+
+
+def output_table(body, work, app):
+    """결과 보고 차례 1 의 산출물 표 줄 목록(references/run-result-format.md 1장). 작업 폴더 원본(work_outputs)을 명령마다 정한
+    차례로 적는다. 앱 실행은 문서 이름과 차수만, 대화 실행은 경로를 적고 완료면 출력 폴더 사본과 두 폴더 경로를 잇는다.
+    적을 문서가 없으면 빈 목록이다."""
+    mode, status = body.get("mode"), body.get("status")
+    originals = body.get("work_outputs") if isinstance(body.get("work_outputs"), dict) else {}
+    copies = body.get("outputs") if isinstance(body.get("outputs"), dict) else {}
+    order = FIX_ORDER[:4] if mode == "--note" else (VERIFY_ORDER if mode == "--verify" else MAIN_ORDER) + FIX_ORDER
+    rows = [(role, originals[role]) for role in order if isinstance(originals.get(role), str) and originals[role]]
+    if not rows:
+        return []
+    if app:
+        return ["| 문서 | 차수 |", "|---|---|"] + ["| %s | %d차 |" % (role, file_round(p)) for role, p in rows]
+    cell = lambda p: p.replace("|", "\\|")  # noqa: E731
+    lines = ["| 문서 | 경로 |", "|---|---|"] + ["| %s | %s |" % (role, cell(p)) for role, p in rows]
+    done = [(role, copies[role]) for role in order if role in copies and isinstance(copies[role], str) and copies[role]] \
+        if status == "완료" and mode != "--note" else []
+    if done:
+        lines += ["| %s 사본 | %s |" % (role, cell(p)) for role, p in done]
+        lines += ["| 작업 폴더 | %s |" % cell(work), "| 출력 폴더 | %s |" % cell(os.path.dirname(done[0][1]))]
+    return lines
+
+
 def check_result(path, ids=(), plans=()):
     """끝 검사. 쓴 실행 결과 파일의 칸이 실행 결과 서식과 같은지, 해결·삭제 표기가 받은 번호(ids·plans)가 빠짐없이 적혔는지 보고,
     mode·status 와 그 폴더로 번호를 다시 정해 파일 이름의 번호와 견준다."""
@@ -1548,7 +1656,7 @@ def check_result(path, ids=(), plans=()):
         raise ResultMisnamed("실행 결과 파일을 JSON 으로 읽지 못했다", {"실행 결과 파일": path, "까닭": str(e)})
     mode, status = (body.get("mode"), body.get("status")) if isinstance(body, dict) else (None, None)
     if mode not in RESULT_MODES or status not in RESULT_STATUSES:
-        raise ResultMisnamed("실행 결과 파일의 mode·status 가 네 명령과 여섯 상태의 값이 아니다. 안내 호출과 FOLDER_INPUT 으로 "
+        raise ResultMisnamed("실행 결과 파일의 mode(명령)·status(끝난 상태) 가 네 명령과 여섯 상태의 값이 아니다. 안내 호출과 FOLDER_INPUT 으로 "
                              "거절한 실행의 실행 결과 파일은 이 검사가 받지 않는다",
                              {"실행 결과 파일": path, "mode": mode, "status": status})
     faults = result_faults(body)
@@ -1556,7 +1664,7 @@ def check_result(path, ids=(), plans=()):
         faults += received_faults(body, {"hold_results": ids, "plan_results": plans})
     if faults:
         raise ResultCellsWrong("실행 결과 파일에서 칸 %d곳이 실행 결과 서식과 다르다. %s" % (len(faults), " / ".join(
-            "%d) %s 칸의 맞는 값은 %s" % (i, x["칸"], "빈 글자" if x["맞는 값"] == "" else "null" if x["맞는 값"] is None else x["맞는 값"])
+            "%d) %s 칸의 맞는 값은 %s" % (i, cell_label(x["칸"]), "빈 글자" if x["맞는 값"] == "" else "null" if x["맞는 값"] is None else label_fields(x["맞는 값"]))
             for i, x in enumerate(faults, 1))), {"실행 결과 파일": path, "고칠 칸": faults})
     work, name, written = os.path.dirname(path), m.group(1), int(m.group(2))
     n, why = result_round(work, name, mode, status)
@@ -1564,7 +1672,9 @@ def check_result(path, ids=(), plans=()):
         raise ResultMisnamed("실행 결과 파일 번호 %d차가 규칙의 %d차와 다르다" % (written, n),
                              {"실행 결과 파일": path, "mode": mode, "status": status, "적힌 차수": written, "맞는 차수": n,
                               "맞는 이름": result_file(work, name, n), "까닭": why})
-    return {"code": None, "passed": True, "message_ko": "실행 결과 파일의 번호와 칸이 규칙과 맞다", "file": path, "round": n, "까닭": why}
+    app = run_env(work) == "app"
+    return {"code": None, "passed": True, "message_ko": "실행 결과 파일의 번호와 칸이 규칙과 맞다", "file": path, "round": n, "까닭": why,
+            "산출물 표 종류": APP_TABLE if app else TALK_TABLE, "산출물 표": output_table(body, work, app), "할 일": TABLE_TODO}
 
 
 # ── 명령줄 ─────────────────────────────────────────────────────────────────────

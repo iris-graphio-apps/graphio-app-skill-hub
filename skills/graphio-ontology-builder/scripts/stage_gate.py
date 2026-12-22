@@ -246,7 +246,7 @@ def c_condition_binding(rep, res, args):
                                                % (c.word, c.named, dri.CONDITION_UNSURE, c.named, BIND_RULE)})
             elif c.how == "식별":     # 작업목록 33-19: 식별 신호로 알아보는 낱말도 묻지 않는다
                 res.mismatches.append({"자리": "5.4절 No.%s 항목" % c.row.no,
-                                       "까닭": "조건 낱말 「%s」는 조건 항목 No.%s 에서 개념 %s 의 식별 속성으로 실현했다. 관문이 그 "
+                                       "까닭": "조건 낱말 「%s」는 조건 항목 No.%s 에서 개념 %s 의 식별 속성으로 실현했다. 단계 끝 검사가 그 "
                                                "개념을 부른 것으로 알아보므로 묻지 않고 '%s' 표시를 지우고 묶은 개념을 %s 로 둔다. %s"
                                                % (c.word, c.by, c.named, dri.CONDITION_UNSURE, c.named, BIND_RULE)})
             continue
@@ -501,7 +501,7 @@ def _gate_args(rep, args):
 def x_after_verify(rep, res, args):
     gate = _gate_args(rep, args)
     if not gate.definition:
-        raise cdr.InputStop("검증 뒤 관문에 대조할 정의 문서가 없다", detail="--definition")
+        raise cdr.InputStop("검증 분석 앞 단계 끝 검사에 대조할 정의 문서가 없다", detail="--definition")
     cdr.check_after_verify(rep, res, gate)
     cdr.check_summary_vs_log(rep, res, carry=True)
     cdr.check_pattern_basis(rep, res, "검증뒤")
@@ -637,7 +637,7 @@ CHECKS = (
           "쓰지 않고 다시 계산해 묶음과 견준다. 묶음이 없으면 견주지 않는다", w_cq_values),
     Check("review", "verify", "W-출구", "2절 설계안 확인, 12절 설계안 확인 행과 일괄 승인 행, 9.3절 행마다 `가이드:` 요청, "
           "확인할 문제가 있는 사람 관계마다 `사람 관계:` 승인 행",
-          "관문 2와 같은 판정이다. `입력-사본/` 은 지우지 않는다", w_exit),
+          "⑦ 정의 문서 쓰기 앞 단계 끝 검사와 같은 판정이다. `입력-사본/` 은 지우지 않는다", w_exit),
     Check("describe", "verify", "D-정의문서", "정의 문서",
           "파일이 있고 `check_design_doc.py --skill-made` 를 `--stats` 없이 돌린 종료 코드가 0이다", d_document),
     Check("describe", "verify", "D-대조", "설계 리포트와 정의 문서의 이름, PK, Title, 방향, `[제약]`",
@@ -649,7 +649,7 @@ CHECKS = (
           "구간으로 보지 않는다. 7절에 없는 관계, 관계유형이 쓰는 유형 밖이거나 방향이 두 값 밖인 관계, 12절에 "
           "`관계유형:<관계 이름>` 「직접 입력」 답 행이 있는 관계는 보지 않는다. 표지는 형식만 본다", d_sentences),
     Check("describe", "verify", "D-채움", "6.1절 대표 표시 속성, 10절", "'정의 문서 작성 뒤 기재'가 남지 않았다", d_filled),
-    Check("verify", "verify", "X-검증뒤", "관문 4 전체", "관문 4와 같은 판정이다", x_after_verify),
+    Check("verify", "verify", "X-검증뒤", "검증 분석 앞 단계 끝 검사 전체", "검증 분석 앞 단계 끝 검사와 같은 판정이다", x_after_verify),
     Check("verify", "verify", "X-분석", "검증 분석 결과 다시 계산하기",
           "`analyze_findings.py` 의 출력을 작업 폴더 밖 임시 폴더로 보내 판정만 받는다", x_analysis),
 )
@@ -665,7 +665,7 @@ def generation_steps(contract=None):
     steps = [s.key for s in (contract or sc.load()).steps if s.gate]
     lost = sorted({k for c in CHECKS for k in (c.first, c.last)} - set(steps))
     if lost:
-        raise sc.TableMismatch("출구 관문 검사 목록의 걸음이 단계 계약 표의 생성 걸음에 없다: %s" % ", ".join(lost))
+        raise sc.TableMismatch("단계 끝 검사 목록의 걸음이 단계 계약 표의 생성 걸음에 없다: %s" % ", ".join(lost))
     return steps
 
 
@@ -726,7 +726,7 @@ def pause_file(report, gate, after, nxt, work, name):
     cdr.check_cells(res, data)
     cdr.check_boundary(res, data)
     if res.blocked():
-        raise RuntimeError("경계 멈춤 파일 칸이 멈춤 질문 파일 검사를 지나지 못했다: %s" % json.dumps(
+        raise RuntimeError("단계 사이 멈춤 파일 칸이 멈춤 질문 파일 검사를 지나지 못했다: %s" % json.dumps(
             {"빠짐": res.missing, "어긋남": res.mismatches}, ensure_ascii=False))
     cdr.fill_accept(rep, data)
     data["text_md"] = cdr.render_stage6(rep, data)
@@ -949,7 +949,7 @@ def verdict_json(v):
 
 
 def print_human(v):
-    print("출구 관문 %s: %s. 다음 걸음 %s" % (v.step, "통과" if v.passed else "걸림", v.next or "없음"))
+    print("단계 끝 검사 %s: %s. 다음 걸음 %s" % (v.step, "통과" if v.passed else "걸림", v.next or "없음"))
     print("돈 검사 %d개: %s" % (len(v.checks), ", ".join(v.checks)))
     for f in v.failed:
         print("걸린 검사 %s" % f.check)
@@ -968,7 +968,7 @@ def fail_out(as_json, code, name, message):
 
 
 def parse_args(argv):
-    ap = argparse.ArgumentParser(description="출구 관문")
+    ap = argparse.ArgumentParser(description="단계 끝 검사")
     sub = ap.add_subparsers(dest="cmd", required=True)
     ck = sub.add_parser("check")
     ck.add_argument("report")

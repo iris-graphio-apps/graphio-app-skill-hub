@@ -174,7 +174,7 @@ CASES = (
     (is_finished, "지금 걸음 '%(stage_key)s'은 finish 로 끝났다"),
     (lambda s: s.get("waiting_file") and not answered_here(s), "멈춤 '%(waiting_file)s'이 답을 기다린다"),
     (lambda s: s.get("waiting_stop") == pg.BOUNDARY and answered_here(s),
-     "경계 멈춤 '%(waiting_file)s'의 답을 대조한 뒤 끊겼다. 경계 멈춤은 되돌림 지점을 남기지 않으므로 같은 답으로 대조하고 start 를 부른다"),
+     "단계 사이 멈춤 '%(waiting_file)s'의 답을 대조한 뒤 끊겼다. 단계 사이 멈춤은 되돌림 지점을 남기지 않으므로 같은 답으로 대조하고 start 를 부른다"),
     (lambda s: s.get("waiting_file"), None),   # 답을 대조한 뒤 끊겼다
     (lambda s: True, None),                    # 걸음을 연 뒤 끊겼다
 )

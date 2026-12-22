@@ -152,8 +152,10 @@ import principle_gate as gate  # 관문 1·4의 설계 원칙 관문. pg 는 pro
 import option_gate as og  # 단계 끝 멈춤(s3·s4·s5)의 물을 항목과 ⑥ 요약 목록
 
 STAGES = ("설계", "확인", "검증뒤", "멈춤")
-GATES = {"설계": "관문 1(⑥ 출력 앞)", "확인": "관문 2(⑦ 진입 앞)", "검증뒤": "관문 4(검증 분석 앞)",
-         "멈춤": "멈춤 질문 파일 검사"}
+# 사람에게 보이는 검사 이름. dialog-output.md 1장 대응표의 업무 말(관문 → 단계 끝 검사, 멈춤 질문 파일 → 확인 질문)로 쓴다
+# (작업목록 47-5-11). 문서가 부르는 관문 1·2·4 는 이 차례다
+GATES = {"설계": "⑥ 설계안 확인 앞 단계 끝 검사", "확인": "⑦ 정의 문서 쓰기 앞 단계 끝 검사", "검증뒤": "검증 분석 앞 단계 끝 검사",
+         "멈춤": "확인 질문 검사"}
 NEXT = {"설계": "⑥ 출력을 내지 않는다", "확인": "⑦로 가지 않는다", "검증뒤": "검증 분석을 하지 않는다",
         "멈춤": "멈춤 질문을 내지 않는다"}
 
@@ -169,11 +171,11 @@ HINT = {EXIT_INPUT: "입력 문서나 경로를 확인한다. 생성 중에 입�
                     "단계부터 다시 한다. 검증 분석 뒤에 바뀌었으면 '--note'로 입력 변경 요청을 적는다. 설계 리포트를 고쳐 입력에 "
                     "맞추지 않는다",
         EXIT_SKILL: "스크립트를 고치지 말고 사용자에게 알린다",
-        EXIT_ENV: "작업 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 관문을 다시 수행한다"}
+        EXIT_ENV: "작업 폴더의 쓰기 권한과 남은 공간을 확인한 뒤 같은 단계 끝 검사를 다시 수행한다"}
 
 PENDING = dri.PENDING
 PENDING_SECTIONS = ("10", "13")  # 이 표기를 절 전체에 허용. 6.1절은 대표 표시 칸만
-CQ_BLOCK_MISSING = "4절 CQ 명세 표 아래 CQ 확인 값 묶음(관문 1이 쓰는 HTML 주석)"
+CQ_BLOCK_MISSING = "4절 CQ 명세 표 아래 CQ 확인 값 묶음(⑥ 설계안 확인 앞 단계 끝 검사가 쓰는 HTML 주석)"
 UNLISTED = "명세에 없는 물음"      # --json detail 칸. CQ 문서 후보 물음 가운데 4절 CQ 명세 질문 원문에 없는 것
 HUMAN_DETAIL = "사람 관계 확인"    # --json detail 칸. ⑥ '사람 관계:' 항목의 질문 의도와 선택지 영향에 옮겨 적을 값(설계 문서 19 15.3절)
 WAITING = "확인 대기"
@@ -579,7 +581,7 @@ def check_path_basis(rep, res):
         fixed = rep.cwd_only(raw)
         if fixed:
             res.mismatches.append({"자리": where, "까닭": "경로 '%s'는 작업 폴더(설계 리포트가 있는 폴더) 기준으로 열리지 않고 명령을 "
-                                                        "돌린 폴더 기준으로만 열린다. 다른 폴더에서 부른 관문이 찾지 못하므로 작업 "
+                                                        "돌린 폴더 기준으로만 열린다. 다른 폴더에서 부른 단계 끝 검사가 찾지 못하므로 작업 "
                                                         "폴더 기준 '%s'로 고쳐 적는다" % (raw, fixed)})
 
 
@@ -1419,7 +1421,7 @@ def check_boundary(res, data):
         res.mismatch(cell_name(("gate", "passed")), gate.get("passed"), True)
     for name in ("upper", "remaining"):
         if as_list(data.get(name)):
-            res.mismatch("%s '%s[]' 건수" % (STOP_FILE, name), len(data[name]), "0건(경계 멈춤은 물을 항목이 없다)")
+            res.mismatch("%s '%s[]' 건수" % (STOP_FILE, name), len(data[name]), "0건(단계 사이 멈춤은 물을 항목이 없다)")
 
 
 OPTION_ITEM = "옵션:원천 참고 범위"   # 값 3·4인데 원천 역할 문서가 없을 때만 ①에 두는 개별 확인 항목 key(결정 146·274)
@@ -2573,7 +2575,7 @@ def check_plan_source(rep, res, plan_no):
     if not readable:        # 결정 309. 있는지만 보면 깨진 계획서를 받는다
         res.mismatches.append({"자리": "2절 '설계안 확인'",
                                "까닭": "'수정 계획대로(수정 계획서 %d차)'가 가리키는 수정 계획서 %d차를 UTF-8 JSON 으로 읽지 못했다. 그 "
-                                       "파일을 읽을 수 있게 되돌린 뒤 관문 2를 다시 돌린다" % (plan_no, plan_no)})
+                                       "파일을 읽을 수 있게 되돌린 뒤 ⑦ 정의 문서 쓰기 앞 단계 끝 검사를 다시 돌린다" % (plan_no, plan_no)})
 
 
 def decided_tail(row):  # 12절 정한 쪽 칸에서 ' · ' 뒤 글자(답이 온 길)
@@ -2661,7 +2663,7 @@ def check_summary_vs_log(rep, res, carry=False):
             res.mismatches.append({"자리": "2절 설계안 확인", "까닭": (
                 "회수 %d이 회차 사본 %d회와 다르다. 이 칸은 앞 차수 값과 같아 검증만 모드가 이어 둔 값일 수 있으나 앞 차수와 같아야 "
                 "할 자리 가운데 %s이 앞 차수와 달라 이어 둔 값으로 보지 않았다. 검증만 모드 차수면 이 칸은 고치지 않고 그 자리를 앞 "
-                "차수 그대로 적은 뒤 관문을 다시 돌린다. ⑥을 연 차수면 회수를 회차 사본 수에 맞춘다") % (written, n, ", ".join(gaps))})
+                "차수 그대로 적은 뒤 단계 끝 검사를 다시 돌린다. ⑥을 연 차수면 회수를 회차 사본 수에 맞춘다") % (written, n, ", ".join(gaps))})
         elif written is not None and written != n:
             res.mismatch("2절 %s" % name, written, told[name] % n)
 
@@ -3641,7 +3643,7 @@ def boundary_lines(stop):
     boundary = stop.get("boundary") if isinstance(stop.get("boundary"), dict) else {}
     gate = stop.get("gate") if isinstance(stop.get("gate"), dict) else {}
     after, nxt = boundary.get("after"), boundary.get("next")
-    lines = ["[경계 %s→%s] %s 단계를 마쳤습니다. %s 단계 끝 검사(%d건)를 지났습니다."
+    lines = ["[단계 사이 멈춤 %s→%s] %s 단계를 마쳤습니다. %s 단계 끝 검사(%d건)를 지났습니다."
              % (marks.get(after, after), marks.get(nxt, nxt), names.get(after, after), marks.get(after, after),
                 len(as_list(gate.get("checks")))),
              "단계 사이 멈춤 정책이나 다음 단계 사이 멈춤 요청으로 %s 단계를 시작하기 전에 멈췄습니다." % names.get(nxt, nxt)]
@@ -3722,7 +3724,7 @@ WRITERS = {  # 쓰기 종류 → (쓰는 함수(경로, 내용), 쓰지 못했�
     "round_copy": (copy_into, "회차 사본을 남기지 못했다"),
     "remove_copies": (remove_tree, "입력 사본 폴더를 지우지 못했다"),
     "restore_point": (rp.stop_point, "멈춤 되돌림 지점을 남기지 못했다"),
-    "drop_request": (lambda path, _content: pg.drop_request(path), "다음 경계 멈춤 요청 파일을 지우지 못했다"),
+    "drop_request": (lambda path, _content: pg.drop_request(path), "다음 단계 사이 멈춤 요청 파일을 지우지 못했다"),
 }
 
 
@@ -3740,10 +3742,10 @@ def apply_writes(writes):
 
 def parse_args():
     ap = argparse.ArgumentParser(
-        description="설계 리포트가 다음 단계로 가도 되는지 가리는 관문 검사. 규칙 번호를 내지 않는다.")
+        description="설계 리포트가 다음 단계로 가도 되는지 가리는 단계 끝 검사. 규칙 번호를 내지 않는다.")
     ap.add_argument("report", help="설계 리포트")
     ap.add_argument("--stage", choices=STAGES, required=True,
-                    help="설계: 관문 1(⑥ 출력 앞), 확인: 관문 2(⑦ 진입 앞), 검증뒤: 관문 4(검증 분석 앞), "
+                    help="설계: ⑥ 설계안 확인 앞 단계 끝 검사, 확인: ⑦ 정의 문서 쓰기 앞 단계 끝 검사, 검증뒤: 검증 분석 앞 단계 끝 검사, "
                          "멈춤: 멈춤 질문 파일 검사와 그리기")
     ap.add_argument("--definition", metavar="파일", help="정의 문서. '--stage 검증뒤'에서 반드시 준다")
     ap.add_argument("--stop-file", metavar="파일",
@@ -3769,7 +3771,7 @@ def parse_args():
                     help="검증만 모드의 외부 수정 자리에서 부른다. '검증뒤'에서 설계 차이가 있으면 검사하지 않고 멈춘다")
     ap.add_argument("--diff", metavar="파일",
                     help="같은 차수의 앞 회차 사본이나 증분 앞 사본. 지금 판본과의 차이를 건수 줄과 바뀐 곳마다 한 줄로 낸다. "
-                         "관문 판정에는 영향이 없다")
+                         "단계 끝 검사 판정에는 영향이 없다")
     ap.add_argument("--render-stage6", action="store_true",
                     help="칸 형만 세고 멈춤 질문 파일로 출력을 다시 그린다. 형이 어긋나면 그리지 않고 종료 코드 1로 끝난다. "
                          "'--stop-file'이 있어야 한다")
@@ -3854,7 +3856,7 @@ def judge(args, writes):
                     writes.append(Write("drop_request", progress, None))
     else:
         if not args.definition:
-            raise InputStop("검증 뒤 관문에 대조할 정의 문서가 없다", detail="--definition")
+            raise InputStop("검증 분석 앞 단계 끝 검사에 대조할 정의 문서가 없다", detail="--definition")
         check_after_verify(rep, res, args)
         check_summary_vs_log(rep, res, carry=True)
         check_pattern_basis(rep, res, args.stage)
@@ -3908,7 +3910,7 @@ def fail_out(args, code, message, detail, hint=None, stop=None):
     if getattr(args, "json", False):
         body = {"code": stop or STOP_CODE[code], "stage": getattr(args, "stage", None), "passed": False,
                 "message_ko": message, "model_hint": hint or HINT[code], "detail": {"종료 코드": code, "까닭": detail}}
-        if not write_json(body, "관문 결과"):
+        if not write_json(body, "단계 끝 검사 결과"):
             return EXIT_ENV
     else:
         print(message, file=sys.stderr)
@@ -3924,7 +3926,7 @@ def emit(args, res):
                 "nature": res.nature, "principle_candidates": res.principle_candidates,
                 "changed_inputs": res.changed_inputs, "hop_limits": res.hop_limits, "message_ko": res.message_ko(), "model_hint": res.model_hint(),
                 "detail": res.detail}
-        if not write_json(body, "관문 결과"):
+        if not write_json(body, "단계 끝 검사 결과"):
             return EXIT_ENV
     else:
         res.print_human()
@@ -3947,6 +3949,6 @@ if __name__ == "__main__":
     except OutputFail as e:  # 출력 파일 쓰기 실패
         sys.exit(fail_out(args, EXIT_ENV, e.message, e.detail))
     except gate.GuideTableError as e:  # 스킬 문서(구조 패턴 문서·관계 설정 가이드의 표)가 어긋난 스킬 쪽 실패
-        sys.exit(fail_out(args, EXIT_SKILL, "관문 검사가 끝나지 못했다. %s" % e, str(e)))
+        sys.exit(fail_out(args, EXIT_SKILL, "단계 끝 검사가 끝나지 못했다. %s" % e, str(e)))
     except Exception as e:  # 처리하지 못한 예외
-        sys.exit(fail_out(args, EXIT_SKILL, "관문 검사가 끝나지 못했다", repr(e)))
+        sys.exit(fail_out(args, EXIT_SKILL, "단계 끝 검사가 끝나지 못했다", repr(e)))

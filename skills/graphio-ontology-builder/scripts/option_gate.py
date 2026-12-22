@@ -355,7 +355,7 @@ def carried_options(rep, res, opts):
     applied, lost = applied_option_requests(rep, n) if round_mode(rep, prev_rep) == ROUND_APPLY else ({}, None)
     if lost:        # 25.16절 규칙 1. 옵션마다 앞 차수 값을 요구하지 않는다
         res.mismatches.append({"자리": "2절 옵션 행", "까닭": "이 차수는 `--apply` 차수인데 %s 이 차수가 반영한 옵션 변경 요청을 알 수 "
-                                                         "없다. 2절 행을 고치지 않는다. 그 파일을 읽을 수 있게 되돌린 뒤 관문을 다시 "
+                                                         "없다. 2절 행을 고치지 않는다. 그 파일을 읽을 수 있게 되돌린 뒤 단계 끝 검사를 다시 "
                                                          "돌린다" % unread_clause(lost, n - 1)})
         hints = getattr(res, "hints", None)
         if hints is not None and HOP_PLAN_HINT not in hints:
@@ -663,7 +663,7 @@ def hop_answers(rep, opts):
 
     def unreadable(doc, k):         # 25.16절 규칙 2(R2). 이 문서보다 앞선 답으로 칸을 대조하지 않는다
         faults.append(("%s %d차" % (doc, k), "%s 5.1절 홉 수 상한 칸을 정하는 「결정할 것」 답을 찾지 못했다. 이 문서보다 앞선 답으로 "
-                                            "칸을 대조하지 않는다. 그 파일을 읽을 수 있게 되돌린 뒤 관문을 다시 돌린다"
+                                            "칸을 대조하지 않는다. 그 파일을 읽을 수 있게 되돌린 뒤 단계 끝 검사를 다시 돌린다"
                                             % unread_clause(doc, k)))
 
     low = next((k for k in range(n, 1, -1) if regenerated(rep, k)), 1) if rid is None else 1

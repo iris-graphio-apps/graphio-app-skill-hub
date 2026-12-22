@@ -2148,7 +2148,7 @@ def render_plan(plan, req, json_path, unpicked=()):
                         for r in extra])
     picked = [r for r in rows if isinstance(r.get("hop_pick"), dict)]
     if picked:
-        lines += ["", "아래 계획 행은 ①을 거치지 않는 차수의 홉 수 「결정할 것」 답을 반영한다. 관문 1·4는 이 고른 값과 상한으로 설계 "
+        lines += ["", "아래 계획 행은 ①을 거치지 않는 차수의 홉 수 「결정할 것」 답을 반영한다. ⑥ 설계안 확인 앞과 검증 분석 앞 단계 끝 검사는 이 고른 값과 상한으로 설계 "
                   "리포트 5.1절 홉 수 상한 칸을 다시 계산한다.", ""]
         lines += table(("계획 No.", "대상", "고른 값과 상한"),
                        [(r["plan_no"], r["hop_pick"]["target"], hop_pick_text(r["hop_pick"])) for r in picked])
@@ -2420,7 +2420,7 @@ def answer_rows(folder, name, n, answers_path):
         raise Stop(PLAN_INPUT, "답 파일에 rows 목록이 없다", detail={"파일": answers_path})
     mark, seq = env.get("stop"), env.get("seq")
     if mark == cdr.BOUNDARY:
-        raise form_stop("경계 멈춤의 답은 수정 요청서에 적지 않는다", [fault("stop", "경계 멈춤(%s)의 답은 실행을 이어 갈지만 정한다. "
+        raise form_stop("단계 사이 멈춤의 답은 수정 요청서에 적지 않는다", [fault("stop", "단계 사이 멈춤(%s)의 답은 실행을 이어 갈지만 정한다. "
                         "'progress.py start <boundary.next>'로 다음 걸음을 연다" % cdr.BOUNDARY, 적힌_값=cdr.BOUNDARY)])
     stop_path = os.path.join(folder.path, "%s-멈춤-%s-%s.json" % (name, mark, seq))
     if not os.path.isfile(stop_path):
@@ -2552,7 +2552,7 @@ def cmd_add(args):
             faults.append(fault(where, "객체가 아니다"))
             continue
         if isinstance(raw.get("stop"), dict) and raw["stop"].get("stop") == cdr.BOUNDARY:
-            faults.append(fault(join(where, "stop.stop"), "경계 멈춤(%s)의 답은 실행을 이어 갈지만 정하므로 수정 요청서에 적지 "
+            faults.append(fault(join(where, "stop.stop"), "단계 사이 멈춤(%s)의 답은 실행을 이어 갈지만 정하므로 수정 요청서에 적지 "
                                 "않는다. 이 행을 빼고 'progress.py start <boundary.next>'로 다음 걸음을 연다" % cdr.BOUNDARY,
                                 적힌_값=cdr.BOUNDARY))
             continue

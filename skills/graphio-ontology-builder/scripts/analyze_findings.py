@@ -1709,7 +1709,7 @@ def main():
     ap.add_argument("definition", help="온톨로지 정의 문서")
     ap.add_argument("report", help="온톨로지 검증 리포트")
     ap.add_argument("--design-report", default=None, metavar="파일",
-                    help="설계 리포트. 주면 '리포트 판' 행과 파일 이름을 확인하고, 4절 CQ 명세를 다시 셈해 표 아래 CQ 확인 값 묶음과 대조한 뒤(관문 5) 검증 분석 결과 문서 정보 표 아래 입력 확인 값 묶음에 열쇠 '설계 리포트'로 해시를 적는다. 4절 「필수 CQ 기준」 줄을 읽어 '--required-grade'와 대조한다. 그 줄을 읽지 못하면 앞 차수 설계 리포트의 그 줄로 가려, 앞 차수 줄이 있으면 줄을 고친 뒤 ⑧ 걸음 4부터 다시 수행하라고 멈추고(종료 1) 없으면 재생성 멈춤으로 멈춘다(종료 2)")
+                    help="설계 리포트. 주면 '리포트 판' 행과 파일 이름을 확인하고, 4절 CQ 명세를 다시 셈해 표 아래 CQ 확인 값 묶음과 대조한 뒤(검증 분석 때 설계 리포트 대조) 검증 분석 결과 문서 정보 표 아래 입력 확인 값 묶음에 열쇠 '설계 리포트'로 해시를 적는다. 4절 「필수 CQ 기준」 줄을 읽어 '--required-grade'와 대조한다. 그 줄을 읽지 못하면 앞 차수 설계 리포트의 그 줄로 가려, 앞 차수 줄이 있으면 줄을 고친 뒤 ⑧ 걸음 4부터 다시 수행하라고 멈추고(종료 1) 없으면 재생성 멈춤으로 멈춘다(종료 2)")
     ap.add_argument("--json", action="store_true", help="표준 출력에 JSON 하나를 낸다. 칸은 'code'·'message_ko'·'model_hint'·'detail'이다")
     ap.add_argument("--required-grade", action="append", default=[], metavar="말",
                     help="등급 칸에서 필수로 볼 등급 말. 여러 번 줄 수 있다. 주지 않으면 모든 CQ를 필수로 본다")
@@ -1761,7 +1761,7 @@ def main():
                                  % (listed or "행 없음", args.design_report), "--design-report 경로")
             if not dri.has_cq_hash(design):        # 관문 1을 거치지 않은 설계 리포트
                 raise InputError("설계 리포트 4절 CQ 명세 표 아래 CQ 확인 값 묶음이 없다",
-                                 "관문 1('check_design_report.py --stage 설계')을 거친 설계 리포트를 준다")
+                                 "⑥ 설계안 확인 앞 단계 끝 검사('check_design_report.py --stage 설계')를 거친 설계 리포트를 준다")
             try:
                 bad = [no for no, *_ in dri.cq_hash_diff(design)]        # 관문 5
             except dri.ReportError as e:
