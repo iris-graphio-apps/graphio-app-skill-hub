@@ -601,10 +601,10 @@ def check_input_hashes(rep, res, skip=(), allow=()):
     경로 값을 본다. 3절 입력 No.가 비었거나 1 이상 정수가 아니거나 겹치면 그 어긋남 하나만 세고 대조하지 않는다(결정 281).
     묶음이 없거나 옛 경로 줄과 No. 줄이 섞였거나, 표 경로에 맞는 3절 행이나 그 No. 줄이 없거나, 묶음에
     3절에 없는 No.가 있거나 3절 행이 표에 없으면 res 의 빠짐으로, 문서 정보 표 칸에 드러난 해시는 어긋남으로 센다.
-    skip 에 든 행은 해시가 달라도 멈추지 않는다. allow 에 든 행은 해시가 다르거나 파일이 없어도 멈추지 않고, 그 입력을
-    [{label, path, written, now}] 로 돌려준다(파일이 없으면 now 는 NO_FILE). 해시를 대조하기 앞에 경로의 기준을 본다
-    (check_path_basis)."""
-    changed = []
+    skip 에 든 행과 스킬 기본 가이드 행(skill_default_labels)은 해시가 달라도 멈추지 않는다. allow 에 든 행은 해시가 다르거나
+    파일이 없어도 멈추지 않고, 그 입력을 [{label, path, written, now}] 로 돌려준다(파일이 없으면 now 는 NO_FILE). 해시를
+    대조하기 앞에 경로의 기준을 본다(check_path_basis)."""
+    changed, skip = [], (*skip, *skill_default_labels(rep))
     for key, value in rep.info.items():
         if dri.HASH12.search(value):
             res.mismatches.append({"자리": "문서 정보 표 '%s' 행" % key,
@@ -642,16 +642,9 @@ def check_input_hashes(rep, res, skip=(), allow=()):
     return changed
 
 
-def skill_default_nos(rep):
-    """3절에서 역할이 스타일 가이드나 서식 가이드이고 문서 칸이나 판정 근거가 '스킬 기본'인 행의 입력 No. 글자 집합(AI 결정 8).
-    이 가이드는 입력이 아니라 스킬의 일부라 입력 해시 대조에서 뺀다."""
-    return {str(no) for no, _, r in rep._input_table() if dri.clean(dri.pick(r, "역할")) in dri.DEFAULT_GUIDES
-            and any(dri.clean(dri.pick(r, col)).startswith(dri.SKILL_DEFAULT) for col in ("문서", "판정 근거"))}
-
-
 def skill_default_labels(rep):
     """문서 정보 표 가이드 행 가운데 경로가 모두 스킬 기본 가이드 3절 행을 가리키는 행 이름. 입력 해시를 견주지 않는다."""
-    nos = skill_default_nos(rep)
+    nos = dri.skill_default_nos(rep)
     return tuple(label for label in dri.DEFAULT_GUIDES if rep.info_paths(label)
                  and all(rep.input_no_of(p) in nos for p in rep.info_paths(label)))
 
@@ -659,7 +652,7 @@ def skill_default_labels(rep):
 def kept_inputs(rep):
     """입력 확인 값 묶음 {열쇠: 해시 앞 12자}에서 스킬 기본 가이드 행을 뺀 것. 열쇠는 입력 No.이고 옛 묶음은 경로다. 묶음이
     없거나 옛 경로 줄과 No. 줄이 섞였으면 빈 사전이다."""
-    form, nos = rep.input_block_form(), skill_default_nos(rep)
+    form, nos = rep.input_block_form(), dri.skill_default_nos(rep)
     if form not in (dri.NO_FORM, dri.PATH_FORM):
         return {}
     return {k: v for k, v in rep.input_values().items() if (k if form == dri.NO_FORM else rep.input_no_of(k)) not in nos}
@@ -2231,7 +2224,7 @@ def check_answers(rep, stop, stop_path, answers_path):
         raise stale("답 데이터를 쓴 뒤 설계 리포트가 바뀌었다", answers_path)
     if stop.get("stop") in HASHED_STOPS:     # AI 결정 8. 스킬 기본 가이드 행은 견주지 않는다
         kept = stop["inputs_sha12"] if isinstance(stop.get("inputs_sha12"), dict) else kept_inputs(rep)
-        nos = skill_default_nos(rep)
+        nos = dri.skill_default_nos(rep)
         changed = input_changes(rep, {k: v for k, v in kept.items() if str(k) not in nos})
         if changed:
             raise stale("멈춘 뒤 입력 문서가 바뀌었다", "; ".join(changed), hint=STALE_INPUT_HINT)
@@ -3267,7 +3260,7 @@ def shown_path(rep):
     안이면 그 폴더 기준 상대 경로, 밖이면 파일 이름이고 slot 이면 문서 정보 표 입력 행 이름(자리)을 괄호로 붙인다. 이름이 같은
     다른 폴더의 문서는 상대 경로나 자리로 가린다. 사용자가 준 문서의 문서 정보 표 칸 경로는 스크립트가 읽으므로 그대로 둔다."""
     real = lambda raw: dri.nfc(os.path.realpath(rep.resolve(raw)))
-    nos = skill_default_nos(rep)
+    nos = dri.skill_default_nos(rep)
     defaults = {real(raw) for no, raw, _ in rep.input_rows() if str(no) in nos}
     slots = {real(raw): label for label in INPUT_ROWS for raw in rep.info_paths(label)}
     root = dri.nfc(os.path.realpath(os.path.dirname(os.path.abspath(rep.folder))))

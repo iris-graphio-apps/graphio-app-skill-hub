@@ -347,8 +347,9 @@ def read_report(path, what="설계 리포트를"):
 
 def old_inputs(rep):
     """{입력 No.: (경로, 해시)}. 경로는 3절이고, 해시는 입력 확인 값 묶음에서 3절 입력 No.로 찾는다(결정 254). 옛 경로 묶음은
-    문서 정보 표에 적힌 같은 파일을 찾아 읽고, 옛 경로 줄과 입력 No. 줄이 섞였으면 멈춘다."""
-    form = rep.input_block_form()
+    문서 정보 표에 적힌 같은 파일을 찾아 읽고, 옛 경로 줄과 입력 No. 줄이 섞였으면 멈춘다. 스킬 기본 가이드는 스킬의 일부라 글이
+    바뀐 것을 입력 변경으로 세지 않게 지금 파일의 해시를 낸다(작업목록 47-5-11-2)."""
+    form, defaults = rep.input_block_form(), dri.skill_default_nos(rep)
     if form == dri.MIXED_FORM:
         raise InputStop("입력 확인 값 묶음에 옛 경로 줄과 입력 No. 줄이 섞였다", detail=rep.path)
     if form == dri.PATH_FORM:
@@ -367,6 +368,8 @@ def old_inputs(rep):
         h = written(no, item)
         if h is None:
             raise InputStop("입력 확인 값 묶음에 입력 해시가 없다", detail="입력 No.%s %s" % (no, item.path))
+        if str(no) in defaults and os.path.exists(item.path):
+            h = sha12(item.path)
         out[no] = (item.path, h)
     return out
 

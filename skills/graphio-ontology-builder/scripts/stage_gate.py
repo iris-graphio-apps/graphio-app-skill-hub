@@ -564,7 +564,7 @@ CHECKS = (
     Check("roles", "verify", "R-입력해시", "입력 확인 값 묶음, 문서 정보 표 경로 행과 3절 입력 행의 경로",
           "묶음이 있으면 3절 입력 No.마다 지금 파일 해시와 같다. 출처가 「스킬 기본」인 가이드 행은 빼고 견준다. "
           "상대 경로는 작업 폴더 기준으로 열린다",
-          lambda rep, res, args: cdr.check_input_hashes(rep, res, skip=cdr.skill_default_labels(rep))),
+          lambda rep, res, args: cdr.check_input_hashes(rep, res)),
     Check("values", "verify", "V-CQ행", "4절 CQ마다 5.1절 행과 5.4절 행",
           "9.1절 '이번 범위에서 제외된 CQ' 밖의 4절 CQ가 5.1절과 5.4절에 빠짐없이 있다. 두 절의 No.가 표 차례대로 1부터 빈 번호 "
           "없이 이어진다", v_cq_rows),

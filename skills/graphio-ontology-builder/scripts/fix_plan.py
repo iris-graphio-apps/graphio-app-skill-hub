@@ -82,7 +82,8 @@
              없는 이름이고 `-1차` 이름은 차수 없는 이름이 없을 때만 받음, 결정 340)가 아니면 요청 상태와 상관없이 RESOLVE_REFUSED
              이고 detail 「받은 설계 리포트」·「맞아야 할 설계 리포트」를 낸다(결정 325). 대조를 지난 뒤에는 받은 경로가 아니라 찾은
              N차 설계 리포트를 읽어 3절 상대 경로를 작업 폴더 기준으로 푼다(결정 339). --reason-file 글은 개인정보 패턴을 가린 뒤
-             그대로 남긴다
+             그대로 남긴다. 요청서가 작업 폴더에서 가장 높은 차수가 아니면 다른 검사보다 먼저 RESOLVE_REFUSED 이고 detail 「맞아야 할
+             수정 요청서」·「맞아야 할 설계 리포트」(아직 없으면 null)를 낸다. drop 도 같은 때 DROP_REFUSED 다(작업목록 49-1)
     drop     삭제 표기. --id 의 보류 요청은 '삭제'로 바꾸고 삭제 기록(보류 이유·해결 제안 포함)을 남긴다. --plan 의 반영 전 계획은 '취소'로
              끝낸다(작업목록 47-4-3). 계획마다 취소 요청(글에 지운 계획의 바뀔 모습을 함께 적음)과 관계가 '취소 P-<n>'인 '할 일 없음'
              행을 하나씩 더하고, 지운 행은 past_plans 로 옮기고, decisions 의 그 행을 뺀다. plan_round 는 호출마다 한 번 올린다.
@@ -121,7 +122,9 @@ base.cq·base.inputs 는 3절 입력 No. 글자 목록이고 계획 기준 확�
 base.new_inputs({No.: 경로})에 두고, 파일은 3절보다 new_inputs 로 먼저 찾는다. 새 문서는 3절 마지막 No. 다음부터 빈 번호 없이
 번호를 받는다. 보류 때 입력 묶음에 그 No.가 들면 요청 행 hold_new_inputs 에 같은 모양으로 경로를 남긴다(결정 기록 155·156번).
 바꿀 입력 해시(hold_change_sha12)는 hold_change_inputs 의 No.만 같은 줄 규칙으로 센 해시이고, '새 문서'는 줄을 만들지 않는다
-('새 문서'만 적었으면 빈 글의 해시다. 결정 283 (가)).
+('새 문서'만 적었으면 빈 글의 해시다. 결정 283 (가)). 스킬 기본 가이드의 글이 바뀐 것은 입력 변경으로 세지 않는다. 그 줄에 record 는
+기준 설계 리포트 입력 확인 값 묶음의 해시를 적고, resolve 는 지금 파일과 작업 폴더의 차수마다 적힌 묶음 해시를 넣어 보아 하나라도 보류
+때와 같으면 풀지 않는다(작업목록 51-6).
 옛 계획서(base 가 경로 목록)와 옛 요청서 행(hold_input_paths 에 경로 목록)은 지금 자리에서 경로로 읽고, base 에 경로와 No.가
 섞이면 PLAN_FORM 이다.
 
@@ -1592,29 +1595,56 @@ def bundle_paths(folder_path, paths):
     return sorted(out)
 
 
-def bundle_sha12(folder_path, paths):
+def guide_values(rep, source):
+    """입력 묶음 해시를 셀 때 스킬 기본 가이드의 지금 파일 해시 대신 쓸 값 {rep 이 가리키는 파일의 열쇠: 해시 앞 12자}. 값은 설계
+    리포트 source 의 입력 확인 값 묶음에서 같은 입력 No.로 찾는다. 두 리포트에서 모두 스킬 기본 가이드인 행만 담는다(작업목록 51-6)."""
+    values = (source.input_values() or {}) if source.input_block_form() == dri.NO_FORM else {}
+    files = rep.input_files()
+    return {po.path_key(files[no]): values[no] for no in dri.skill_default_nos(rep) & dri.skill_default_nos(source) if no in values}
+
+
+def held_guide_values(rep, folder):
+    """보류 때 해시와 견줄 때 스킬 기본 가이드 자리에 넣어 볼 값의 목록. 보류를 어느 차수에서 적었는지 요청에 남지 않으므로 지금 파일
+    (빈 사전)과 작업 폴더의 차수마다 적힌 확인 값을 모두 본다. 하나라도 보류 때와 같으면 입력이 바뀌지 않은 것이다. 읽지 못하는
+    앞 차수 리포트는 건너뛴다."""
+    out = [{}]
+    for n in folder.editions("설계 리포트"):
+        try:
+            values = guide_values(rep, dri.read_report(folder.get("설계 리포트", n)))
+        except dri.ReportError:
+            continue
+        if values not in out:
+            out.append(values)
+    return out
+
+
+def counted_sha12(full, guides=None):
+    """입력 묶음 줄에 적는 파일 해시 앞 12자. guides 에 든 파일(스킬 기본 가이드)은 그 값이고, 파일이 없으면 '없음'이다."""
+    if full is None:
+        return NO_FILE
+    return (guides or {}).get(po.path_key(full)) or (sha12(full) if os.path.isfile(full) else NO_FILE)
+
+
+def bundle_sha12(folder_path, paths, guides=None):
     """옛 요청서 행의 입력 묶음 해시. 경로마다 '<경로>\\t<파일 해시 앞 12자 또는 없음>' 줄을 이은 글의 해시 앞 12자다."""
-    lines = []
-    for spelled in bundle_paths(folder_path, paths):
-        full = resolve_path(folder_path, spelled)
-        lines.append("%s\t%s" % (spelled, sha12(full) if os.path.isfile(full) else NO_FILE))
-    return dri.sha12_text("\n".join(lines))
+    return dri.sha12_text("\n".join("%s\t%s" % (spelled, counted_sha12(resolve_path(folder_path, spelled), guides))
+                                    for spelled in bundle_paths(folder_path, paths)))
 
 
-def no_bundle_sha12(rep, nos, folder_path, extra=(), new=None, gone=()):
+def no_bundle_sha12(rep, nos, folder_path, extra=(), new=None, gone=(), guides=None):
     """입력 묶음 해시(결정 254). 입력 No. 차례로 '<No.>\\t<파일 해시 앞 12자 또는 없음>' 줄을 이은 글의 해시 앞 12자다. No.의
     파일은 new({No.: 작업 폴더 기준 경로}, 요청 행 hold_new_inputs)에 있으면 그 경로로, 없으면 rep(설계 리포트) 3절 경로로
     찾는다(결정 기록 155·156번). extra 파일은 3절과 new 의 마지막 No. 뒤 번호를 차례로 받고, 이미 센 파일은 다시 세지 않는다.
-    gone 의 No.는 바꿀 입력 대응표가 뺌으로 적은 입력이라 '없음'으로 센다(결정 283 (가))."""
+    gone 의 No.는 바꿀 입력 대응표가 뺌으로 적은 입력이라 '없음'으로 센다(결정 283 (가)). guides 는 스킬 기본 가이드 파일의 해시
+    대신 쓸 값이다(guide_values)."""
     files = rep.input_files()
     files.update({no: resolve_path(folder_path, dri.clean(p)) for no, p in (new or {}).items()})
     files.update({no: None for no in gone})
     lines, seen = [], set()
     for no in sorted(set(nos), key=int):
         full = files.get(no)
-        found = full is not None and os.path.isfile(full)
-        lines.append("%s\t%s" % (no, sha12(full) if found else NO_FILE))
-        if found:
+        lines.append("%s\t%s" % (no, counted_sha12(full, guides)))
+        if full is not None and os.path.isfile(full):
             seen.add(po.path_key(full))
     k = max((int(no) for no in files), default=0)
     for spelled in extra:
@@ -1624,7 +1654,7 @@ def no_bundle_sha12(rep, nos, folder_path, extra=(), new=None, gone=()):
             continue
         seen.add(key)
         k += 1
-        lines.append("%d\t%s" % (k, sha12(full) if os.path.isfile(full) else NO_FILE))
+        lines.append("%d\t%s" % (k, counted_sha12(full, guides)))
     return dri.sha12_text("\n".join(lines))
 
 
@@ -1698,16 +1728,16 @@ def blocked_inputs(row, rep, folder_path, mapped):
     return blocked
 
 
-def change_check(row, rep, folder_path, new, gone, fresh):
+def change_check(row, rep, folder_path, new, gone, fresh, guides):
     """바꿀 입력 칸이 있는 행의 해결 표기 대조(결정 283 (가)). 바꿀 입력 No.를 다시 센 해시가 hold_change_sha12 와 다르거나,
     '새 문서'를 적었고 fresh(대응표가 hold_inputs 밖 No.로 적은 경로와 --extra 의 연 경로) 가운데 보류 때 입력 묶음의 어느
-    파일과도 같은 파일이 아닌 것이 있으면 None 이다. 아니면 RESOLVE_REFUSED 로 멈춘다."""
+    파일과도 같은 파일이 아닌 것이 있으면 None 이다. 아니면 RESOLVE_REFUSED 로 멈춘다. guides 는 held_guide_values 의 목록이다."""
     change = row["hold_change_inputs"]
     nos = [x for x in change if x != NEW_DOC]
     files = rep.input_files()
     files.update({no: resolve_path(folder_path, dri.clean(p)) for no, p in (new or {}).items()})
     files.update({no: None for no in gone})
-    if nos and no_bundle_sha12(rep, nos, folder_path, new=new, gone=gone) != row["hold_change_sha12"]:
+    if nos and row["hold_change_sha12"] not in [no_bundle_sha12(rep, nos, folder_path, new=new, gone=gone, guides=g) for g in guides]:
         return
     if NEW_DOC in change:
         held = dict(rep.input_files())
@@ -1723,9 +1753,12 @@ def change_check(row, rep, folder_path, new, gone, fresh):
     else:
         why = ("받은 새 문서(%s)가 모두 보류 때 입력 묶음에 이미 있는 파일이라 새 문서로 세지 않아 풀지 않았다" % shown
                if fresh else "새 문서를 받지 않아 풀지 않았다")
+    own = sorted(dri.skill_default_nos(rep) & set(nos), key=int)
     raise Stop(RESOLVE_REFUSED, RESOLVE_HEAD + ". %s" % why,
                hint="바꿀 입력을 고친 뒤 다시 부르게 안내한다. 고친 파일을 다른 경로에 두었으면 그 경로를 입력 경로 표기로 함께 주게 "
-                    "한다. 바꿀 입력이 보류 이유와 다르면 '--note --drop <ID>'로 지운 뒤 '--note'로 다시 요청하게 안내한다",
+                    "한다. 바꿀 입력이 보류 이유와 다르면 '--note --drop <ID>'로 지운 뒤 '--note'로 다시 요청하게 안내한다"
+                    + (". 스킬 기본 가이드(%s)는 글이 바뀌어도 바뀐 입력으로 세지 않으므로, 쓸 가이드 문서를 '--style'이나 "
+                       "'--format'으로 함께 주게 안내한다" % change_names(own) if own else ""),
                detail={"요청 ID": row["id"], "상태": row["status"], "바꿀 입력": change,
                        "견준 파일": {no: files.get(no) or NO_FILE for no in nos}})
 
@@ -2942,6 +2975,14 @@ class PlanCase:
                 values[key] = sha12(full) if full is not None and os.path.isfile(full) else NO_FILE
         return values
 
+    def moved_since(self, basis):
+        """기록한 계획 기준 확인 값(basis)과 지금 값이 다른 이름. 교체하지 않은 스킬 기본 가이드는 스킬의 일부라 파일이 있으면 세지
+        않는다(작업목록 47-5-11-2)."""
+        now = self.basis_values()
+        own = {"입력 문서 No.%s" % no for no in dri.skill_default_nos(self.rep) - set(self.new_inputs)} if self.by_no else set()
+        return [k for k in list(now) + [k for k in basis if k not in now]
+                if now.get(k) != basis.get(k) and not (k in own and now.get(k) != NO_FILE)]
+
     def blocking(self):
         rows = [{"계획 No.": r["plan_no"], "수정 가능 여부": r["feasibility"]}
                 for r in sorted(self.plan["plans"], key=lambda r: plan_key(r["plan_no"])) if r["feasibility"] in BLOCKING]
@@ -2994,16 +3035,17 @@ def record_case(case):
         if req["plan"] is None:
             req["plan"] = stored_path(case.folder_path, case.plan_path)
         gaps = fill_basis(req, case.folder)
+        guides = guide_values(case.rep, case.rep)
         for i, row in enumerate(req["requests"]):
             if row["status"] != NEED_DOC or row["hold_input_sha12"] is not None:
                 continue
             if hold_key(row) == "hold_input_paths":       # 옛 요청서 행은 경로로 채운다
                 paths = case.hold_paths()
-                row["hold_input_paths"], row["hold_input_sha12"] = paths, bundle_sha12(case.folder_path, paths)
+                row["hold_input_paths"], row["hold_input_sha12"] = paths, bundle_sha12(case.folder_path, paths, guides)
                 continue
             nos = case.hold_nos()
             new = case.hold_new(nos)
-            row["hold_inputs"], row["hold_input_sha12"] = nos, no_bundle_sha12(case.rep, nos, case.folder_path, new=new)
+            row["hold_inputs"], row["hold_input_sha12"] = nos, no_bundle_sha12(case.rep, nos, case.folder_path, new=new, guides=guides)
             if new:
                 row["hold_new_inputs"] = new
             if row.get("hold_change_inputs") is None:     # 새로 기록하는 보류는 바꿀 입력이 있어야 한다(결정 283 (가))
@@ -3011,7 +3053,7 @@ def record_case(case):
                                        "'보류(문서 보강 필요)'로 처음 기록하는 요청에는 바꿀 입력(hold_change_inputs)을 적는다"))
             else:
                 row["hold_change_sha12"] = no_bundle_sha12(case.rep, [x for x in row["hold_change_inputs"] if x != NEW_DOC],
-                                                           case.folder_path, new=new)
+                                                           case.folder_path, new=new, guides=guides)
     faults, unplanned = case.form_faults(hold_hash=True, coverage=not gaps)
     faults += unchanged
     for rid, basis in gaps:
@@ -3073,8 +3115,7 @@ def start_check(case, see_views=False):
                        detail={"막는 행": []})
         raise Stop(PLAN_STALE, START_BLOCK["not_recorded"],
                    hint="'--note'로 계획을 세우고 'record'로 기록한 뒤 다시 부른다", detail={"바뀐 파일": ["계획 기준 확인 값 없음"]})
-    now = case.basis_values()
-    changed = [k for k in list(now) + [k for k in recorded if k not in now] if now.get(k) != recorded.get(k)]
+    changed = case.moved_since(recorded)
     views = []
     if see_views and not request_faults(req, case.n, True) and not plan_shape_faults(plan, case.n):
         for label, path, text in (("수정 요청서 보기", view_path(case.req_path), render_request(req, case.req_path)),
@@ -3318,6 +3359,27 @@ def in_order(keys, mark):
     return sorted(keys, key=number_key)
 
 
+def ensure_latest(req_path, n, mark, nos=()):
+    """받은 요청서가 작업 폴더에서 가장 높은 차수가 아니면 표기를 거절하고 지금 차수 요청서를 알린다(작업목록 49-1). 보류 요청은 차수가
+    오를 때 다음 차수 요청서로 옮겨지므로, 앞 차수에 표기하면 지금 차수의 보류는 그대로 남는다. 요청 ID 는 차수를 넘어 그대로지만 계획
+    No.는 차수마다 1부터 다시 매기므로 nos(받은 계획 No.)가 있으면 같은 번호로 바로 다시 부르지 않게 안내한다."""
+    folder = Folder(os.path.dirname(req_path), own_name(req_path, "요청")[0])
+    high = folder.highest("수정 요청서")
+    if high is None or n >= high:
+        return
+    latest, report = folder.get("수정 요청서", high), folder.get("설계 리포트", high)
+    if mark is RESOLVE_MARK and report is None:
+        hint = "%d차 생성이 끝나지 않아 그 차수 설계 리포트가 아직 없다. 생성을 마친 뒤 다시 풀게 안내한다" % high
+    else:
+        hint = "detail '맞아야 할 수정 요청서'%s로 같은 명령을 다시 부른다. 요청 ID는 차수가 올라도 그대로다" % (
+            "와 '맞아야 할 설계 리포트'" if mark is RESOLVE_MARK else "")
+    if nos:
+        hint += (". 계획 No.는 차수마다 1부터 다시 매긴다. 받은 번호(%s)가 %d차 수정 계획서에서도 사람이 지우려는 계획인지 먼저 확인하고, "
+                 "아니거나 알 수 없으면 다시 부르지 않고 %d차 계획의 번호로 다시 요청하게 안내한다" % (", ".join(nos), high, high))
+    raise Stop(mark.code, "%s. 받은 수정 요청서는 %d차이고 지금 차수는 %d차라 하나도 %s 않았다" % (mark.refused, n, high, mark.verb),
+               hint=hint, detail={"받은 수정 요청서": req_path, "맞아야 할 수정 요청서": latest, "맞아야 할 설계 리포트": report})
+
+
 NOT_RUN = "틀린 번호가 섞여 호출 전체를 받지 않았다"
 
 
@@ -3397,8 +3459,9 @@ def done_lines(ids, missed, single, many, hint):
             "%s. 못 한 요청(%s)은 결과 보고에 번호와 까닭을 모두 적는다. %s" % (hint, ids_text(sorted(missed)), missed_hints(missed)))
 
 
-def check_doc_inputs(row, rep, folder_path, mapped, extra):
-    """'보류(문서 보강 필요)' 요청 하나의 입력 대조. 풀 수 있으면 지금 입력 묶음 해시를 돌려주고, 아니면 RESOLVE_REFUSED 로 멈춘다."""
+def check_doc_inputs(row, rep, folder_path, mapped, extra, guides):
+    """'보류(문서 보강 필요)' 요청 하나의 입력 대조. 풀 수 있으면 지금 입력 묶음 해시를 돌려주고, 아니면 RESOLVE_REFUSED 로 멈춘다.
+    스킬 기본 가이드의 글이 바뀐 것은 입력 변경으로 세지 않는다(guides, held_guide_values)."""
     status = row["status"]
     unrecorded = unrecorded_cells(row)
     if unrecorded:
@@ -3429,19 +3492,19 @@ def check_doc_inputs(row, rep, folder_path, mapped, extra):
                         "안내한다. 바꿀 입력을 잘못 적은 요청이면 '--note --drop <ID>'로 지운 뒤 '--note'로 다시 요청하게 안내한다",
                    detail=detail)
     if hold_key(row) == "hold_input_paths":
-        now = bundle_sha12(folder_path, row["hold_input_paths"] + [p for p in mapped.values() if p] + extra)
+        counts = [bundle_sha12(folder_path, row["hold_input_paths"] + [p for p in mapped.values() if p] + extra, g) for g in guides]
     else:      # No.의 파일은 대응표, hold_new_inputs, --design-report 3절 차례로 찾는다(결정 254, 283 (가))
         new = dict(row.get("hold_new_inputs") or {})
         new.update({no: mapped[no] for no in held_nos if mapped.get(no)})
         dropped_nos = [no for no in held_nos if no in mapped and mapped[no] is None]
-        now = no_bundle_sha12(rep, held_nos, folder_path, others + extra, new, dropped_nos)
+        counts = [no_bundle_sha12(rep, held_nos, folder_path, others + extra, new, dropped_nos, g) for g in guides]
         if has_change_inputs(row):
             change_check(row, rep, folder_path, new, dropped_nos,
-                         others + [resolve_path(folder_path, dri.clean(p)) for p in extra])
-    if not has_change_inputs(row) and now == row["hold_input_sha12"]:
+                         others + [resolve_path(folder_path, dri.clean(p)) for p in extra], guides)
+    if not has_change_inputs(row) and row["hold_input_sha12"] in counts:
         raise Stop(RESOLVE_REFUSED, RESOLVE_HEAD + ". 보류 때와 입력 문서가 같아 풀지 않았다",
                    hint="보류 이유대로 입력 문서를 바꾼 뒤 다시 부르게 안내한다", detail={"요청 ID": row["id"], "상태": status})
-    return now
+    return counts[0]
 
 
 def cmd_resolve(args):
@@ -3456,11 +3519,13 @@ def resolve_holds(args, req_path, n, folder_path, req):
     """해결 표기(작업목록 47-4, 47-4-2). 틀린 번호(없거나 보류가 아닌 번호)가 섞였거나 받은 요청의 보류 상태가 섞였으면 호출 전체를
     거절하고, 표기 하나를 모든 번호에 쓴다. 덜 고쳐진 '보류(문서 보강 필요)'만 '못 풂'으로 두고 나머지를 풀며, 하나도 풀지 못하면
     RESOLVE_REFUSED 로 멈추고 요청서를 쓰지 않는다. 다시 계획은 풀린 번호 가운데 가장 앞 자리부터 한 번이다."""
+    ensure_latest(req_path, n, RESOLVE_MARK)
     ids = in_order(args.id, RESOLVE_MARK)
     if args.reason_file and not args.reject:
         raise Stop(RESOLVE_REFUSED, "거절 이유 파일은 거절 표기와 함께만 받는다", hint="'--reason-file'은 '--reject'와 함께 준다")
     name, _ = own_name(req_path, "요청")
-    expected = Folder(folder_path, name).get("설계 리포트", n)
+    folder = Folder(folder_path, name)
+    expected = folder.get("설계 리포트", n)
     if expected is None or not same_file(args.design_report, expected):
         raise Stop(RESOLVE_REFUSED, RESOLVE_HEAD + ". '--design-report'로 받은 설계 리포트가 요청서와 같은 "
                                     "작업 폴더의 %d차 설계 리포트가 아니다" % n,
@@ -3501,13 +3566,14 @@ def resolve_holds(args, req_path, n, folder_path, req):
         if missing:
             raise Stop(PLAN_INPUT, "더한 입력 파일이 없어 해결 표기를 받지 않았다",
                        hint="'--extra'와 '--map'으로 준 경로에 파일이 있는지 확인한 뒤 다시 부른다", detail={"없는 파일": missing})
+    guides = held_guide_values(rep, folder) if state == NEED_DOC else []
     plan_round = plan_round_of(req, folder_path)
     records, missed = {}, {}
     for row in held:
         base = {"at": today(), "plan_round": plan_round}
         try:
             if state == NEED_DOC:
-                base.update(decision=INPUT_CHANGED, reason=None, input_sha12=check_doc_inputs(row, rep, folder_path, mapped, extra))
+                base.update(decision=INPUT_CHANGED, reason=None, input_sha12=check_doc_inputs(row, rep, folder_path, mapped, extra, guides))
             else:
                 base.update(decision=ACCEPTED if mark == "accept" else REJECTED, reason=reason if mark == "reject" else None,
                             input_sha12=None)
@@ -3862,6 +3928,7 @@ def cmd_drop(args):
     try:
         req_path, n, folder_path, req = open_request(args.request_json)
         rows = {r["id"]: r for r in req["requests"]}
+        ensure_latest(req_path, n, DROP_MARK, [k for k in keys if isinstance(k, str)])
         return drop_numbers(in_order(keys, DROP_MARK), req_path, n, folder_path, req)
     except Stop as e:
         keys = sorted(set(keys), key=number_key)
@@ -3955,8 +4022,7 @@ def drop_numbers(keys, req_path, n, folder_path, req):
 
 def changed_since(case, basis):
     """계획을 기록한 뒤 바뀐 앞 차수 문서와 입력의 이름. 이 호출이 기록을 마치면 바뀐 문서가 계획에 반영된 것처럼 보이므로 따로 낸다."""
-    now = case.basis_values()
-    return [k for k in list(now) + [k for k in basis if k not in now] if k not in ("계획서", "수정 요청서") and now.get(k) != basis.get(k)]
+    return [k for k in case.moved_since(basis) if k not in ("계획서", "수정 요청서")]
 
 
 def same_request_rows(plan, nos):

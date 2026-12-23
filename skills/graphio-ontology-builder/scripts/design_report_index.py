@@ -71,6 +71,25 @@ def default_guide(role, written):
     return DEFAULT_GUIDES[role] if written == SKILL_DEFAULT and role in DEFAULT_GUIDES else written
 
 
+def in_guide_folder(role, written, full):
+    """가이드 행에 적힌 경로 written(연 경로 full)이 스킬이 그 역할의 기본 문서를 두는 폴더(<스킬 이름>/references,
+    <스킬 이름>/assets)의 파일인가. 옛 리포트는 다른 자리에 설치한 앞 스킬을 가리킬 수 있어 끝 두 폴더 이름으로 본다. 스킬 폴더
+    기준 상대 경로(references/…)로 적어 작업 폴더에서 열리지 않는 것도 같다."""
+    home = os.path.dirname(DEFAULT_GUIDES[role]).split(os.sep)[-2:]
+    return (os.path.dirname(full).split(os.sep)[-2:] == home
+            or os.path.dirname(written) == home[1] and not os.path.exists(full))
+
+
+def skill_default_nos(rep):
+    """3절에서 역할이 스타일 가이드나 서식 가이드이고, 문서 칸이나 판정 근거가 '스킬 기본'이며, 가리키는 파일이 스킬의 기본 문서
+    폴더에 있는 행의 입력 No. 글자 집합(AI 결정 8). 이 가이드는 입력이 아니라 스킬의 일부라 입력이 바뀌었는지 가리는 해시 대조에서
+    뺀다(작업목록 47-5-11-2). 사용자가 준 문서는 판정 근거에 '스킬 기본'이 잘못 남아 있어도 입력이다(작업목록 51-5)."""
+    return {str(no) for no, raw, r in rep._input_table()
+            for role in [clean(pick(r, "역할"))] if role in DEFAULT_GUIDES
+            and any(clean(pick(r, col)).startswith(SKILL_DEFAULT) for col in ("문서", "판정 근거"))
+            and in_guide_folder(role, raw, rep.resolve(raw))}
+
+
 class ValueBlock:
     """표 아래 HTML 주석 묶음 한 종류. 스크립트만 쓰고 읽으며 렌더링한 문서에 보이지 않는다.
     여는 줄, 값 줄 여럿, 닫는 줄로 되어 있고 value 정규식이 값 줄을 (열쇠, 값)으로 가른다."""
