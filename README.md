@@ -21,8 +21,7 @@ langgraph 기반 **graphio-app-framework** 개발에 필요한 Claude 스킬을 
 | graphio-app-dev | graphio | app-framework | graphio app 개발·구조·포털 업로드 패키징 |
 | graphio-subagent-dev | graphio | app-framework | 재사용 service node(ServiceNode 계약) 저작·등록 |
 | graphio-app-test | graphio | app-framework | graphio app 로컬 테스트 (Test UI / curl) |
-| **korean-writing** | korean | writing | 한국어 문서를 새로 쓸 때 번역투를 걷어내는 규칙 (교정은 파일 지정 호출) |
-| **korean-draft-polish** | korean | writing | 새 한국어 문서를 쓰는 규칙과, 다 쓴 뒤 검사기와 점검 담당으로 고치는 절차 |
+| **korean-draft-polish** | korean | writing | 새 한국어 문서를 쓰는 규칙과, 다 쓴 뒤 검사기와 점검 담당으로 고치는 절차. 예전 스킬 `korean-writing` 을 대체하므로, `korean-writing` 을 설치했으면 이 스킬을 설치하고 예전 폴더를 지운다 |
 | graphio-ontology-builder | graphio | ontology | 업무 문서(검증질문·참고 문서·두 가이드)를 읽어 온톨로지를 설계하고 정의 서식(.md)으로 정리 |
 | graphio-ontology-converter | graphio | ontology | 온톨로지 정의 서식(.md)을 graphio 온톨로지 JSON 으로 옮기고 규격을 검증 |
 
