@@ -69,14 +69,21 @@ def as_flag(node, key, aliases=()):
 
 
 def suggest_name(raw):
-    """이름 형식을 어긴 문자열에서 쓸 수 있는 이름 후보를 만든다."""
+    """이름 형식을 어긴 문자열에서 쓸 수 있는 이름 후보를 만든다.
+
+    이름은 규격상 50자까지라 후보가 길면 앞 50자만 남긴다. 그때는 자른 사실과 자르기 전 길이를 후보 뒤에 적는다.
+    """
     if not isinstance(raw, str) or not raw.strip():
         return None
     cleaned = re.sub(r"[^a-zA-Z0-9가-힣_]", "_", raw.strip())
-    cleaned = re.sub(r"_+", "_", cleaned).strip("_")[:50]
+    cleaned = re.sub(r"_+", "_", cleaned).strip("_")
     if not cleaned:
         return None
-    return cleaned if NAME_RE.match(cleaned) else cleaned + " (앞에 영문·한글 한 자를 더 붙여야 한다)"
+    notes = [] if len(cleaned) <= 50 else ["이름은 50자까지라 %d자 후보의 앞 50자만 남겼다" % len(cleaned)]
+    name = cleaned[:50]
+    if not NAME_RE.match(name):
+        notes.append("앞에 영문·한글 한 자를 더 붙여야 한다")
+    return name + (" (%s)" % ". ".join(notes) if notes else "")
 
 
 # ---------------------------------------------------------------- 최상위 구조
@@ -156,10 +163,10 @@ def check_object_types(object_types, rep):
         color = as_text(ot.get("colorCode"))
         if not color or not color.strip():
             rep.add(ERROR, "GOS61004", path + ".colorCode", "화면 색상이 없다.",
-                    "문서의 - 색: 줄에 #RRGGBB 꼴로 적는다.", label)
+                    "문서의 - 색: 줄에 #RRGGBB 형식으로 적는다.", label)
         elif not COLOR_RE.match(color):
             rep.add(WARNING, "-", path + ".colorCode",
-                    "색상이 #RRGGBB 꼴이 아니다: %r" % color, "#RRGGBB 로 맞춘다.", label)
+                    "색상이 #RRGGBB 형식이 아니다: %r" % color, "#RRGGBB 로 맞춘다.", label)
 
         props = ot.get("properties")
         if not isinstance(props, list) or not props:
@@ -316,7 +323,7 @@ def check_link_types(link_types, catalog, pk_by_ot, rep):
             field = "%s.%sPropertyName" % (path, role)
             if not prop_name:
                 rep.add(ERROR, missing_code, field,
-                        "%s 쪽 조인 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다." % role,
+                        "%s 쪽 연결 속성이 없다. 관계 이름만으로는 링크가 성립하지 않는다." % role,
                         "문서의 %s 속성 칸을 채운다. 양쪽 값이 같아야 연결된다." % role, label)
             elif ot_name in catalog and prop_name not in catalog[ot_name]:
                 rep.add(ERROR, unknown_code, field,
@@ -328,11 +335,11 @@ def check_link_types(link_types, catalog, pk_by_ot, rep):
             s_type, t_type = catalog[src][sp], catalog[tgt][tp]
             if s_type != t_type:
                 rep.add(WARNING, "-", path,
-                        "조인 속성의 데이터 타입이 다르다(%s.%s=%s, %s.%s=%s). 값이 맞지 않아 관계가 비어 있을 수 있다."
+                        "연결 속성의 데이터 타입이 다르다(%s.%s=%s, %s.%s=%s). 값이 맞지 않아 관계가 비어 있을 수 있다."
                         % (src, sp, s_type, tgt, tp, t_type),
-                        "문서에서 양쪽 타입을 맞추거나 조인 속성을 바꾼다.", label)
+                        "문서에서 양쪽 타입을 맞추거나 연결 속성을 바꾼다.", label)
 
-        # target 쪽 조인 속성 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다.
+        # target 쪽 연결 속성 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다.
         # 규격은 이것을 막지 않고 반입도 통과하므로 문서를 보고 확인해야 한다.
         if tgt in catalog and tp in catalog.get(tgt, {}):
             target_pks = pk_by_ot.get(tgt) or set()
@@ -340,12 +347,14 @@ def check_link_types(link_types, catalog, pk_by_ot, rep):
                 rep.add(WARNING, "-", path + ".targetPropertyName",
                         "%s 에 식별 속성이 없어 %r 값이 유일한지 알 수 없다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."
                         % (tgt, tp),
-                        "문서가 그 값이 유일하다고 말하는지 확인한다. 아니면 리포트 5절에 적는다.", label)
+                        "문서가 그 값이 유일하다고 말하면 그 속성을 식별 속성(PK)으로 표시한다. "
+                        "값이 유일한지는 파일에 담기지 않으므로 리포트 6절에 적는다.", label)
             elif tp not in target_pks:
                 rep.add(WARNING, "-", path + ".targetPropertyName",
                         "%r 은 %s 의 식별 속성(%s)이 아니다. 값이 반복되면 관계가 의도한 한 건을 넘어 퍼진다."
                         % (tp, tgt, ", ".join(sorted(target_pks))),
-                        "문서에 유일한 속성이 있으면 그것으로 조인한다. 없으면 리포트 5절에 적는다.", label)
+                        "문서에 유일한 속성이 있으면 그것으로 잇는다. "
+                        "값이 반복되는지는 파일에 담기지 않으므로 리포트 6절에 적는다.", label)
 
         sig = (name, src, sp, tgt, tp, direct)
         signatures[sig] += 1
@@ -355,7 +364,7 @@ def check_link_types(link_types, catalog, pk_by_ot, rep):
     for sig, n in signatures.items():
         if n > 1:
             rep.add(ERROR, "GOS61105", "linkTypes[name=%s]" % (sig[0],),
-                    "이름·양끝·조인 속성·방향이 모두 같은 Link Type 이 %d건이다." % n,
+                    "이름·양끝·연결 속성·방향이 모두 같은 Link Type 이 %d건이다." % n,
                     "중복을 지운다.", sig[0])
 
     for name, endpoints in by_name.items():
@@ -445,12 +454,15 @@ def check_object_mapping(mappings, ot_catalog, mt_catalog, has_meta_block, rep):
         mt_name = as_text(om.get("metaTypeName"))
         label = "%s ← %s" % (ot_name or "?", mt_name or "?")
 
+        # 원문(ExportImport.md 2.5·4.3)은 objectTypes 에 없는 Object Type 을 가리킨 항목을 반입이 지우고
+        # 경고 GOS61337 을 남긴다고 정한다. 오류가 아니다.
         if not ot_name:
-            rep.add(ERROR, "GOS61021", path + ".objectTypeName", "연결할 Object Type 이름이 없다.",
+            rep.add(WARNING, "GOS61337", path + ".objectTypeName",
+                    "연결할 Object Type 이름이 없다. 반입 과정에서 이 항목은 제거된다.",
                     "이 파일의 objectTypes 에 있는 이름을 넣는다.")
         elif ot_name not in ot_catalog:
-            rep.add(ERROR, "GOS61021", path + ".objectTypeName",
-                    "%r 은 이 파일의 objectTypes 에 없다. 반입 시 이 항목은 조용히 버려진다." % ot_name,
+            rep.add(WARNING, "GOS61337", path + ".objectTypeName",
+                    "%r 은 이 파일의 objectTypes 에 없다. 반입 과정에서 이 항목은 제거된다." % ot_name,
                     "문서에서 이름을 맞추거나 그 절을 지운다.", label)
         else:
             mapped_ots.add(ot_name)
@@ -542,11 +554,10 @@ def check_deferred(ot_catalog, mt_catalog, mapped_ots, used_mts, rep):
                     "objectMapping 에서 참조되지 않는다. 반입 과정에서 제거된다.",
                     "문서에서 그 Meta Type 절을 지우거나 Object Mapping 절을 적는다.", name)
 
-    if mt_catalog:
-        rep.add(DEFERRED, "GOS61014", "metaTypes",
-                "Meta Type %d건은 반입으로 만들어지지 않는다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다."
-                % len(mt_catalog),
-                "이름이 없으면 GOS61014, 컬럼이 없으면 GOS61015, 같은 이름이 둘 이상이면 GOS61023 이 붙는다.")
+    for name in mt_catalog:
+        rep.add(DEFERRED, "GOS61014", "metaTypes[name=%s]" % name,
+                "이 Meta Type 은 반입으로 만들어지지 않는다. 같은 이름·같은 컬럼 이름으로 대상 환경에 먼저 있어야 한다.",
+                "이름이 없으면 GOS61014, 컬럼이 없으면 GOS61015, 같은 이름이 둘 이상이면 GOS61023 이 붙는다.", name)
 
 
 # --------------------------------------------------------------------- 출력
@@ -559,7 +570,8 @@ def render(path, doc, rep):
             len(doc.get("metaTypes") or []), len(doc.get("objectMapping") or [])))
         lines.append("")
 
-    tails = {ERROR: "반드시 고친다", WARNING: "의도를 확인한다", DEFERRED: "대상 환경에서 마무리한다"}
+    tails = {ERROR: "반드시 고친다. 리포트 5절에 적는다", WARNING: "의도를 확인한다. 리포트 5절에 적는다",
+             DEFERRED: "대상 환경에서 마무리한다. 리포트 7절에 적는다"}
     for grade in (ERROR, WARNING, DEFERRED):
         found = [f for f in rep.findings if f["grade"] == grade]
         if not found:
@@ -577,9 +589,9 @@ def render(path, doc, rep):
 
     n_err, n_warn, n_def = rep.count(ERROR), rep.count(WARNING), rep.count(DEFERRED)
     if n_err:
-        lines.append("결과: 오류 %d건. 고친 뒤 다시 돌린다." % n_err)
+        lines.append("결과: 오류 %d건. 문서를 고친 뒤 변환부터 다시 돌린다." % n_err)
     else:
-        lines.append("결과: 오류 없음 (경고 %d건, 보류 %d건). 보류 항목은 설계 리포트에 옮겨 적는다."
+        lines.append("결과: 오류 없음 (경고 %d건, 보류 %d건). 보류 항목은 리포트 7절(반입 전에 할 일)에 옮겨 적는다."
                      % (n_warn, n_def))
     return "\n".join(lines)
 
